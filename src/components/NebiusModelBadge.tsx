@@ -14,24 +14,12 @@ export function badgeText(t: Telemetry): string {
 
 /** Shows REAL measured runtime telemetry from the last AI call (never hardcoded). */
 export function NebiusModelBadge({ telemetry }: { telemetry: Telemetry | null | undefined }) {
-  if (!telemetry) {
-    return (
-      <span data-nebius-badge="idle" className="inline-flex rounded-full border border-slate-300 bg-slate-50 px-3 py-1 font-mono text-xs text-slate-500">
-        Nebius Token Factory | awaiting first AI call
-      </span>
-    );
-  }
-  const tone =
-    telemetry.provider === "nebius-token-factory"
-      ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-      : telemetry.provider === "asi-one"
-        ? "border-sky-300 bg-sky-50 text-sky-900"
-        : "border-amber-300 bg-amber-50 text-amber-900";
+  if (!telemetry) return null; // nothing to show until a real AI call has been measured
+  const dot =
+    telemetry.provider === "nebius-token-factory" ? "bg-go" : telemetry.provider === "asi-one" ? "bg-accent" : "bg-warn";
   return (
-    <span
-      data-nebius-badge="true"
-      className={`inline-flex rounded-full border px-3 py-1 font-mono text-xs ${tone}`}
-    >
+    <span data-nebius-badge="true" className="inline-flex items-center gap-2 text-xs text-mute">
+      <span className={`h-1.5 w-1.5 rounded-full ${dot}`} aria-hidden />
       {badgeText(telemetry)}
     </span>
   );

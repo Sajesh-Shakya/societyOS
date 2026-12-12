@@ -11,11 +11,11 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
   const bundle = await loadPlan(id);
   if (!bundle) notFound();
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8">
-      <Link href="/" className="text-sm text-blue-700 underline">← Society Ops Autopilot</Link>
-      <p className="mt-2 text-xs text-slate-500">
-        Shared demo plan · {bundle.plan.university === "imperial" ? "Imperial College Union" : "Exeter Students' Guild"}
-      </p>
+    <main className="mx-auto max-w-[46rem] px-5 pb-24 pt-8">
+      <header className="mb-14 flex items-center justify-between text-sm">
+        <Link href="/" className="font-medium tracking-tight hover:text-accent">Society Ops</Link>
+        <span className="text-mute">{bundle.plan.university === "imperial" ? "Imperial College Union" : "Exeter Students' Guild"}</span>
+      </header>
       <PlanWorkspace bundle={bundle} />
     </main>
   );
