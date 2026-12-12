@@ -9,3 +9,6 @@ __pycache__/
 dist/
 .DS_Store
 data/*.json
+.next/
+next-env.d.ts
+*.tsbuildinfo

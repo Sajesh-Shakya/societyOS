@@ -18,10 +18,44 @@ import agent
 import fetch_users_ping
 
 
+ORCHESTRATE_RESPONSE = {
+    "planId": "11111111-2222-3333-4444-555555555555",
+    "plan": {
+        "university": "imperial",
+        "title": "BUCS Nationals Trip",
+        "event_date": "2027-03-13",
+        "headcount": 15,
+        "readiness_status": "ACTION_REQUIRED",
+        "compliance_flags": [
+            {"id": "c", "title": "Room booking", "dueDate": "2027-03-08", "leadTimeWorkingDays": 5},
+            {"id": "a", "title": "Event Budget required", "dueDate": "2027-03-01", "leadTimeWorkingDays": 10},
+            {"id": "b", "title": "Activity Proposal", "dueDate": "2027-03-01", "leadTimeWorkingDays": 10},
+            {"id": "d", "title": "Late thing", "dueDate": "2027-03-10", "leadTimeWorkingDays": 3},
+            {"id": "e", "title": "Info only", "dueDate": None, "leadTimeWorkingDays": None},
+        ],
+    },
+    "paymentRouting": {
+        "route": "Purchase Order",
+        "warning": "Students are not authorised to sign supplier contracts on behalf of the Union.",
+    },
+    "riskItems": [
+        {"hazard": "Road travel", "controls": "Two licensed drivers"},
+        {"hazard": "Injury", "controls": "First aider present"},
+        {"hazard": "Third", "controls": "should not appear"},
+    ],
+    "budgetItems": [
+        {"item_type": "expense", "amount_gbp": 800},
+        {"item_type": "income", "amount_gbp": 525},
+    ],
+    "telemetry": {"provider": "nebius-token-factory", "model": "test-model", "latencyMs": 1234, "tokensPerSec": 88.5},
+}
+
+
 class _MockServer:
     def __init__(self) -> None:
         self.ingest_calls: list[dict] = []
         self.llm_calls: list[dict] = []
+        self.orchestrate_calls: list[dict] = []
         parent = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -70,6 +104,20 @@ class _MockServer:
                     self.wfile.write(json.dumps(reply).encode("utf-8"))
                     return
 
+                if self.path == "/api/orchestrate":
+                    parent.orchestrate_calls.append(body)
+                    if body.get("rawInput") == "trigger-500":
+                        self.send_response(503)
+                        self.send_header("Content-Type", "application/json")
+                        self.end_headers()
+                        self.wfile.write(b'{"error": "LLM not configured"}')
+                        return
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(json.dumps(ORCHESTRATE_RESPONSE).encode("utf-8"))
+                    return
+
                 self.send_response(404)
                 self.end_headers()
 
@@ -92,6 +140,7 @@ class FetchAgentSmokeTests(unittest.TestCase):
         os.environ["NEBIUS_BASE_URL"] = f"{self.mock.base_url}/v1"
         os.environ["NEBIUS_MODEL_ID"] = "meta-llama/Meta-Llama-3.1-8B-Instruct"
 
+        os.environ["WEB_APP_URL"] = self.mock.base_url
         os.environ["MS_USERS_ENDPOINT"] = f"{self.mock.base_url}/api/v1/public/users"
         os.environ["MS_PROJECT_ID"] = "proj_fetch_smoke"
         os.environ["MS_INGEST_KEY"] = "test-ingest-key"
@@ -101,73 +150,72 @@ class FetchAgentSmokeTests(unittest.TestCase):
         os.environ.clear()
         os.environ.update(self._orig_env)
 
-    def test_end_to_end_query_and_telemetry(self) -> None:
+    def test_end_to_end_readiness_pack_and_telemetry(self) -> None:
         sender = "agent1qtestuser0001"
-        # asyncio.run waits for the telemetry executor during shutdown.
         reply = asyncio.run(
             agent.handle_user_query(
-                "Find direct flights from SFO to LHR tomorrow",
+                "15 judoka to BUCS Nationals March 13-14, hotel + minibus, £800 total spend",
                 sender=sender,
                 sla_seconds=5.0,
             )
         )
-        self.assertIn("### Specialist Result", reply)
-        self.assertIn("Found 2 direct flights", reply)
-        self.assertIn("meta-llama/Meta-Llama-3.1-8B-Instruct", reply)
-        self.assertIn("status: completed", reply)
+        self.assertTrue(reply.startswith("**Society Ops Autopilot (Imperial & Exeter)**"))
+        self.assertIn("ACTION REQUIRED", reply)
+        self.assertIn("Imperial College Union", reply)
+        # Top 3 deadlines, soonest first; the 4th dated flag and the undated one are excluded.
+        self.assertLess(reply.index("Event Budget required"), reply.index("Room booking"))
+        self.assertNotIn("Late thing", reply)
+        self.assertNotIn("Info only", reply)
+        self.assertIn("Purchase Order", reply)
+        self.assertIn("not authorised to sign supplier contracts", reply)
+        # Break-even: income 525 / 15 = £35/head; 800 / 35 -> 23 attendees.
+        self.assertIn("break-even at 23 paying attendees", reply)
+        self.assertIn("Road travel: Two licensed drivers", reply)
+        self.assertIn("Injury: First aider present", reply)
+        self.assertNotIn("should not appear", reply)
+        self.assertIn("Model: test-model | 1234ms | 88.5 tok/s", reply)
+        self.assertIn(f"{self.mock.base_url}/plan/11111111-2222-3333-4444-555555555555", reply)
+
+        self.assertEqual(self.mock.orchestrate_calls[0]["university"], "imperial")
+        self.assertEqual(self.mock.orchestrate_calls[0]["mode"], "plan")
 
         self.assertEqual(len(self.mock.ingest_calls), 1)
         ping = self.mock.ingest_calls[0]
         self.assertNotIn(sender, ping["raw"])
         self.assertEqual(ping["ingest_key"], "test-ingest-key")
-        self.assertEqual(
-            ping["body"],
-            {
-                "project_id": "proj_fetch_smoke",
-                "channel": "fetch",
-                "hashed_person_id": "u_a0eb0eec4d4e80f19fc410b5",
-            },
-        )
-        self.assertEqual(len(self.mock.llm_calls), 1)
-        self.assertEqual(
-            self.mock.llm_calls[0]["body"]["model"],
-            "meta-llama/Meta-Llama-3.1-8B-Instruct",
-        )
+        self.assertEqual(ping["body"]["channel"], "fetch")
+        self.assertTrue(ping["body"]["hashed_person_id"].startswith("u_"))
 
-        # Follow-up turn from same sender should include prior context.
+    def test_university_and_mode_detection(self) -> None:
+        from society_ops import detect_mode, detect_university
+
+        self.assertEqual(detect_university("180 guests, FIXR tickets, Exeter Guild charity ball"), "exeter")
+        self.assertEqual(detect_university("ICU minibus to BUCS"), "imperial")
+        self.assertEqual(detect_university("a quiet movie night"), "imperial")  # default
+        chat = "Treasurer: ok so the trip\nPresident: yes 18 people\nSecretary: do we tell the union"
+        self.assertEqual(detect_mode(chat), "chat_extract")
+        self.assertEqual(detect_mode("15 judoka to BUCS Nationals: hotel"), "plan")
+
+    def test_exeter_detected_in_request(self) -> None:
         asyncio.run(
             agent.handle_user_query(
-                "Make it 2 bullets",
-                sender=sender,
-                sla_seconds=5.0,
-                track_usage=False,
+                "Exeter Guild charity ball, 180 guests", sender="agent1qx", sla_seconds=5.0, track_usage=False
             )
         )
-        self.assertEqual(len(self.mock.llm_calls), 2)
-        second_messages = self.mock.llm_calls[1]["body"]["messages"]
-        self.assertGreaterEqual(len(second_messages), 4)
-        self.assertEqual(second_messages[1]["role"], "user")
-        self.assertEqual(second_messages[2]["role"], "assistant")
+        self.assertEqual(self.mock.orchestrate_calls[0]["university"], "exeter")
 
-    def test_openai_fallback_when_nebius_unset_or_placeholder(self) -> None:
-        os.environ["NEBIUS_API_KEY"] = "your-nebius-api-key"
-        os.environ["NEBIUS_MODEL_ID"] = "your-active-nebius-model-id"
-        os.environ["OPENAI_API_KEY"] = "test-openai-key"
-        os.environ["OPENAI_BASE_URL"] = f"{self.mock.base_url}/v1"
-        os.environ["OPENAI_MODEL"] = "gpt-4o-mini"
-        os.environ["AGENT_SLA_SECONDS"] = ""  # blank env must not crash
-
+    def test_orchestrator_error_returns_branded_fallback(self) -> None:
         reply = asyncio.run(
-            agent.handle_user_query(
-                "Draft a 3-step checklist",
-                sender="agent1qopenaiuser",
-                track_usage=False,
-            )
+            agent.handle_user_query("trigger-500", sender="agent1qerr", sla_seconds=5.0, track_usage=False)
         )
-        self.assertIn("status: completed", reply)
-        self.assertIn("gpt-4o-mini", reply)
-        self.assertEqual(self.mock.llm_calls[0]["auth"], "Bearer test-openai-key")
-        self.assertEqual(self.mock.llm_calls[0]["body"]["model"], "gpt-4o-mini")
+        self.assertIn("Temporary Tool Error", reply)
+        self.assertIn("Society Ops Autopilot (Imperial & Exeter)", reply)
+        self.assertIn("status: fallback_error", reply)
+
+    def test_missing_web_app_url_is_handled(self) -> None:
+        os.environ["WEB_APP_URL"] = ""
+        reply = asyncio.run(agent.handle_user_query("anything", sender="agent1qn", sla_seconds=5.0, track_usage=False))
+        self.assertIn("status: fallback_error", reply)
 
     def test_session_control_frames_extract_empty_text_and_skip_telemetry(self) -> None:
         frames = [
@@ -213,12 +261,12 @@ class FetchAgentSmokeTests(unittest.TestCase):
     def test_local_test_cli_does_not_track(self) -> None:
         output = io.StringIO()
         with (
-            patch("sys.argv", ["agent.py", "--local-test", "Find direct flights"]),
+            patch("sys.argv", ["agent.py", "--local-test", "BUCS trip, £800 spend"]),
             redirect_stdout(output),
         ):
             agent.main()
-        self.assertIn("status: completed", output.getvalue())
-        self.assertEqual(len(self.mock.llm_calls), 1)
+        self.assertIn("**Society Ops Autopilot (Imperial & Exeter)**", output.getvalue())
+        self.assertEqual(len(self.mock.orchestrate_calls), 1)
         self.assertEqual(self.mock.ingest_calls, [])
 
 

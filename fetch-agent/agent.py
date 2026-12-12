@@ -3,7 +3,7 @@ Merry Shipmas Fetch.ai uAgents / Agentverse Starter.
 
 Features:
 - Immediate ChatAcknowledgement on every inbound ChatMessage
-- Non-blocking Merry Shipmas telemetry via fetch_users_ping.track_shipmas_user(sender)
+- Non-blocking Merry Shipmas telemetry via fetch_users_ping.ping_fetch_user(sender)
   (only on non-empty user text messages, never on empty session control frames)
 - Hard 15-second SLA guard (asyncio.wait_for) with clean structured fallback
 - Bounded in-memory multi-turn conversation history per sender
@@ -29,8 +29,9 @@ try:
 except ImportError:
     pass
 
-from fetch_users_ping import track_shipmas_user
-from llm_client import complete_sync, resolve_llm_config
+from fetch_users_ping import ping_fetch_user
+from llm_client import resolve_llm_config
+from society_ops import AGENT_DISPLAY_NAME, call_orchestrate, format_readiness_pack, web_app_url
 
 logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(name)s: %(message)s")
 LOGGER = logging.getLogger("shipmas.fetch_agent")
@@ -143,15 +144,27 @@ def format_structured_reply(
 
 
 async def run_specialist_task(
-    user_text: str,
+    prompt: str,
     *,
     history: list[dict[str, str]] | None = None,
 ) -> dict:
     """
-    Replace or extend this function with your real tool call, external API call,
-    or stateful workflow. Keep total runtime well under 15 seconds.
+    Real multi-step workflow: detect the university, POST to the web app's /api/orchestrate
+    (deterministic rules + Nebius generation + Supabase persistence), and return the
+    scannable readiness pack. `history` is accepted for interface compatibility but unused:
+    each request is a self-contained event description.
     """
-    return await asyncio.to_thread(complete_sync, user_text, history=history)
+    started = time.perf_counter()
+    base = web_app_url()
+    data = await asyncio.to_thread(call_orchestrate, prompt, base_url=base)
+    telemetry = data.get("telemetry") or {}
+    return {
+        "formatted": True,
+        "text": format_readiness_pack(data, base),
+        "model": telemetry.get("model", ""),
+        "latency_ms": int((time.perf_counter() - started) * 1000),
+        "plan_id": data.get("planId"),
+    }
 
 
 async def handle_user_query(
@@ -168,7 +181,7 @@ async def handle_user_query(
         return ""
 
     if track_usage:
-        track_shipmas_user(sender)
+        ping_fetch_user(sender)
 
     deadline = _float_env("AGENT_SLA_SECONDS", 15.0) if sla_seconds is None else sla_seconds
     started = time.perf_counter()
@@ -185,6 +198,8 @@ async def handle_user_query(
             )
         reply_summary = str(result.get("text", "")).strip()
         _append_history(sender, clean_text, reply_summary)
+        if result.get("formatted"):
+            return reply_summary
         return format_structured_reply(
             title="Specialist Result",
             summary=reply_summary,
@@ -200,7 +215,7 @@ async def handle_user_query(
         elapsed_ms = int((time.perf_counter() - started) * 1000)
         LOGGER.warning("SLA timeout after %d ms (deadline=%.1fs)", elapsed_ms, deadline)
         return format_structured_reply(
-            title="Fast Fallback (SLA Guard Triggered)",
+            title=f"{AGENT_DISPLAY_NAME}: Fast Fallback (SLA Guard Triggered)",
             summary=(
                 "The upstream tool exceeded the agent's reply deadline, "
                 "so I returned early instead of hanging."
@@ -217,7 +232,7 @@ async def handle_user_query(
         elapsed_ms = int((time.perf_counter() - started) * 1000)
         LOGGER.error("Specialist task failed after %d ms: %s: %s", elapsed_ms, type(exc).__name__, exc)
         return format_structured_reply(
-            title="Temporary Tool Error",
+            title=f"{AGENT_DISPLAY_NAME}: Temporary Tool Error",
             summary=f"Could not complete that request right now ({type(exc).__name__}).",
             actions=["Try again in a few seconds with a concrete input."],
             model=cfg["model_id"] or "error-guard",
@@ -277,7 +292,7 @@ def create_uagent():
             return
 
         # 3. Non-blocking Merry Shipmas usage ping (only for real user text messages)
-        track_shipmas_user(sender)
+        ping_fetch_user(sender)
         ctx.logger.info("Handling inbound text (%d chars)", len(user_text))
 
         # 4. Run specialist workflow under the hard <15s SLA guard

@@ -63,6 +63,10 @@ def track_shipmas_user(sender: str) -> None:
         _post_ping(sender)
 
 
+# PRD-2 name for the same non-blocking, HMAC-hashed (channel="fetch") ping.
+ping_fetch_user = track_shipmas_user
+
+
 # --- Example usage inside an Agentverse / uAgents ChatMessage handler ---
 #
 # @chat_proto.on_message(ChatMessage)
