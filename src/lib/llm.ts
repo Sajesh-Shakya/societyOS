@@ -16,7 +16,7 @@ export class LlmConfigError extends Error {}
 export class LlmTimeoutError extends Error {}
 
 interface LlmConfig {
-  provider: "nebius-token-factory" | "openai-compatible-fallback";
+  provider: "nebius-token-factory" | "asi-one" | "openai-compatible-fallback";
   apiKey: string;
   baseURL: string;
   model: string;
@@ -41,10 +41,12 @@ export function resolveLlmConfig(env: Record<string, string | undefined> = proce
   const fbKey = clean(env.OPENAI_API_KEY);
   const fbModel = clean(env.OPENAI_MODEL);
   if (env.ALLOW_LLM_FALLBACK === "true" && fbKey && fbModel) {
+    const fbBase = (clean(env.OPENAI_BASE_URL) || "https://api.openai.com/v1").replace(/\/+$/, "");
     return {
-      provider: "openai-compatible-fallback",
+      // Labelled by the real endpoint host so the badge never claims a provider it isn't.
+      provider: /^https:\/\/([^/]+\.)?asi1\.ai(\/|$)/.test(fbBase) ? "asi-one" : "openai-compatible-fallback",
       apiKey: fbKey,
-      baseURL: (clean(env.OPENAI_BASE_URL) || "https://api.openai.com/v1").replace(/\/+$/, ""),
+      baseURL: fbBase,
       model: fbModel,
     };
   }
