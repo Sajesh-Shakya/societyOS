@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { answerMemberQuestion } from "@/lib/faq-bot";
 import { LlmConfigError, LlmTimeoutError } from "@/lib/llm";
-import { parseLinqInbound, sendLinqMessage, verifyLinqSignature } from "@/lib/linq";
-import { loadPlan, StoreConfigError } from "@/lib/store";
+import { LinqSendError, parseLinqInbound, parseSecrets, sendLinqMessage, sendWithOneRetry, verifyLinqSignatureAny } from "@/lib/linq";
+import { claimWebhookEvent, loadPlan, releaseWebhookEvent, StoreConfigError } from "@/lib/store";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -40,9 +40,9 @@ export async function POST(req: Request) {
   }
 
   if (linq) {
-    const secret = process.env.LINQ_WEBHOOK_SECRET?.trim();
-    if (secret) {
-      if (!verifyLinqSignature(secret, raw, req.headers)) {
+    const secrets = parseSecrets(process.env.LINQ_WEBHOOK_SECRET); // comma-separated: two active secrets during rotation
+    if (secrets.length) {
+      if (!verifyLinqSignatureAny(secrets, raw, req.headers)) {
         return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
       }
     } else if (process.env.NODE_ENV === "production") {
@@ -50,7 +50,14 @@ export async function POST(req: Request) {
     }
   }
 
+  // Linq redelivers on any non-2xx/timeout: claim the event so a redelivery is never answered (or billed) twice.
+  const dedupe = !!linq && !!process.env.LINQ_API_KEY?.trim();
+  let claimed = false;
   try {
+    if (dedupe) {
+      claimed = await claimWebhookEvent("imessage", linq!.eventId);
+      if (!claimed) return NextResponse.json({ ok: true, duplicate: true });
+    }
     let planId: string | undefined;
     if (sim.success) {
       planId = sim.data.planId;
@@ -68,16 +75,24 @@ export async function POST(req: Request) {
 
     let sent = false;
     if (linq && process.env.LINQ_API_KEY?.trim()) {
-      await sendLinqMessage(linq.chatId, answer, `soa-${linq.eventId}`);
+      await sendWithOneRetry(() => sendLinqMessage(linq.chatId, answer, `soa-${linq.eventId}`));
       sent = true;
     }
     return NextResponse.json({ answer, telemetry, sent });
   } catch (err) {
+    if (err instanceof LinqSendError && !err.retryable) {
+      // Terminal for this message (bad chat, auth, refused): keep the claim and tell Linq to stop retrying.
+      console.error("linq reply refused:", err.message);
+      return NextResponse.json({ ok: true, sent: false, reason: "terminal_send_error" });
+    }
+    if (claimed) await releaseWebhookEvent("imessage", linq!.eventId).catch(() => undefined);
+    const retryHeaders: Record<string, string> = {};
+    if (err instanceof LinqSendError && err.retryAfterSeconds) retryHeaders["Retry-After"] = String(err.retryAfterSeconds);
     if (err instanceof LlmConfigError || err instanceof StoreConfigError) {
       return NextResponse.json({ error: err.message }, { status: 503 });
     }
     if (err instanceof LlmTimeoutError) return NextResponse.json({ error: err.message }, { status: 504 });
     console.error("linq webhook failed:", err instanceof Error ? err.message : err);
-    return NextResponse.json({ error: "Could not answer right now" }, { status: 502 });
+    return NextResponse.json({ error: "Could not answer right now" }, { status: 502, headers: retryHeaders });
   }
 }

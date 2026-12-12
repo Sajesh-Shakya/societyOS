@@ -90,3 +90,32 @@ export async function loadPlan(id: string): Promise<PlanBundle | null> {
     faqs: faqs.data ?? [],
   };
 }
+
+/**
+ * Claim a webhook event id so a redelivery is not answered twice. Returns false if it was already claimed.
+ * Release it again if the work failed in a way Linq should retry.
+ */
+const claimed = () => ((globalThis as unknown as { __claimed?: Set<string> }).__claimed ??= new Set<string>());
+
+export async function claimWebhookEvent(channel: "whatsapp" | "imessage", eventId: string): Promise<boolean> {
+  const sb = backendOrMemory(supabaseWriter);
+  if (!sb) {
+    const k = `${channel}:${eventId}`;
+    if (claimed().has(k)) return false;
+    claimed().add(k);
+    return true;
+  }
+  const { error } = await sb.from("processed_webhook_events").insert({ event_id: `${channel}:${eventId}`, channel });
+  if (!error) return true;
+  if (error.code === "23505") return false; // unique violation: already handled
+  throw new Error(`Supabase event claim failed: ${error.message}`);
+}
+
+export async function releaseWebhookEvent(channel: "whatsapp" | "imessage", eventId: string): Promise<void> {
+  const sb = backendOrMemory(supabaseWriter);
+  if (!sb) {
+    claimed().delete(`${channel}:${eventId}`);
+    return;
+  }
+  await sb.from("processed_webhook_events").delete().eq("event_id", `${channel}:${eventId}`);
+}
