@@ -91,6 +91,27 @@ python3 agent.py --local-test "Imperial Judo Society, 15 judoka to BUCS March 13
 
 ---
 
+---
+
+## 60-second version
+
+Use this if there is a time limit, or for a recorded clip. It drops the risk and budget tabs and the agent. Practice it once with a timer: about 150 spoken words.
+
+| Time | Click | Say |
+|---|---|---|
+| 0:00 | Start page | "Student societies lose events because nobody tells them which approvals they need, or by when." |
+| 0:08 | **Imperial College Union**, then **Judo Society** | "I'm in Imperial Judo, so I pick my university and society." |
+| 0:15 | Press the arrow (the BUCS trip is already in the box) | "I type my trip the way I'd say it: fifteen judoka, a hotel, a minibus, eight hundred pounds. The deadlines come from plain code, not AI guesses. The AI only writes the paperwork." |
+| 0:28 | Point to the timeline, then click **Submitted** on one item | "Every approval, with the exact date it is due, counted back in working days. I can track what we've done." |
+| 0:40 | Click **Copy submission draft** | "One click gives me the text for the union form." |
+| 0:46 | **Member bot**, then "How much does it cost?" | "Members get answers from the plan's own facts." |
+| 0:54 | Back to the timeline | "Society Ops Autopilot: know what approvals you need, and by when, before you book anything." |
+
+**Timing tips**
+- Start the run at 0:15 and keep talking. The result takes 6 to 10 seconds, and the rules line fills it.
+- If you are running long, cut the bot at 0:46 and finish on the timeline.
+- Record at 110% browser zoom so the dates are readable on a small screen.
+
 ## If something breaks
 
 | Problem | What to do |
