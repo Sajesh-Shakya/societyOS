@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   LinqSendError,
   isRetryableStatus,
@@ -9,34 +9,7 @@ import {
   sendWithOneRetry,
   verifyLinqSignatureAny,
 } from "./linq";
-import { parseWhatsAppInbound, sendWhatsAppText } from "./linq-whatsapp";
 import { claimWebhookEvent, releaseWebhookEvent } from "./store";
-
-const evt = (over: Record<string, unknown> = {}, msg: Record<string, unknown> = {}) => ({
-  id: "evt_1",
-  type: "message.received",
-  timestamp: "2026-12-12T10:00:00Z",
-  data: { chat_id: "chat_1", seq_from: 7, customer: "US.123", message: { id: "m1", direction: "inbound", parts: [{ type: "text", body: "How much?" }], ...msg } },
-  ...over,
-});
-
-describe("parseWhatsAppInbound", () => {
-  it("reads text, keeps chat id opaque, exposes seq_from", () => {
-    expect(parseWhatsAppInbound(evt())).toEqual({ eventId: "evt_1", chatId: "chat_1", seqFrom: 7, text: "How much?" });
-  });
-  it("replies only to message.received; ignores all other and future kinds", () => {
-    for (const type of ["message.sent", "message.delivered", "message.read", "message.failed", "chat.window.opened", "template.updated", "something.new"]) {
-      expect(parseWhatsAppInbound(evt({ type }))).toBeNull();
-    }
-  });
-  it("ignores outbound echoes and events without ids", () => {
-    expect(parseWhatsAppInbound(evt({}, { direction: "outbound" }))).toBeNull();
-    expect(parseWhatsAppInbound(evt({ id: undefined }))).toBeNull();
-  });
-  it("flags non-text inbound with text:null instead of dropping it", () => {
-    expect(parseWhatsAppInbound(evt({}, { parts: [{ type: "unsupported", kind: "image" }] }))?.text).toBeNull();
-  });
-});
 
 describe("secret rotation", () => {
   const mk = (b: string) => `whsec_${Buffer.from(b).toString("base64")}`;
@@ -67,7 +40,7 @@ describe("send errors", () => {
   });
   it("builds a log-safe error: status, code, request id; never the body text", async () => {
     const res = new Response(JSON.stringify({ success: false, request_id: "req_9", error: { code: 2036, message: "secret customer text" } }), { status: 422 });
-    const err = await linqErrorFromResponse("WhatsApp send", res);
+    const err = await linqErrorFromResponse("Linq send", res);
     expect(err.retryable).toBe(false);
     expect(err.message).toContain("2036");
     expect(err.message).toContain("req_9");
@@ -92,25 +65,9 @@ describe("send errors", () => {
 
 describe("event claiming", () => {
   it("claims once, rejects duplicates, can be released for retry", async () => {
-    expect(await claimWebhookEvent("whatsapp", "evt_claim")).toBe(true);
-    expect(await claimWebhookEvent("whatsapp", "evt_claim")).toBe(false);
-    expect(await claimWebhookEvent("imessage", "evt_claim")).toBe(true); // channels do not collide
-    await releaseWebhookEvent("whatsapp", "evt_claim");
-    expect(await claimWebhookEvent("whatsapp", "evt_claim")).toBe(true);
-  });
-});
-
-describe("sendWhatsAppText", () => {
-  afterEach(() => vi.unstubAllGlobals());
-  it("sends to the chat with an Idempotency-Key HEADER and text `body` part", async () => {
-    process.env.LINQ_WHATSAPP_API_KEY = "sk_sbx_test";
-    const f = vi.fn().mockResolvedValue(new Response("{}", { status: 202 }));
-    vi.stubGlobal("fetch", f);
-    await sendWhatsAppText("chat_1", "hello", "soa-wa-evt_1");
-    const [url, init] = f.mock.calls[0];
-    expect(String(url)).toBe("https://whatsapp.messages.api.linqapp.com/v1/chats/chat_1/messages");
-    expect(init.headers["Idempotency-Key"]).toBe("soa-wa-evt_1");
-    expect(init.headers.Authorization).toBe("Bearer sk_sbx_test");
-    expect(JSON.parse(init.body)).toEqual({ parts: [{ type: "text", body: "hello" }] });
+    expect(await claimWebhookEvent("imessage", "evt_claim")).toBe(true);
+    expect(await claimWebhookEvent("imessage", "evt_claim")).toBe(false);
+    await releaseWebhookEvent("imessage", "evt_claim");
+    expect(await claimWebhookEvent("imessage", "evt_claim")).toBe(true);
   });
 });

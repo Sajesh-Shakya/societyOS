@@ -97,7 +97,7 @@ export async function loadPlan(id: string): Promise<PlanBundle | null> {
  */
 const claimed = () => ((globalThis as unknown as { __claimed?: Set<string> }).__claimed ??= new Set<string>());
 
-export async function claimWebhookEvent(channel: "whatsapp" | "imessage", eventId: string): Promise<boolean> {
+export async function claimWebhookEvent(channel: "imessage", eventId: string): Promise<boolean> {
   const sb = backendOrMemory(supabaseWriter);
   if (!sb) {
     const k = `${channel}:${eventId}`;
@@ -111,7 +111,7 @@ export async function claimWebhookEvent(channel: "whatsapp" | "imessage", eventI
   throw new Error(`Supabase event claim failed: ${error.message}`);
 }
 
-export async function releaseWebhookEvent(channel: "whatsapp" | "imessage", eventId: string): Promise<void> {
+export async function releaseWebhookEvent(channel: "imessage", eventId: string): Promise<void> {
   const sb = backendOrMemory(supabaseWriter);
   if (!sb) {
     claimed().delete(`${channel}:${eventId}`);
