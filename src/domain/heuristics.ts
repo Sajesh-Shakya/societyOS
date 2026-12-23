@@ -27,6 +27,16 @@ const FLAG_PATTERNS: Record<FactFlag, RegExp> = {
 };
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const NEGATED = /\b(no|not|never|without|isn't|won't|aren't|don't|ruled out|instead of|rather than)\b[^.!?\n]{0,24}$/i;
+
+/** True when the pattern occurs at least once without a negation just before it ("not off campus"). */
+function statedPositively(pattern: RegExp, text: string): boolean {
+  for (const m of text.matchAll(new RegExp(pattern.source, "gi"))) {
+    if (!NEGATED.test(text.slice(0, m.index))) return true;
+  }
+  return false;
+}
+
 const MONTH_RE = MONTHS.map((m) => `${m}|${m.slice(0, 3)}`).join("|");
 
 const iso = (y: number, m: number, d: number) =>
@@ -67,8 +77,9 @@ export function findDate(text: string, today: string): string | null {
     });
   }
   // Not "24/7" or "1/2 price".
-  const slash = text.match(/\b(?!24\/7\b)(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b(?!\s*(?:price|off|of|way|term)\b)/i);
-  if (slash) {
+  const slash = text.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4})\b|\b(?!\/)(?!\s*(?:price|off|of|way|term)\b))/i);
+  // "24/7" without a year is opening hours, not 24 July.
+  if (slash && !(slash[3] === undefined && slash[0] === "24/7")) {
     const year = slash[3] ? Number(slash[3].length === 2 ? `20${slash[3]}` : slash[3]) : undefined;
     candidates.push({ index: slash.index ?? 0, date: resolve(Number(slash[1]), Number(slash[2]), year) });
   }
@@ -173,7 +184,7 @@ export function heuristicExtract(rawText: string, mode: InputMode, today: string
   const text = mode === "chat" ? stripSpeakers(rawText) : rawText;
   const budgetItems = findBudgetItems(text);
   const flags = Object.fromEntries(
-    (Object.entries(FLAG_PATTERNS) as Array<[FactFlag, RegExp]>).map(([flag, pattern]) => [flag, pattern.test(text)]),
+    (Object.entries(FLAG_PATTERNS) as Array<[FactFlag, RegExp]>).map(([flag, pattern]) => [flag, statedPositively(pattern, text)]),
   ) as Record<FactFlag, boolean>;
   // "Hired coach" is transport, and "usual room" is not a new booking.
   if (/free\b/i.test(text) && !budgetItems.some((i) => i.kind === "income")) flags.isTicketed = false;

@@ -71,7 +71,7 @@ const TOPICS: Array<{ ask: RegExp; faq: RegExp }> = [
 ];
 
 /** Questions the generated FAQs never cover; a topic match here would answer a different question. */
-const OFF_PLAN = /\b(refunds?|cancel\w*|on sale|sales?|deadline|sign[- ]?ups?|buy|book(ing)?|transfer|resell|guests?|plus one|bring a friend|dress code|what time|start time)\b/i;
+const OFF_PLAN = /\b(refunds?|cancel\w*|on sale|sales?|deadline|sign[- ]?ups?|buy|book(ing)?|transfer|resell|bring (a |my )?guests?|plus one|bring a friend|dress code|what time|start time)\b/i;
 
 /**
  * Deterministic answer: a topic match first, then word overlap with an FAQ's own question.
@@ -109,8 +109,8 @@ const num = (n: string) => String(Number(n.replace(/,/g, "")));
 function claims(text: string): string[] {
   const lower = text.toLowerCase();
   const out: string[] = [];
-  let rest = lower.replace(/£\s?(\d[\d,]*(?:\.\d+)?)/g, (_, n: string) => {
-    out.push(`money:${num(n)}`);
+  let rest = lower.replace(/£\s?(\d[\d,]*(?:\.\d+)?)|(\d[\d,]*(?:\.\d+)?)\s?(?:pounds?|quid|gbp)\b/g, (_, a?: string, b?: string) => {
+    out.push(`money:${num(a ?? b ?? "")}`);
     return " ";
   });
   rest = rest.replace(/\b(\d{1,2})(?:[:.](\d{2}))?\s?(am|pm)\b|\b(\d{1,2}):(\d{2})\b/g, (_, h, m, ap, h24, m24) => {
