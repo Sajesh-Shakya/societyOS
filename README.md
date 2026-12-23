@@ -26,7 +26,42 @@ Running offline with empty values (mock AI, in-memory plans) arrives with the AI
 - [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) — data model, RLS, trust boundaries, seams
 - [`docs/IMPLEMENTATION-PLAN.md`](./docs/IMPLEMENTATION-PLAN.md) — PR plan and verification gates
 
-A full deployment checklist lands with the launch-readiness PR.
+## Checks
+
+```bash
+npm run verify   # typecheck, lint, unit + RLS tests, production build
+npm run e2e      # Playwright at 1440px and 390px (first run: npx playwright install chromium)
+```
+
+CI runs both on every pull request.
+
+## Deployment checklist
+
+1. **Supabase project.** Apply `supabase/migrations` in order (`supabase link`, then `supabase db push`).
+2. **Supabase Auth → URL configuration.** Set the Site URL to your domain and add
+   `https://<your-domain>/auth/confirm` to the redirect URLs. Sign-in is by emailed link only.
+3. **Supabase Auth → SMTP.** Configure custom SMTP before launch. The built-in sender is limited to a
+   few emails an hour and is not meant for production.
+4. **Vercel environment variables** (see [`.env.example`](./.env.example)):
+
+   | Variable | Needed for |
+   | --- | --- |
+   | `NEXT_PUBLIC_SITE_URL` | Links in emails, share links, sign-in redirects. Must be the public origin. |
+   | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | Sign-in and workspaces |
+   | `SUPABASE_SECRET_KEY` | Sandbox plans, rate limits, reminders. Server only; never prefix with `NEXT_PUBLIC_`. |
+   | `HASH_SECRET` | Rate-limit keys. A long random string. |
+   | `CRON_SECRET` | Authorises the daily reminder job. Vercel Cron sends it automatically. |
+   | `RESEND_API_KEY`, `EMAIL_FROM` | Invite and reminder email. Without them messages are queued in `email_outbox` and not sent. |
+   | `LLM_*` | Optional. Without a model (or with `MOCK_AI=1`) extraction uses the built-in parser. |
+
+5. **Resend.** Verify the sending domain (SPF and DKIM) and use an address on it for `EMAIL_FROM`.
+6. **Cron.** [`vercel.json`](./vercel.json) schedules `/api/cron/reminders` daily at 07:00 UTC. Check
+   the first run in the Vercel dashboard.
+7. **Smoke test in production.** Build a sandbox plan, sign in, create a society, save an event,
+   invite a second address and accept the invite.
+8. **Rules.** Re-check the encoded rules against the union pages listed in
+   [`docs/PRD.md`](./docs/PRD.md) at the start of each academic year, and add the new year's closure
+   dates and bank holidays.
 
 Society OS is not legal advice and is not affiliated with Imperial College Union, the University of
 Exeter Students' Guild or Exeter Athletic Union. Always confirm requirements with your union.
