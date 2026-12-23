@@ -14,6 +14,8 @@ export interface CheckoutRequest {
   unitAmountPence: number;
   quantity: number;
   buyerEmail: string;
+  /** Minutes the checkout stays payable; the order's units are held for the same time. */
+  holdMinutes: number;
 }
 export interface CheckoutSession { url: string; ref: string }
 export interface PaidEvent { eventId: string; orderId: string; amountPence: number; ref: string }
@@ -39,6 +41,7 @@ export function stripePayments(secretKey: string, webhookSecret: string): Paymen
           mode: "payment",
           customer_email: req.buyerEmail,
           line_items: [{ quantity: req.quantity, price_data: { currency: "gbp", unit_amount: req.unitAmountPence, product_data: { name: req.description } } }],
+          expires_at: Math.floor(Date.now() / 1000) + req.holdMinutes * 60 + 30,
           metadata: { merch_order_id: req.orderId },
           payment_intent_data: { metadata: { merch_order_id: req.orderId } },
           success_url: `${base}/merch/c/${req.campaignSlug}?paid=${req.orderId}`,

@@ -101,6 +101,9 @@ export const orderSchema = z.object({
   backName: z.string().trim().toUpperCase().regex(/^[A-Z0-9 .'-]{0,14}$/, "Up to 14 letters, digits or spaces").default(""),
 });
 
+/** How long an unpaid checkout holds its units. Stripe sessions expire at the same time (Stripe's minimum is 30 minutes). */
+export const CHECKOUT_HOLD_MINUTES = 30;
+
 /** Creates a pending order priced from DB state and returns the checkout URL. The browser never supplies a price. */
 export async function placeOrder(slug: string, raw: unknown): Promise<{ url: string; orderId: string }> {
   const input = orderSchema.parse(raw);
@@ -114,7 +117,12 @@ export async function placeOrder(slug: string, raw: unknown): Promise<{ url: str
   const units = paid.reduce((n, o) => n + o.qty, 0);
   const state = campaignOpenState(campaign, units);
   if (!state.open) throw new CampaignError(state.reason ?? "This group buy is closed");
-  if (units + input.qty > campaign.max_units) throw new CampaignError(`Only ${campaign.max_units - units} left in this batch`);
+  // Checkouts still open hold their units, so buyers who are mid-payment cannot push the batch past its cap.
+  const since = Date.now() - CHECKOUT_HOLD_MINUTES * 60_000;
+  const held = (await db().find("merch_orders", { campaign_id: campaign.id, status: "pending" }))
+    .filter((o) => new Date(o.created_at).getTime() > since).reduce((n, o) => n + o.qty, 0);
+  const left = campaign.max_units - units - held;
+  if (input.qty > left) throw new CampaignError(left > 0 ? `Only ${left} left in this batch` : "The last pieces are held in other buyers' checkouts. Try again in a few minutes");
 
   const unit = checkoutUnitPricePence(campaign.price_tiers, units, input.qty);
   const order: OrderRow = {
@@ -126,7 +134,7 @@ export async function placeOrder(slug: string, raw: unknown): Promise<{ url: str
   const payments = adapters().payments();
   const session = await payments.createCheckout({
     orderId: order.id, campaignSlug: campaign.slug, description: `${campaign.title} (${input.size})`,
-    unitAmountPence: unit, quantity: input.qty, buyerEmail: input.buyerEmail,
+    unitAmountPence: unit, quantity: input.qty, buyerEmail: input.buyerEmail, holdMinutes: CHECKOUT_HOLD_MINUTES,
   });
   await db().update("merch_orders", { id: order.id }, { payment_provider: payments.mode, payment_ref: session.ref });
   return { url: session.url, orderId: order.id };
@@ -154,13 +162,15 @@ export async function handlePaidEvent(provider: "stripe" | "mock", event: { even
   try {
     await store.insert("merch_payment_events", { event_id: `${provider}:${event.eventId}`, provider, order_id: order.id, created_at: nowIso() });
   } catch (e) {
-    if (e instanceof UniqueViolation) return "duplicate";
-    throw e;
+    // A redelivered event still runs the steps below: each is idempotent, so a retry finishes a half-applied payment.
+    if (!(e instanceof UniqueViolation)) throw e;
   }
   const updated = await store.update("merch_orders", { id: order.id, status: "pending" }, { status: "paid", paid_at: nowIso(), payment_provider: provider, payment_ref: event.ref });
-  if (!updated.length) return "duplicate"; // already paid through another event for the same order
-  await appendLedger(order.campaign_id, order.id, "gross_collected", order.total_pence, `Order ${order.ref}`);
-  await appendLedger(order.campaign_id, order.id, "estimated_stripe_fees", -estimateStripeFeePence(order.total_pence, merchConfig.tax()), `Order ${order.ref}`);
+  if (!updated.length && order.status !== "paid") return "duplicate"; // cancelled, or another delivery is mid-flight
+  const posted = new Set((await store.find("merch_ledger_entries", { order_id: order.id })).map((l) => l.kind));
+  if (!posted.has("gross_collected")) await appendLedger(order.campaign_id, order.id, "gross_collected", order.total_pence, `Order ${order.ref}`);
+  if (!posted.has("estimated_stripe_fees")) await appendLedger(order.campaign_id, order.id, "estimated_stripe_fees", -estimateStripeFeePence(order.total_pence, merchConfig.tax()), `Order ${order.ref}`);
+  if (!updated.length) return "duplicate";
   const campaign = await getCampaignById(order.campaign_id);
   await adapters().email.send({
     to: order.buyer_email,
