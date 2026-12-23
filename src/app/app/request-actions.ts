@@ -8,7 +8,8 @@ import { getProcess } from "@/domain/processes/registry";
 import { RequestInputSchema } from "@/domain/processes/request";
 import { requireSession } from "@/server/db/session";
 import { todayIso } from "@/server/env";
-import { createRequest, deleteRequest, getRequest, listRequests, saveAnswers, updateRequest } from "@/server/store/requests";
+import { syncEventFromRequest } from "@/server/event-requests";
+import { createRequest, deleteRequest, getRequest, listEventRequests, saveAnswers, updateRequest } from "@/server/store/requests";
 import { canEdit, getEvent, getSociety } from "@/server/store/workspace";
 import type { FormState } from "./actions";
 
@@ -64,6 +65,10 @@ export async function updateRequestAction(societyId: string, requestId: string, 
   } catch {
     return { error: "Not saved. Please try again." };
   }
+  if (existing.eventId && parsed.data.status !== existing.status) {
+    const synced = await syncEventFromRequest(session, society, { eventId: existing.eventId, processId: existing.processId, status: parsed.data.status });
+    if (synced) revalidatePath(`/app/s/${society.id}/events/${existing.eventId}`);
+  }
   revalidatePath(`/app/s/${society.id}`);
   revalidatePath(`/app/s/${society.id}/requests/${requestId}`);
   return { notice: "Saved." };
@@ -113,7 +118,8 @@ export async function trackEventRequestAction(societyId: string, eventId: string
   const process = needed || plan.optional.some((o) => o.processId === processId) ? getProcess(processId) : undefined;
   if (!process) redirect(back);
 
-  const existing = (await listRequests(session, society.id)).find((r) => r.eventId === event.id && r.processId === process.id);
+  const linked = async () => (await listEventRequests(session, society.id, event.id)).find((r) => r.processId === process.id);
+  const existing = await linked();
   if (existing) redirect(`/app/s/${society.id}/requests/${existing.id}`);
 
   const parsed = RequestInputSchema.safeParse({
@@ -130,7 +136,8 @@ export async function trackEventRequestAction(societyId: string, eventId: string
   try {
     id = await createRequest(session, society, input, event.id);
   } catch {
-    redirect(back);
+    // Two people tracked it at once: the database keeps one, so open that one.
+    id = (await linked().catch(() => undefined))?.id ?? null;
   }
   revalidatePath(`/app/s/${society.id}`);
   revalidatePath(back);

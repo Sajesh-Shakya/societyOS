@@ -1,5 +1,6 @@
 "use server";
 
+import { syncRequestsFromEvent } from "@/server/event-requests";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -114,6 +115,7 @@ export async function saveEventAction(societyId: string, eventId: string, conten
       { ...parsed.data.content, faqItems: generateFaqs(parsed.data.content) },
       parsed.data.checklist,
     );
+    if (saved) await syncRequestsFromEvent(session, society, eventId, parsed.data.content, parsed.data.checklist);
     return saved ? { ok: true } : { ok: false, error: "This event no longer exists." };
   } catch {
     return { ok: false, error: "Not saved. Check your connection; we will retry on your next change." };

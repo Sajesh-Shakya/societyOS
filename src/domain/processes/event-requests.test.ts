@@ -3,9 +3,9 @@ import { emptyFacts, type EventFacts } from "../event";
 import { evaluate } from "../rules/evaluate";
 import { getRulebook } from "../rules/registry";
 import { IMPERIAL, proposalLead } from "../rules/rulebooks/imperial";
-import { eventRequestTitle, suggestRequests } from "./event-requests";
+import { checklistAfterRequest, eventRequestTitle, requestAfterEvent, suggestRequests, type LinkedRequest } from "./event-requests";
 import { getProcess } from "./registry";
-import { leadFor, trackRequest } from "./request";
+import { leadFor, submitByFor, trackRequest } from "./request";
 
 const TODAY = "2027-01-04";
 const imperial = (over: Partial<EventFacts> = {}): EventFacts => ({ ...emptyFacts("imperial", "icu"), eventDate: "2027-06-11", ...over });
@@ -122,5 +122,109 @@ describe("eventRequestTitle", () => {
   it("joins the two and stays within 120 characters", () => {
     expect(eventRequestTitle("Room booking", "Spring grading")).toBe("Spring grading: Room booking");
     expect(eventRequestTitle("Room booking", "x".repeat(200)).length).toBe(120);
+  });
+});
+
+describe("winter cut-off", () => {
+  const proposal = getProcess("imperial.activity-proposal")!;
+  const [cutoff] = IMPERIAL.proposalCutoffs;
+
+  it("uses the Union's dated cut-off for a date inside the window, and the lead time either side", () => {
+    expect(submitByFor(proposal, "2027-01-15")).toBe(cutoff.dueBy);
+    expect(submitByFor(proposal, cutoff.from)).toBe(cutoff.dueBy);
+    expect(submitByFor(proposal, cutoff.to)).toBe(cutoff.dueBy);
+    expect(submitByFor(proposal, "2026-12-18") > cutoff.dueBy).toBe(true);
+    expect(submitByFor(proposal, "2027-02-01") > cutoff.dueBy).toBe(true);
+  });
+
+  it("keeps the lead time when it is earlier than the cut-off", () => {
+    // Two months before 19 December is already before 13 November.
+    expect(submitByFor(proposal, "2026-12-19", "large-or-international") < cutoff.dueBy).toBe(true);
+  });
+
+  it("matches the event plan for a January trip, so the tracker never says to submit after the cut-off", () => {
+    const calendar = getRulebook("imperial")!.calendar;
+    for (const eventDate of ["2026-12-19", "2027-01-15", "2027-01-31", "2027-02-01"]) {
+      const facts = imperial({ isOffCampus: true, eventDate });
+      const evaluation = evaluate(facts, { today: "2026-10-01" });
+      const [n] = suggestRequests(facts, evaluation).needed;
+      const tracked = trackRequest(proposal, { status: "preparing", neededBy: n.neededBy, submittedOn: null, variant: n.variant }, "2026-10-01", calendar);
+      expect(tracked.submitBy, eventDate).toBe(evaluation.requirements[0].dueDate);
+    }
+  });
+
+  it("applies only to the process that has it", () => {
+    expect(getProcess("imperial.room-booking")!.cutoffs).toBeUndefined();
+    expect(submitByFor(getProcess("imperial.room-booking")!, "2027-01-15")).toBe("2027-01-08");
+  });
+});
+
+describe("requestAfterEvent", () => {
+  const request = (over: Partial<LinkedRequest> = {}): LinkedRequest => ({ processId: "imperial.activity-proposal", status: "preparing", neededBy: "2027-06-11", variant: "", submittedOn: null, ...over });
+  const after = (r: LinkedRequest, facts: EventFacts, checklist?: "todo" | "drafted" | "submitted" | "approved") =>
+    requestAfterEvent(r, facts, plan(facts), checklist, TODAY);
+
+  it("changes nothing when the request already matches the event", () => {
+    expect(after(request(), imperial({ isOffCampus: true }))).toBeNull();
+  });
+
+  it("follows a moved event date and a changed lead-time case", () => {
+    expect(after(request(), imperial({ isOffCampus: true, eventDate: "2027-05-07" }))).toEqual({ neededBy: "2027-05-07" });
+    expect(after(request(), imperial({ isOffCampus: true, isInternational: true }))).toEqual({ variant: "large-or-international" });
+    expect(after(request({ variant: "uk-trip" }), imperial({ isOffCampus: true }))).toEqual({ variant: "" });
+    expect(after(request(), imperial({ isOffCampus: true, eventDate: null }))).toEqual({ neededBy: null });
+  });
+
+  it("moves with a checklist row marked submitted or approved, but not drafted", () => {
+    expect(after(request(), imperial({ isOffCampus: true }), "submitted")).toEqual({ status: "submitted", submittedOn: TODAY });
+    expect(after(request(), imperial({ isOffCampus: true }), "approved")).toEqual({ status: "approved", submittedOn: TODAY });
+    expect(after(request(), imperial({ isOffCampus: true }), "drafted")).toBeNull();
+  });
+
+  it("leaves a request alone once it has been submitted", () => {
+    for (const status of ["submitted", "changes_requested", "approved", "rejected", "closed"] as const) {
+      expect(after(request({ status, submittedOn: "2027-01-02" }), imperial({ isOffCampus: true, eventDate: "2027-05-07" }), "approved")).toBeNull();
+    }
+  });
+
+  it("dates an optional request by the event and keeps its own case", () => {
+    const food = request({ processId: "imperial.food", neededBy: "2027-06-11" });
+    expect(after(food, imperial({ eventDate: "2027-05-07" }), "submitted")).toEqual({ neededBy: "2027-05-07" });
+  });
+
+  it("gives a patch that puts the tracker back on the plan's deadline", () => {
+    const facts = imperial({ isOffCampus: true, isOvernight: true, eventDate: "2027-05-08" });
+    const evaluation = evaluate(facts, { today: TODAY });
+    const patch = requestAfterEvent(request(), facts, suggestRequests(facts, evaluation), undefined, TODAY)!;
+    const tracked = trackRequest(getProcess("imperial.activity-proposal")!, { ...request(), ...patch }, TODAY, getRulebook("imperial")!.calendar);
+    expect(tracked.submitBy).toBe(evaluation.requirements[0].dueDate);
+  });
+});
+
+describe("checklistAfterRequest", () => {
+  const evaluation = evaluate(imperial({ needsRoomBooking: true }), { today: TODAY });
+  const row = (status: "todo" | "drafted" | "submitted" | "approved") => ({ requirementId: "imperial.room-booking", ownerRole: "treasurer" as const, status, notes: "Asked Sam" });
+
+  it("marks the checklist row when the request is submitted or approved", () => {
+    expect(checklistAfterRequest("imperial.room-booking", "submitted", evaluation, undefined)).toEqual({ requirementId: "imperial.room-booking", ownerRole: "secretary", status: "submitted", notes: "" });
+    expect(checklistAfterRequest("imperial.room-booking", "approved", evaluation, row("submitted"))).toEqual({ ...row("approved") });
+  });
+
+  it("keeps the owner and notes already on the row", () => {
+    expect(checklistAfterRequest("imperial.room-booking", "submitted", evaluation, row("todo"))).toMatchObject({ ownerRole: "treasurer", notes: "Asked Sam" });
+  });
+
+  it("goes back to drafted when the union asks for changes, and to to-do when the request is reopened", () => {
+    expect(checklistAfterRequest("imperial.room-booking", "changes_requested", evaluation, row("submitted"))?.status).toBe("drafted");
+    expect(checklistAfterRequest("imperial.room-booking", "preparing", evaluation, row("submitted"))?.status).toBe("todo");
+    expect(checklistAfterRequest("imperial.room-booking", "preparing", evaluation, row("drafted"))).toBeNull();
+  });
+
+  it("changes nothing when already in step, for a closed or rejected request, or for a submission the plan does not require", () => {
+    expect(checklistAfterRequest("imperial.room-booking", "submitted", evaluation, row("submitted"))).toBeNull();
+    expect(checklistAfterRequest("imperial.room-booking", "preparing", evaluation, undefined)).toBeNull();
+    expect(checklistAfterRequest("imperial.room-booking", "rejected", evaluation, row("submitted"))).toBeNull();
+    expect(checklistAfterRequest("imperial.room-booking", "closed", evaluation, row("submitted"))).toBeNull();
+    expect(checklistAfterRequest("imperial.food", "submitted", evaluation, undefined)).toBeNull();
   });
 });
