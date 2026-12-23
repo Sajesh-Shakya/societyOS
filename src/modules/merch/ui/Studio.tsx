@@ -445,19 +445,19 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                 </p>
               )}
               <div className="mt-3 overflow-x-auto">
-                <table className="w-full min-w-[400px] text-sm" data-testid="roster">
+                <table className="w-full min-w-[440px] text-sm" data-testid="roster">
                   <thead><tr className="text-left text-xs text-mute"><th className="pb-2 font-semibold">Name</th><th className="pb-2 font-semibold">No.</th><th className="pb-2 font-semibold">Size</th><th className="pb-2 font-semibold">Qty</th><th className="pb-2" /></tr></thead>
                   <tbody>
                     {config.roster.map((r, i) => (
                       <tr key={i} className={cx("border-t border-line", previewRow === i && "bg-wash")}>
-                        <td className="py-1 pr-1"><input aria-label={`Name ${i + 1}`} className={cx(input, "min-h-[40px]")} value={r.name} maxLength={24} onFocus={() => setPreviewRow(i)} onChange={(e) => patchRow(i, { name: e.target.value })} /></td>
-                        <td className="py-1 pr-1"><input aria-label={`Number ${i + 1}`} className={cx(input, "min-h-[40px] w-16")} value={r.number} maxLength={4} onFocus={() => setPreviewRow(i)} onChange={(e) => patchRow(i, { number: e.target.value })} /></td>
+                        <td className="py-1 pr-1"><input aria-label={`Name ${i + 1}`} className={cx(input, "min-h-[40px] px-2")} style={{ minWidth: 110 }} value={r.name} maxLength={24} onFocus={() => setPreviewRow(i)} onChange={(e) => patchRow(i, { name: e.target.value })} /></td>
+                        <td className="py-1 pr-1"><input aria-label={`Number ${i + 1}`} className={cx(input, "min-h-[40px] px-2")} style={{ width: 64 }} value={r.number} maxLength={4} onFocus={() => setPreviewRow(i)} onChange={(e) => patchRow(i, { number: e.target.value })} /></td>
                         <td className="py-1 pr-1">
-                          <select aria-label={`Size ${i + 1}`} className={cx(input, "min-h-[40px] w-[76px] px-2")} value={r.size} disabled={isOneSize(style)} onChange={(e) => patchRow(i, { size: e.target.value as Size })}>
+                          <select aria-label={`Size ${i + 1}`} className={cx(input, "min-h-[40px] px-2")} style={{ width: 84 }} value={r.size} disabled={isOneSize(style)} onChange={(e) => patchRow(i, { size: e.target.value as Size })}>
                             {(isOneSize(style) ? (["M"] as const) : SIZES).map((s) => <option key={s} value={s}>{sizeLabel(style, s)}</option>)}
                           </select>
                         </td>
-                        <td className="py-1 pr-1"><input aria-label={`Quantity ${i + 1}`} type="number" inputMode="numeric" min={1} max={50} className={cx(input, "min-h-[40px] w-16")} value={r.qty} onChange={(e) => patchRow(i, { qty: Math.min(50, Math.max(1, Math.floor(Number(e.target.value) || 1))) })} /></td>
+                        <td className="py-1 pr-1"><input aria-label={`Quantity ${i + 1}`} type="number" inputMode="numeric" min={1} max={50} className={cx(input, "min-h-[40px] px-1 text-center")} style={{ width: 56 }} value={r.qty} onChange={(e) => patchRow(i, { qty: Math.min(50, Math.max(1, Math.floor(Number(e.target.value) || 1))) })} /></td>
                         <td className="py-1 text-right"><button type="button" aria-label={`Remove person ${i + 1}`} className="min-h-[40px] px-2 text-sm font-semibold text-stop" onClick={() => { setPreviewRow(null); setRoster(config.roster.filter((_, j) => j !== i)); }}>Remove</button></td>
                       </tr>
                     ))}

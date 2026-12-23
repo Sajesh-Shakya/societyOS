@@ -223,7 +223,7 @@ function Top({ shape, config, artwork, maps, drag }: { shape: TopShape; config: 
     const out: Record<string, THREE.BufferGeometry> = {};
     const fabricEnd = m.sleeveLen - m.cuff;
     (layout?.bands ?? []).forEach((b, i) => {
-      const lift = 0.0012 + i * 0.0003;
+      const lift = 0.0012 + i * 0.0012; // later bands sit clear of earlier ones so overlapping bands never z-fight
       if (b.on !== "sleeves") out[`${i}:${b.panel}:body`] = m.loft(-b.y0 / 1000, Math.max(bodyEnd, -b.y1 / 1000), 4, lift);
       const t0 = Math.max(0, (b.y0 - SLEEVE_BAND_OFFSET_MM) / 1000), t1 = Math.min(fabricEnd, (b.y1 - SLEEVE_BAND_OFFSET_MM) / 1000);
       if (b.on !== "body" && !m.short && t1 > t0) {
