@@ -48,6 +48,7 @@ describe("rate limiting", () => {
     expect(a).toBe(clientAddress(new Headers({ "x-forwarded-for": "2001:DB8:1:2:bbbb:0:0:9" })));
     expect(a).not.toBe(clientAddress(new Headers({ "x-forwarded-for": "2001:db8:1:3::1" })));
     expect(clientAddress(new Headers({ "x-forwarded-for": "2001:db8::1" }))).toBe("2001:db8:0:0");
+    expect(clientAddress(new Headers({ "x-forwarded-for": "2001:db8::5:1:2:3:4" }))).toBe("2001:db8:0:5");
   });
 
   it("requires HASH_SECRET in production", () => {
