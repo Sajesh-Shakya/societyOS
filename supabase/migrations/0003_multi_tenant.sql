@@ -31,7 +31,9 @@ create table public.societies (
   -- Billing seam: only 'free' exists in v1.
   plan_tier text not null default 'free' check (plan_tier in ('free')),
   created_by uuid references auth.users (id) on delete set null,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  -- Mirrors the rulebook registry in src/domain/rules. Extend both together.
+  constraint societies_known_body check ((university_id, body_id) in (('imperial', 'icu'), ('exeter', 'guild'), ('exeter', 'au')))
 );
 
 create table public.society_members (
@@ -67,7 +69,11 @@ create table public.events (
   event_date date,
   academic_year text not null check (academic_year ~ '^\d{4}/\d{2}$'),
   -- PlanContent (facts, riskItems, budgetItems, faqItems), validated by Zod before every write.
-  content jsonb not null check (jsonb_typeof(content) = 'object' and pg_column_size(content) < 262144),
+  -- The app also parses it on every read, because committee members can write this column directly.
+  content jsonb not null check (
+    jsonb_typeof(content) = 'object' and pg_column_size(content) < 262144
+    and content ?& array['facts', 'riskItems', 'budgetItems', 'faqItems']
+  ),
   -- { [requirementId]: { ownerRole, status, notes } }
   checklist jsonb not null default '{}'::jsonb
     check (jsonb_typeof(checklist) = 'object' and pg_column_size(checklist) < 65536),
@@ -79,7 +85,8 @@ create table public.events (
   updated_at timestamptz not null default now(),
   -- A demo belongs to nobody; a saved event always belongs to a society.
   constraint events_demo_xor_society check ((is_demo and society_id is null) or (not is_demo and society_id is not null)),
-  constraint events_demo_not_shared check (not is_demo or share_slug is null)
+  constraint events_demo_not_shared check (not is_demo or share_slug is null),
+  constraint events_known_body check ((university_id, body_id) in (('imperial', 'icu'), ('exeter', 'guild'), ('exeter', 'au')))
 );
 create index events_society_id_idx on public.events (society_id, event_date);
 create index events_upcoming_idx on public.events (event_date) where not is_demo;
@@ -206,6 +213,22 @@ begin
 end $$;
 create trigger events_clone_same_society before insert on public.events
   for each row execute function private.events_clone_same_society();
+
+-- A saved event always uses its society's rulebook.
+create function private.events_match_society() returns trigger
+  language plpgsql security definer set search_path = ''
+as $$
+begin
+  if new.society_id is not null and not exists (
+    select 1 from public.societies s
+    where s.id = new.society_id and s.university_id = new.university_id and s.body_id = new.body_id
+  ) then
+    raise exception 'Event university and body must match its society' using errcode = '23514';
+  end if;
+  return new;
+end $$;
+create trigger events_match_society before insert on public.events
+  for each row execute function private.events_match_society();
 
 create function private.keep_one_owner() returns trigger
   language plpgsql security definer set search_path = ''
