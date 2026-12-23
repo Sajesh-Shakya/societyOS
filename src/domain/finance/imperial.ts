@@ -1,4 +1,4 @@
-import { addDays, isIsoDate } from "../calendar/working-days";
+import { addDays, isIsoDate, isWorkingDay, NO_CLOSURES, type WorkingCalendar } from "../calendar/working-days";
 import { roundGbp } from "../money";
 import { SRC } from "../processes/imperial/sources";
 import type { Confidence, Source } from "../rules/types";
@@ -250,7 +250,12 @@ export interface MoneyNote {
  * A request records when it went to the Union, not when a customer was invoiced or what time it is,
  * so the note never states a date that depends on either.
  */
-export function moneyNote(processId: string, request: { status: string }, todayIso: string): MoneyNote | null {
+export function moneyNote(
+  processId: string,
+  request: { status: string },
+  todayIso: string,
+  cal: WorkingCalendar = NO_CLOSURES,
+): MoneyNote | null {
   if (!isIsoDate(todayIso)) throw new RangeError(`Invalid ISO date: ${todayIso}`);
   const F = IMPERIAL_FINANCE;
   if (["rejected", "closed"].includes(request.status)) return null;
@@ -263,14 +268,21 @@ export function moneyNote(processId: string, request: { status: string }, todayI
     };
   }
   if (processId === "imperial.credit-card") {
-    const monday = addDays(todayIso, (F.cardDropIn.weekday - weekday(todayIso) + 7) % 7);
-    const next = addDays(monday, 7);
+    const dropIn = `Once the request is approved, the payment is made with the Activities Team at the Monday ${F.cardDropIn.hours} drop-in.`;
+    // The drop-in only runs when the Union is open: skip bank holidays and closures.
+    const mondays: string[] = [];
+    let day = addDays(todayIso, (F.cardDropIn.weekday - weekday(todayIso) + 7) % 7);
+    for (let tries = 0; mondays.length < 2 && tries < 12; tries += 1, day = addDays(day, 7)) {
+      if (isWorkingDay(day, cal)) mondays.push(day);
+    }
+    const [first, second] = mondays;
+    if (!first) return { heading: "Paying by Union credit card", text: `${dropIn} Check with the Union when it next runs.` };
     return {
       heading: "Paying by Union credit card",
       text:
-        monday === todayIso
-          ? `Once the request is approved, the payment is made with the Activities Team at the Monday ${F.cardDropIn.hours} drop-in: today, or ${next} if it is not approved in time.`
-          : `Once the request is approved, the payment is made with the Activities Team at the Monday ${F.cardDropIn.hours} drop-in. The next one is ${monday}.`,
+        first === todayIso
+          ? `${dropIn} That is today until 4pm${second ? `; after that the next one is ${second}` : ""}.`
+          : `${dropIn} The next one is ${first}.`,
     };
   }
   if (processId === "imperial.claim" || processId === "imperial.purchase-order") {

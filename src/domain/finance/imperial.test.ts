@@ -218,9 +218,21 @@ describe("moneyNote", () => {
     expect(note("imperial.credit-card", "approved", "2027-01-05")).toContain("The next one is 2027-01-11.");
     expect(note("imperial.credit-card", "approved", "2027-01-10")).toContain("The next one is 2027-01-11.");
     const monday = note("imperial.credit-card", "submitted", "2027-01-04");
-    expect(monday).toContain("today, or 2027-01-11");
+    expect(monday).toContain("That is today until 4pm; after that the next one is 2027-01-11.");
     expect(monday).toContain("2pm to 4pm");
     expect(monday).not.toContain("pay run");
+  });
+
+  it("skips Mondays when the Union is closed", () => {
+    const cal = imperialRulebook.calendar;
+    const card = (today: string) => moneyNote("imperial.credit-card", { status: "approved" }, today, cal)?.text;
+    // 28 December 2026 is a bank holiday inside the winter closure; 29 March 2027 is Easter Monday.
+    const afterChristmas = card("2026-12-23");
+    expect(afterChristmas).not.toContain("2026-12-28");
+    expect(afterChristmas).toMatch(/The next one is 2027-01-\d{2}\./);
+    expect(card("2027-03-27")).toContain("The next one is 2027-04-05.");
+    expect(card("2027-03-29")).toContain("The next one is 2027-04-05.");
+    expect(card("2027-03-22")).toContain("today until 4pm; after that the next one is 2027-04-05.");
   });
 
   it("has nothing to add for finished payments or other processes, and refuses a bad date", () => {
