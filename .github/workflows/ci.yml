@@ -47,4 +47,5 @@ jobs:
         with:
           name: playwright-results
           path: e2e/.results
+          include-hidden-files: true
           retention-days: 7
