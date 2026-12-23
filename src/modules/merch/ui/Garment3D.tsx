@@ -1,18 +1,20 @@
 "use client";
 
 /**
- * Procedural 3D garment. Loaded only through GarmentViewer (next/dynamic, ssr: false) so three.js never
+ * 3D garment preview: .glb models (GarmentModel.tsx) where one exists, code-drawn geometry otherwise. Loaded only through GarmentViewer (next/dynamic, ssr: false) so three.js never
  * reaches the server bundle or pages that do not show the designer.
  * Units are metres. The surfaces come from garment-geometry.ts, sized from the catalogue shape.
  */
-import { OrbitControls } from "@react-three/drei";
 import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { CATALOGUE, getLayout, resolveShape, type BeanieShape, type PanelId, type TopShape, type ViewId } from "../domain/catalogue";
+import { modelFor } from "../domain/garment-model";
+import { decorationTexture } from "./decoration-texture";
 import { buildBeanie, buildTop } from "./garment-geometry";
+import { CameraRig, GarmentModel, StudioLighting, VIEW_PRESETS } from "./GarmentModel";
 import { clampOffset, panelColour, topAligned, type Decoration, type DesignConfig } from "../domain/schema";
-import { FONT_STACK, type ArtworkSources, type DragTarget } from "./shared";
+import { type ArtworkSources, type DragTarget } from "./shared";
 
 const mm = (v: number) => v / 1000;
 const { lerp, smoothstep } = THREE.MathUtils;
@@ -64,45 +66,6 @@ function useGeo<T extends Record<string, THREE.BufferGeometry | null>>(build: ()
   const geo = useMemo(build, deps);
   useEffect(() => () => Object.values(geo).forEach((g) => g?.dispose()), [geo]);
   return geo;
-}
-
-function decorationTexture(d: Decoration, src: string | undefined, onReady: () => void): THREE.Texture {
-  const w = 512;
-  const h = Math.max(64, Math.round((w * d.heightMm) / d.widthMm));
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d")!;
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  if (d.kind === "text" && d.text) {
-    let size = h * 0.8;
-    const font = () => `${d.font === "script" ? 400 : 800} ${size}px ${FONT_STACK[d.font]}`;
-    ctx.font = font();
-    const measured = ctx.measureText(d.text).width;
-    if (measured > w * 0.94) size *= (w * 0.94) / measured;
-    ctx.font = font();
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = d.colour;
-    ctx.fillText(d.text, w / 2, h / 2);
-  } else if (src) {
-    const img = new Image();
-    img.onload = () => {
-      const s = Math.min(w / img.width, h / img.height);
-      ctx.drawImage(img, (w - img.width * s) / 2, (h - img.height * s) / 2, img.width * s, img.height * s);
-      tex.needsUpdate = true;
-      onReady();
-    };
-    img.src = src;
-  } else {
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 6;
-    ctx.setLineDash([18, 12]);
-    ctx.strokeRect(6, 6, w - 12, h - 12);
-  }
-  return tex;
 }
 
 const RAISED = new Set(["3d-puff", "puff-print", "chenille-patch"]);
@@ -366,25 +329,12 @@ function Beanie({ shape, config, artwork, maps }: { shape: BeanieShape; config: 
   );
 }
 
-const CAMERA: Record<ViewId, [number, number, number]> = {
-  front: [0, 0.05, 2.05], back: [0, 0.05, -2.05], left: [1.9, 0.1, 0.55], right: [-1.9, 0.1, 0.55], collar: [0, 0.8, -1.2],
+/** Camera presets for the code-drawn garments, which are sized in metres. */
+const PROCEDURAL_PRESETS: typeof VIEW_PRESETS = {
+  front: { position: [0, 0.05, 2.05], target: [0, 0, 0] }, back: { position: [0, 0.05, -2.05], target: [0, 0, 0] },
+  left: { position: [1.9, 0.1, 0.55], target: [0, 0, 0] }, right: { position: [-1.9, 0.1, 0.55], target: [0, 0, 0] },
+  collar: { position: [0, 0.8, -1.2], target: [0, 0.25, 0] },
 };
-
-function CameraRig({ view }: { view: ViewId }) {
-  const { camera, invalidate } = useThree();
-  const aspect = useThree((st) => st.size.width / Math.max(1, st.size.height));
-  const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null);
-  useEffect(() => {
-    // Pull back on portrait canvases so the sleeves stay in frame on phones.
-    const k = view === "front" || view === "back" ? Math.max(1, 1.15 / aspect) : 1;
-    const [x, y, z] = CAMERA[view];
-    camera.position.set(x * k, y, z * k);
-    controls.current?.target.set(0, view === "collar" ? 0.25 : 0, 0);
-    controls.current?.update();
-    invalidate();
-  }, [view, camera, invalidate, aspect]);
-  return <OrbitControls ref={controls} makeDefault enablePan={false} minDistance={0.8} maxDistance={3.6} minPolarAngle={0.5} maxPolarAngle={2.1} />;
-}
 
 function Redraw({ signal }: { signal: unknown }) {
   const invalidate = useThree((s) => s.invalidate);
@@ -394,7 +344,7 @@ function Redraw({ signal }: { signal: unknown }) {
 
 export interface Garment3DProps { config: DesignConfig; view: ViewId; artwork: ArtworkSources; onLost?: () => void; drag?: DragTarget | null }
 
-function Scene({ config, view, artwork, drag }: Garment3DProps) {
+function ProceduralScene({ config, artwork, drag }: Garment3DProps) {
   const maps = useFabricMaps();
   const shape = resolveShape(CATALOGUE[config.styleId], config.variantId, config.layoutId);
   return (
@@ -405,8 +355,23 @@ function Scene({ config, view, artwork, drag }: Garment3DProps) {
       <directionalLight position={[-1.8, 2.4, -3]} intensity={1.7} />
       <directionalLight position={[2.2, 0.6, -2]} intensity={0.4} />
       {shape.kind === "top" ? <Top shape={shape} config={config} artwork={artwork} maps={maps} drag={drag} /> : <Beanie shape={shape} config={config} artwork={artwork} maps={maps} />}
-      <CameraRig view={view} />
-      <Redraw signal={config} />
+    </>
+  );
+}
+
+/** Styles with a .glb use the asset pipeline; the rest keep the code-drawn garment. */
+function Scene(props: Garment3DProps) {
+  const asset = !!modelFor(props.config.styleId);
+  return (
+    <>
+      {asset ? (
+        <Suspense fallback={null}>
+          <StudioLighting />
+          <GarmentModel config={props.config} artwork={props.artwork} drag={props.drag} />
+        </Suspense>
+      ) : <ProceduralScene {...props} />}
+      <CameraRig view={props.view} presets={asset ? VIEW_PRESETS : PROCEDURAL_PRESETS} />
+      <Redraw signal={props.config} />
     </>
   );
 }
@@ -419,7 +384,8 @@ export default function Garment3D(props: Garment3DProps) {
     <Canvas
       dpr={[1, 2]}
       frameloop="demand"
-      camera={{ fov: 30, position: CAMERA.front, near: 0.1, far: 10 }}
+      shadows="soft"
+      camera={{ fov: 30, position: VIEW_PRESETS.front.position, near: 0.1, far: 10 }}
       gl={{ antialias: true, powerPreference: "low-power" }}
       onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", () => { if (shown.current) props.onLost?.(); }, { once: true })}
       aria-label="3D garment preview. Drag to rotate."

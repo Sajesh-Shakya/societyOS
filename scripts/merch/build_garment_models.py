@@ -47,7 +47,7 @@ def lerp_at(y, pts):
 SPECS = {
     "hoodie": dict(src="white-hoodie.glb", top=0.60, arm=[(-1, 0.445), (0.12, 0.445), (0.3, 0.43), (0.58, 0.40), (1, 0.40)],
                    cuff=-0.755, hem=-0.69, hood=[(0.0, 0.70), (0.20, 0.585), (0.40, 0.56), (1, 0.56)],
-                   pocket=dict(y0=-0.69, y1=-0.22, x_top=0.26, x_bot=0.33), cords=dict(x0=0.045, x1=0.15, y0=0.05, y1=0.66)),
+                   pocket=dict(y0=-0.69, y1=-0.22, x_top=0.26, x_bot=0.33), cords=dict(x=0.095, half=0.022, y0=0.07, y1=0.73)),
     "tshirt": dict(src="white-crew-neck-t-shirt.glb", top=0.94, arm=[(-1, 0.53), (0.33, 0.53), (0.55, 0.50), (0.80, 0.47), (1, 0.47)],
                    cuff=None, hem=None, collar=dict(y=0.86, x=0.27)),
     "quarterzip": dict(src="crewneck-sweatshirt.glb", top=0.93, arm=[(-1, 0.50), (0.25, 0.50), (0.5, 0.47), (0.80, 0.43), (1, 0.43)],
@@ -55,7 +55,7 @@ SPECS = {
 }
 
 
-def classify(spec, C, Nf, front_z):
+def classify(spec, C, Nf, P, I):
     x, y, z = C[:, 0], C[:, 1], C[:, 2]
     ax = np.abs(x)
     zone = np.full(len(C), "body", dtype=object)
@@ -77,9 +77,59 @@ def classify(spec, C, Nf, front_z):
         zone[(zone == "body") & (z > 0) & (Nf[:, 2] > 0.2) & (y > p["y0"]) & (y < p["y1"]) & (ax < half)] = "pocket"
     if "cords" in spec:
         c = spec["cords"]
-        # Cords stand proud of the chest: keep faces clearly in front of the body surface at that height.
-        zone[(z > front_z(y) - 0.012) & (ax > c["x0"]) & (ax < c["x1"]) & (y > c["y0"]) & (y < c["y1"]) & (z > 0.2)] = "drawstrings"
+        span = np.abs(np.abs(P[I][:, :, 0]) - c["x"]).max(1)
+        # The cords are modelled as two narrow, densely tessellated ridges on the chest.
+        # A face belongs to a cord only when all three corners are on the ridge, so the edge follows the cord's base.
+        zone[(z > 0.1) & (span < c["half"]) & (y > c["y0"]) & (y < c["y1"])] = "drawstrings"
     return zone
+
+
+def split(P, N, UV, I, f):
+    """Cuts every triangle that crosses f(P) = 0, so zone edges are clean seams rather than a zigzag of whole faces."""
+    d = f(P)
+    P, N, UV, d = list(P), list(N), list(UV), list(d)
+    cache, out = {}, []
+
+    def mid(i, j):
+        key = (min(i, j), max(i, j))
+        if key not in cache:
+            t = d[i] / (d[i] - d[j])
+            n = N[i] + (N[j] - N[i]) * t
+            P.append(P[i] + (P[j] - P[i]) * t); N.append(n / max(np.linalg.norm(n), 1e-9)); UV.append(UV[i] + (UV[j] - UV[i]) * t); d.append(0.0)
+            cache[key] = len(P) - 1
+        return cache[key]
+
+    for tri in I:
+        s = [d[v] > 0 for v in tri]
+        if s[0] == s[1] == s[2]:
+            out.append(tri)
+            continue
+        k = 0 if s[1] == s[2] else 1 if s[0] == s[2] else 2  # the corner on its own side
+        a, b, c = tri[k], tri[(k + 1) % 3], tri[(k + 2) % 3]
+        ab, ac = mid(a, b), mid(a, c)
+        out += [[a, ab, ac], [ab, b, c], [ab, c, ac]]
+    return np.array(P), np.array(N), np.array(UV), np.array(out, dtype=np.int64)
+
+
+def seams(spec):
+    """Signed functions whose zero sets are the zone boundaries used by classify()."""
+    fs = [lambda P: np.abs(P[:, 0]) - lerp_at(P[:, 1], spec["arm"])]
+    if spec.get("cuff") is not None:
+        fs.append(lambda P: np.where(np.abs(P[:, 0]) > 0.4, P[:, 1] - spec["cuff"], 1.0))
+    if spec.get("hem") is not None:
+        fs.append(lambda P: np.where(np.abs(P[:, 0]) < 0.6, P[:, 1] - spec["hem"], 1.0))
+    if "hood" in spec:
+        fs.append(lambda P: P[:, 1] - lerp_at(np.abs(P[:, 0]), spec["hood"]))
+    if "collar" in spec:
+        c = spec["collar"]
+        fs.append(lambda P: P[:, 1] - c["y"])
+        fs.append(lambda P: np.where(P[:, 1] > c["y"] - 0.02, np.abs(P[:, 0]) - c["x"], 1.0))
+    if "pocket" in spec:
+        p = spec["pocket"]
+        front = lambda P: (P[:, 2] > 0) & (np.abs(P[:, 0]) < 0.42)
+        fs.append(lambda P: np.where(front(P), P[:, 1] - p["y1"], 1.0))
+        fs.append(lambda P: np.where(front(P) & (P[:, 1] < p["y1"] + 0.02), np.abs(P[:, 0]) - np.interp(P[:, 1], [p["y0"], p["y1"]], [p["x_bot"], p["x_top"]]), 1.0))
+    return fs
 
 
 def grid(fn, nu, nv):
@@ -108,14 +158,14 @@ def quarter_zip_parts(P, front_z):
     a = np.abs(ring[:, 0]).max() * 0.93
     zc, b = (ring[:, 2].max() + ring[:, 2].min()) / 2, (ring[:, 2].max() - ring[:, 2].min()) / 2 * 0.93
     y_back, y_front = ring[ring[:, 2] < zc][:, 1].max() - 0.03, ring[ring[:, 2] > zc + b * 0.6][:, 1].min()
-    h = 0.17
+    h = 0.13
 
     def collar(u, v, out=1.0):
         t = (u - 0.5) * 2 * np.pi  # u = 0.5 is the centre front
         f = (np.cos(t) + 1) / 2
         base = y_front * f + y_back * (1 - f) - 0.02
         top = y_back + h - 0.035 * f
-        r = (1 - 0.1 * v) * out
+        r = (1 - 0.16 * v) * out
         return [a * r * np.sin(t), base + (top - base) * v, zc + b * r * np.cos(t)]
 
     Po, UVo, Io = grid(collar, 48, 6)
@@ -125,8 +175,8 @@ def quarter_zip_parts(P, front_z):
 
     def zipper(u, v):
         y = top_y + (end_y - top_y) * v
-        z = front_z(y) + 0.006 if y < y_front - 0.02 else max(front_z(min(y, y_front - 0.02)), zc + b * (1 - 0.1 * np.clip((y - y_front) / (top_y - y_front), 0, 1))) + 0.006
-        return [(u - 0.5) * 0.03, y, z]
+        z = front_z(y) + 0.006 if y < y_front - 0.02 else max(front_z(min(y, y_front - 0.02)), zc + b * (1 - 0.16 * np.clip((y - y_front) / (top_y - y_front), 0, 1))) + 0.006
+        return [(u - 0.5) * 0.022, y, z]
 
     zP, zUV, zI = grid(zipper, 2, 40)
     pull_y = top_y - 0.03
@@ -140,6 +190,8 @@ def quarter_zip_parts(P, front_z):
 
 def build(name, spec, src_dir):
     P, N, UV, I, albedo = load(Path(src_dir) / spec["src"])
+    for f in seams(spec):
+        P, N, UV, I = split(P, N, UV, I, f)
     C = P[I].mean(1)
     Nf = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]])
     Nf /= np.maximum(np.linalg.norm(Nf, axis=1, keepdims=True), 1e-9)
@@ -147,7 +199,7 @@ def build(name, spec, src_dir):
     ys = np.linspace(P[:, 1].min(), P[:, 1].max(), 60)
     zs = np.array([mid[np.abs(mid[:, 1] - yy) < 0.03][:, 2].max(initial=0) for yy in ys])
     front_z = lambda y: np.interp(y, ys, zs)
-    zone = classify(spec, C, Nf, front_z)
+    zone = classify(spec, C, Nf, P, I)
 
     # Second UV set: front on the left half, back mirrored on the right half, height as v.
     x0, x1, y0, y1 = P[:, 0].min(), P[:, 0].max(), P[:, 1].min(), P[:, 1].max()
@@ -180,10 +232,12 @@ def build(name, spec, src_dir):
     g = np.clip(g / np.percentile(g, 85), 0, 1) * 255  # the plain fabric reads as fully lit; only seams, rib and creases darken
     buf = io.BytesIO()
     Image.fromarray(g.astype(np.uint8)).convert("RGB").save(buf, "JPEG", quality=82)
-    return meshes, buf.getvalue()
+    extras = {"uvBox": [float(v) for v in (*norm(np.array([[x0, y0, 0.0]]))[0][:2], *norm(np.array([[x1, y1, 0.0]]))[0][:2])],
+              "bodyHalfWidth": float(spec["arm"][0][1] * scale)}
+    return meshes, buf.getvalue(), extras
 
 
-def write_glb(path, meshes, ao_jpeg):
+def write_glb(path, meshes, ao_jpeg, extras):
     blob = bytearray()
     views, accs, gm, nodes, mats = [], [], [], [], []
 
@@ -216,7 +270,7 @@ def write_glb(path, meshes, ao_jpeg):
     blob.extend(ao_jpeg)
     while len(blob) % 4:
         blob.append(0)
-    j = {"asset": {"version": "2.0", "generator": "societyOS merch build_garment_models.py"}, "scene": 0, "scenes": [{"nodes": list(range(len(nodes)))}],
+    j = {"asset": {"version": "2.0", "generator": "societyOS merch build_garment_models.py"}, "scene": 0, "scenes": [{"nodes": list(range(len(nodes))), "extras": extras}],
          "nodes": nodes, "meshes": gm, "materials": mats, "accessors": accs, "bufferViews": views, "buffers": [{"byteLength": len(blob)}],
          "images": [{"bufferView": len(views) - 1, "mimeType": "image/jpeg"}], "textures": [{"source": 0, "sampler": 0}], "samplers": [{"magFilter": 9729, "minFilter": 9987}]}
     js = json.dumps(j, separators=(",", ":")).encode()
@@ -248,10 +302,10 @@ if __name__ == "__main__":
     out_dir.mkdir(parents=True, exist_ok=True)
     built = {}
     for name, spec in SPECS.items():
-        meshes, ao = build(name, spec, src)
-        write_glb(out_dir / f"{name}.glb", meshes, ao)
+        meshes, ao, extras = build(name, spec, src)
+        write_glb(out_dir / f"{name}.glb", meshes, ao, extras)
         built[name] = meshes
         allp = np.vstack([m["P"] for m in meshes.values()])
-        print(name, {z: len(m["I"]) for z, m in meshes.items()}, "bbox", allp.min(0).round(2), allp.max(0).round(2), f"{(out_dir / f'{name}.glb').stat().st_size // 1024} KB")
+        print(name, {z: len(m["I"]) for z, m in meshes.items()}, "bbox", allp.min(0).round(2), allp.max(0).round(2), extras, f"{(out_dir / f'{name}.glb').stat().st_size // 1024} KB")
     if "--preview" in sys.argv:
         preview(built, sys.argv[sys.argv.index("--preview") + 1])
