@@ -66,7 +66,8 @@ export function findDate(text: string, today: string): string | null {
       date: resolve(Number(monthFirst[2]), monthNumber(monthFirst[1]), monthFirst[3] ? Number(monthFirst[3]) : undefined),
     });
   }
-  const slash = text.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
+  // Not "24/7" or "1/2 price".
+  const slash = text.match(/\b(?!24\/7\b)(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b(?!\s*(?:price|off|of|way|term)\b)/i);
   if (slash) {
     const year = slash[3] ? Number(slash[3].length === 2 ? `20${slash[3]}` : slash[3]) : undefined;
     candidates.push({ index: slash.index ?? 0, date: resolve(Number(slash[1]), Number(slash[2]), year) });
@@ -160,11 +161,11 @@ const findLocation = (text: string): string => {
   return m ? m[1].trim().slice(0, 120) : "";
 };
 
-/** Strips "Name:" and "[12:01] Name:" prefixes so chat lines read as plain sentences. */
+/** Strips "Name:", "[12:01] Name:" and "12/01/2026, 14:03 - Name:" prefixes so chat lines read as plain sentences. */
 export const stripSpeakers = (text: string): string =>
   text
     .split("\n")
-    .map((line) => line.replace(/^\s*(?:\[[^\]]{1,24}\]\s*)?[\w .'-]{1,30}:\s+/, ""))
+    .map((line) => line.replace(/^\s*(?:\[[^\]]{1,24}\]\s*|\d{1,2}\/\d{1,2}\/\d{2,4},? \d{1,2}:\d{2}(?::\d{2})?(?:\s?[ap]m)? - )?[\w .'-]{1,30}:\s+/i, ""))
     .join("\n");
 
 /** Raw extraction in the same shape a live model is asked for. */
