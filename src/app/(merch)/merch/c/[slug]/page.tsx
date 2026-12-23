@@ -30,15 +30,15 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   const artwork = Object.fromEntries(loaded.config.decorations.flatMap((d) => (d.artworkId ? [[d.artworkId, `/api/merch/artwork/${d.artworkId}`]] : [])));
   const days = Math.max(0, Math.ceil((new Date(c.closesAt).getTime() - Date.now()) / 86_400_000));
   return (
-    <main className="mx-auto grid max-w-[1100px] gap-5 px-4 py-6 lg:grid-cols-[1fr_400px]">
+    <div className="mx-auto grid max-w-[1100px] gap-5 px-4 py-6 lg:grid-cols-[1fr_400px]">
       <div>
-        {sp.paid && <p role="status" className="mb-4 rounded-lg border border-go/30 bg-emerald-50 px-3 py-2 text-sm font-semibold text-go">Payment received. Your order is in the batch and a receipt is on its way.</p>}
-        {sp.cancelled && <p role="status" className="mb-4 rounded-lg border border-line bg-wash px-3 py-2 text-sm">Checkout cancelled. You have not been charged.</p>}
+        {sp.paid && <p role="status" className="mb-4 rounded-[3px] border border-go/30 bg-go-soft px-3 py-2 text-sm font-semibold text-go">Payment received. Your order is in the batch and a receipt is on its way.</p>}
+        {sp.cancelled && <p role="status" className="mb-4 rounded-[3px] border border-line bg-wash px-3 py-2 text-sm">Checkout cancelled. You have not been charged.</p>}
         <p className="text-xs font-semibold uppercase tracking-wide text-mute">{c.societyName} · group buy</p>
-        <h1 className="mt-1 text-2xl font-extrabold sm:text-4xl">{c.title}</h1>
+        <h1 className="mt-1 text-2xl font-serif font-medium tracking-tight sm:text-4xl">{c.title}</h1>
         <div className="mt-4 grid grid-cols-2 gap-3">
           {(["front", "back"] as const).map((v) => (
-            <figure key={v} className="rounded-2xl border border-line bg-white p-2"><FlatSvg config={loaded.config} view={v} artwork={artwork} className="h-52 w-full sm:h-80" /></figure>
+            <figure key={v} className="rounded-[4px] border border-line bg-card p-2"><FlatSvg config={loaded.config} view={v} artwork={artwork} className="h-52 w-full sm:h-80" /></figure>
           ))}
         </div>
         <p className="mt-3 text-sm text-mute">{style.name} · {loaded.config.fabric.composition}{loaded.config.fabric.gsm ? ` · ${loaded.config.fabric.gsm} GSM` : ""}</p>
@@ -47,7 +47,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
       <div className="space-y-4">
         <section className={card} aria-label="Batch progress">
           <div className="flex items-baseline justify-between">
-            <p className="text-3xl font-extrabold" data-testid="price">{formatGbp(c.currentPricePence)}</p>
+            <p className="text-3xl font-semibold" data-testid="price">{formatGbp(c.currentPricePence)}</p>
             <p className="text-sm font-semibold" data-testid="moq-count">{c.units} of {c.moq} ordered</p>
           </div>
           <div className="mt-3 h-3 overflow-hidden rounded-full bg-wash" role="progressbar" aria-valuemin={0} aria-valuemax={c.moq} aria-valuenow={Math.min(c.units, c.moq)} aria-label="Minimum order progress">
@@ -59,15 +59,15 @@ export default async function CampaignPage({ params, searchParams }: { params: P
           {c.nextBreak && <p className="mt-1 text-sm text-mute">Price drops to {formatGbp(c.nextBreak.unitPricePence)} for everyone at {c.nextBreak.minQty} units.</p>}
           <ul className="mt-3 flex flex-wrap gap-2 text-xs">
             {c.tiers.map((t) => (
-              <li key={t.minQty} className={`rounded-full border px-2.5 py-1 font-semibold ${t.unitPricePence === c.currentPricePence ? "border-ink bg-ink text-white" : "border-line"}`}>{t.minQty}+ · {formatGbp(t.unitPricePence)}</li>
+              <li key={t.minQty} className={`rounded-full border px-2.5 py-1 font-semibold ${t.unitPricePence === c.currentPricePence ? "border-accent bg-accent text-white" : "border-line"}`}>{t.minQty}+ · {formatGbp(t.unitPricePence)}</li>
             ))}
           </ul>
           <p className="mt-3 text-sm"><strong>{c.open ? `${days} day${days === 1 ? "" : "s"} left` : "Closed"}</strong> · orders close {new Date(c.closesAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" })}</p>
-          {c.sampleFirst && <p className="mt-2 rounded-lg bg-wash px-3 py-2 text-xs"><strong>Sample first:</strong> a physical sample is made and approved before the bulk order is paid for.</p>}
+          {c.sampleFirst && <p className="mt-2 rounded-[3px] bg-wash px-3 py-2 text-xs"><strong>Sample first:</strong> a physical sample is made and approved before the bulk order is paid for.</p>}
         </section>
         <OrderForm campaign={c} oneSize={isOneSize(style)} sandbox={sandbox} />
         <p className="text-xs text-mute">Sold by {BRAND.merchantOfRecord}, the UK merchant of record. Made to order in Sialkot, Pakistan. Typical delivery is 5 to 7 weeks after the batch closes.</p>
       </div>
-    </main>
+    </div>
   );
 }

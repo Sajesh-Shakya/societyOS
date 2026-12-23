@@ -37,7 +37,7 @@ export function OrderForm({ campaign, oneSize, sandbox }: { campaign: PublicCamp
           <div className="flex flex-wrap gap-2">
             {campaign.sizes.map((s) => (
               <button key={s} type="button" aria-pressed={size === s} onClick={() => setSize(s)}
-                className={cx("min-h-[44px] min-w-[52px] rounded-lg border px-3 text-sm font-semibold", size === s ? "border-ink bg-ink text-white" : "border-line hover:border-ink")}>{s}</button>
+                className={cx("min-h-11 min-w-[52px] rounded-[3px] border px-3 text-sm font-semibold", size === s ? "border-accent bg-accent text-white" : "border-line hover:bg-wash")}>{s}</button>
             ))}
           </div>
         </div>
@@ -66,7 +66,7 @@ export function OrderForm({ campaign, oneSize, sandbox }: { campaign: PublicCamp
           {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
       </div>
-      {error && <p role="alert" className="rounded-lg border border-stop/30 bg-red-50 px-3 py-2 text-sm text-stop">{error}</p>}
+      {error && <p role="alert" className="rounded-[3px] border border-stop/30 bg-stop-soft px-3 py-2 text-sm text-stop">{error}</p>}
       <button type="submit" className={cx(btnPrimary, "w-full")} disabled={busy}>
         {busy ? "Starting checkout…" : `Pay ${formatGbp(unit * qty)}`}
       </button>
@@ -93,8 +93,8 @@ export function MockPay({ orderId, sig, slug, amount, summary }: { orderId: stri
   };
   return (
     <div className={cx(card, "mx-auto max-w-md")}>
-      <p className="inline-block rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-warn">SANDBOX CHECKOUT</p>
-      <h1 className="mt-3 text-xl font-bold">{amount}</h1>
+      <p className="inline-block rounded-full bg-warn-soft px-2.5 py-1 text-xs font-semibold text-warn">SANDBOX CHECKOUT</p>
+      <h1 className="mt-3 text-xl font-semibold">{amount}</h1>
       <p className="mt-1 text-sm text-mute">{summary}</p>
       <p className="mt-3 text-sm">This stands in for Stripe Checkout while <code className="rounded bg-wash px-1">MOCK_PAYMENTS</code> is on. No card is charged.</p>
       {error && <p role="alert" className="mt-3 text-sm text-stop">{error}</p>}

@@ -7,24 +7,30 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "test:e2e": "playwright test"
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "test:rls": "vitest run src/server/db/rls.test.ts",
+    "verify": "npm run typecheck && npm run lint && npm test && MOCK_AI=1 npm run build"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
+    "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "maath": "^0.10.8",
     "next": "^15.5.29",
     "pdf-lib": "^1.17.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
     "stripe": "^23.4.0",
     "three": "^0.188.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@electric-sql/pglite": "^0.6.4",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",

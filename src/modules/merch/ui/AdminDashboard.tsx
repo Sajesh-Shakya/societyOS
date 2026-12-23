@@ -39,7 +39,7 @@ export function AdminLogin() {
         setBusy(false);
       }
     }}>
-      <h1 className="text-xl font-bold">Merch admin</h1>
+      <h1 className="text-xl font-semibold">Merch admin</h1>
       <label className={cx(label, "mt-4")} htmlFor="passcode">Admin passcode</label>
       <input id="passcode" name="passcode" type="password" required autoComplete="current-password" className={input} />
       {error && <p role="alert" className="mt-2 text-sm text-stop">{error}</p>}
@@ -82,7 +82,7 @@ export function AdminDashboard({ campaigns, sandbox, storeMode }: { campaigns: A
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Merch operations</h1>
+          <h1 className="text-2xl font-semibold">Merch operations</h1>
           <p className="text-sm text-mute">{sandbox ? "Sandbox payments" : "Live Stripe payments"} · {storeMode} store</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -90,10 +90,10 @@ export function AdminDashboard({ campaigns, sandbox, storeMode }: { campaigns: A
           <button type="button" className={btnGhost} onClick={async () => { await fetch("/api/merch/admin/session", { method: "DELETE" }); router.refresh(); }}>Sign out</button>
         </div>
       </div>
-      {msg && <p role="status" className={cx("rounded-lg border px-3 py-2 text-sm font-medium", msg.ok ? "border-go/30 bg-emerald-50 text-go" : "border-stop/30 bg-red-50 text-stop")}>{msg.text}</p>}
+      {msg && <p role="status" className={cx("rounded-[3px] border px-3 py-2 text-sm font-medium", msg.ok ? "border-go/30 bg-go-soft text-go" : "border-stop/30 bg-stop-soft text-stop")}>{msg.text}</p>}
 
       <details className={card} open={campaigns.length === 0}>
-        <summary className="cursor-pointer text-base font-bold">New group-buy campaign</summary>
+        <summary className="cursor-pointer text-base font-semibold">New group-buy campaign</summary>
         <form className="mt-4 grid gap-3 sm:grid-cols-2" aria-label="New campaign" onSubmit={async (e) => {
           e.preventDefault();
           const form = e.currentTarget;
@@ -114,7 +114,7 @@ export function AdminDashboard({ campaigns, sandbox, storeMode }: { campaigns: A
             <legend className={label}>Price breaks (GBP per piece, by total units in the batch)</legend>
             <div className="grid grid-cols-3 gap-2">
               {tiers.map((t, i) => (
-                <div key={i} className="rounded-lg border border-line p-2">
+                <div key={i} className="rounded-[3px] border border-line p-2">
                   <label className="text-[11px] text-mute" htmlFor={`t-q-${i}`}>From units</label>
                   <input id={`t-q-${i}`} type="number" min={1} className={cx(input, "mb-1")} value={t.minQty} onChange={(e) => setTiers((ts) => ts.map((x, j) => (j === i ? { ...x, minQty: Number(e.target.value) } : x)))} />
                   <label className="text-[11px] text-mute" htmlFor={`t-p-${i}`}>Price £</label>
@@ -123,7 +123,7 @@ export function AdminDashboard({ campaigns, sandbox, storeMode }: { campaigns: A
               ))}
             </div>
           </fieldset>
-          <label className="flex min-h-[44px] items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="sampleFirst" defaultChecked className="h-5 w-5" /> Sample first (approve a physical sample before paying the bulk deposit)</label>
+          <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="sampleFirst" defaultChecked className="h-5 w-5" /> Sample first (approve a physical sample before paying the bulk deposit)</label>
           <button className={cx(btnPrimary, "sm:col-span-2")} disabled={busy}>Create campaign</button>
         </form>
       </details>
@@ -134,10 +134,10 @@ export function AdminDashboard({ campaigns, sandbox, storeMode }: { campaigns: A
         <section key={c.id} className={card} data-campaign={c.slug}>
           <button type="button" className="flex w-full flex-wrap items-center justify-between gap-2 text-left" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>
             <span>
-              <span className="block text-base font-bold">{c.title}</span>
+              <span className="block text-base font-semibold">{c.title}</span>
               <span className="text-sm text-mute">{c.societyName} · {c.units}/{c.moq} MOQ · {STATUS_LABEL[c.pipeline]} · {c.status}</span>
             </span>
-            <span className={cx("rounded-full px-3 py-1 text-sm font-bold", c.margin.platform_cut_net >= 0 ? "bg-emerald-50 text-go" : "bg-red-50 text-stop")} data-testid="platform-cut">
+            <span className={cx("rounded-full px-3 py-1 text-sm font-semibold", c.margin.platform_cut_net >= 0 ? "bg-go-soft text-go" : "bg-stop-soft text-stop")} data-testid="platform-cut">
               Net {formatGbp(c.margin.platform_cut_net)}
             </span>
           </button>
@@ -145,13 +145,13 @@ export function AdminDashboard({ campaigns, sandbox, storeMode }: { campaigns: A
           {open === c.id && (
             <div className="mt-4 grid gap-5 lg:grid-cols-2">
               <div>
-                <h3 className="text-sm font-bold">Margin ledger</h3>
+                <h3 className="text-sm font-semibold">Margin ledger</h3>
                 <table className="mt-2 w-full text-sm" data-testid="ledger">
                   <tbody>
                     {ROWS.map(([k, l, sign]) => (
                       <tr key={k} className="border-t border-line"><td className="py-1.5 text-mute">{l}</td><td className="py-1.5 text-right tabular-nums">{formatGbp(sign * (c.margin[k] as number))}</td></tr>
                     ))}
-                    <tr className="border-t-2 border-ink font-bold"><td className="py-2">Platform cut (net)</td><td className="py-2 text-right tabular-nums">{formatGbp(c.margin.platform_cut_net)}</td></tr>
+                    <tr className="border-t-2 border-ink font-semibold"><td className="py-2">Platform cut (net)</td><td className="py-2 text-right tabular-nums">{formatGbp(c.margin.platform_cut_net)}</td></tr>
                   </tbody>
                 </table>
                 <p className="mt-2 text-xs text-mute">{c.margin.quote_missing ? "No accepted supplier quote yet, so supplier cost and import reserve are 0. " : `${c.margin.reserve_note}. `}Customs duty {formatGbp(c.margin.customs_duty)} (0% assumed under UK DCTS), import VAT {formatGbp(c.margin.import_vat)} (20%).</p>
@@ -168,20 +168,20 @@ export function AdminDashboard({ campaigns, sandbox, storeMode }: { campaigns: A
 
               <div className="space-y-4">
                 <div>
-                  <h3 className="text-sm font-bold">Supplier</h3>
+                  <h3 className="text-sm font-semibold">Supplier</h3>
                   <p className="mt-1 text-sm">PO reference: {c.po ? <strong className="font-mono">{c.po}</strong> : <button type="button" className="font-semibold text-accent underline" disabled={busy} onClick={() => void act("generate_po", c.id, {}, "PO reference generated")}>Generate</button>}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     <button type="button" className={btnGhost} disabled={busy} onClick={() => void act("create_link", c.id, { label: "Sialkot supplier" }, "Supplier link created. Copy it now, it is shown once.")}>New supplier link</button>
                     {c.next && <button type="button" className={btnGhost} disabled={busy} onClick={() => void act("advance", c.id, { to: c.next }, "Status updated")}>Mark: {STATUS_LABEL[c.next]}</button>}
                   </div>
                   {bundle?.campaignId === c.id && (
-                    <div className="mt-3 rounded-lg bg-wash p-3 text-sm">
+                    <div className="mt-3 rounded-[3px] bg-wash p-3 text-sm">
                       <p className="font-semibold">Supplier portal link (shown once)</p>
                       <input readOnly className={cx(input, "mt-1 font-mono text-xs")} value={bundle.url} data-testid="supplier-url" onFocus={(e) => e.currentTarget.select()} />
                       {bundle.bundle && (
                         <>
                           <div className="mt-2 flex flex-wrap gap-2">{bundle.bundle.links.map((l) => <a key={l.label} className={btnGhost} href={l.href} target="_blank" rel="noreferrer">{l.label}</a>)}</div>
-                          <textarea readOnly rows={7} className="mt-2 w-full rounded-lg border border-line bg-white p-2 font-mono text-xs" value={bundle.bundle.text} aria-label="Supplier brief" />
+                          <textarea readOnly rows={7} className="mt-2 w-full rounded-[3px] border border-line bg-card p-2 font-mono text-xs" value={bundle.bundle.text} aria-label="Supplier brief" />
                         </>
                       )}
                     </div>
@@ -199,29 +199,29 @@ export function AdminDashboard({ campaigns, sandbox, storeMode }: { campaigns: A
                 </div>
 
                 <div>
-                  <h3 className="text-sm font-bold">Quotes</h3>
+                  <h3 className="text-sm font-semibold">Quotes</h3>
                   {c.quotes.length === 0 ? <p className="text-sm text-mute">No quote yet.</p> : c.quotes.map((q) => (
                     <div key={q.id} className="mt-1 flex items-center justify-between gap-2 border-t border-line py-1.5 text-sm">
                       <span>{q.summary} <span className="text-xs text-mute">{q.at.slice(0, 10)}</span></span>
-                      {q.accepted ? <span className="text-xs font-bold text-go">ACCEPTED</span> : <button type="button" className="min-h-[36px] font-semibold text-accent" disabled={busy} onClick={() => void act("accept_quote", c.id, { updateId: q.id }, "Quote accepted")}>Accept</button>}
+                      {q.accepted ? <span className="text-xs font-semibold text-go">ACCEPTED</span> : <button type="button" className="min-h-[36px] font-semibold text-accent" disabled={busy} onClick={() => void act("accept_quote", c.id, { updateId: q.id }, "Quote accepted")}>Accept</button>}
                     </div>
                   ))}
                 </div>
 
                 <div>
-                  <h3 className="text-sm font-bold">QC & shipping</h3>
+                  <h3 className="text-sm font-semibold">QC & shipping</h3>
                   {c.qc.length === 0 && <p className="text-sm text-mute">No QC media yet.</p>}
                   {c.qc.map((q, i) => <p key={i} className="text-sm"><span className="text-mute">{q.stage === "sample" ? "Sample" : "Pre-dispatch"}:</span> <a className="break-all text-accent underline" href={q.url} target="_blank" rel="noreferrer noopener">{q.url}</a> {q.note}</p>)}
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {c.sampleFirst && (c.qcApproved.sample ? <span className="text-xs font-bold text-go">SAMPLE QC APPROVED</span> : <button type="button" className={btnGhost} disabled={busy} onClick={() => void act("approve_qc", c.id, { stage: "sample" }, "Sample QC approved")}>Approve sample QC</button>)}
-                    {c.qcApproved.preDispatch ? <span className="text-xs font-bold text-go">PRE-DISPATCH QC APPROVED</span> : <button type="button" className={btnGhost} disabled={busy} onClick={() => void act("approve_qc", c.id, { stage: "pre_dispatch" }, "Pre-dispatch QC approved")}>Approve pre-dispatch QC</button>}
+                    {c.sampleFirst && (c.qcApproved.sample ? <span className="text-xs font-semibold text-go">SAMPLE QC APPROVED</span> : <button type="button" className={btnGhost} disabled={busy} onClick={() => void act("approve_qc", c.id, { stage: "sample" }, "Sample QC approved")}>Approve sample QC</button>)}
+                    {c.qcApproved.preDispatch ? <span className="text-xs font-semibold text-go">PRE-DISPATCH QC APPROVED</span> : <button type="button" className={btnGhost} disabled={busy} onClick={() => void act("approve_qc", c.id, { stage: "pre_dispatch" }, "Pre-dispatch QC approved")}>Approve pre-dispatch QC</button>}
                   </div>
                   {c.tracking && <p className="mt-2 text-sm">Tracking: {c.tracking}</p>}
                   {c.originProof && <p className="text-sm">Origin proof: {c.originProof}</p>}
                 </div>
 
                 <div>
-                  <h3 className="text-sm font-bold">Supplier settlement (manual transfer, 50% / 50%)</h3>
+                  <h3 className="text-sm font-semibold">Supplier settlement (manual transfer, 50% / 50%)</h3>
                   {!c.due ? <p className="text-sm text-mute">Accept a quote to see what is due.</p> : (
                     <>
                       <p className="text-sm">Deposit {formatMinor(c.due.deposit, c.due.currency)} · balance before dispatch {formatMinor(c.due.balance, c.due.currency)}</p>

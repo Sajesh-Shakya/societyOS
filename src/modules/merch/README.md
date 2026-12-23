@@ -54,7 +54,7 @@ field; without it the procedural mesh is used.
 ```bash
 npm run typecheck && npm run lint && npm test && npm run build
 npx playwright install chromium   # once
-npm run test:e2e                  # desktop 1440 + mobile 390, screenshots in e2e/screenshots/
+npm run e2e                  # desktop 1440 + mobile 390, screenshots in e2e/.screenshots/
 ```
 
 See `docs/MERCH-STUDIO.md` for the operating model, data model and security notes.

@@ -25,8 +25,8 @@ export default async function MockPayPage({ params, searchParams }: { params: Pr
   const order = (await db().find("merch_orders", { id: orderId }))[0];
   if (!campaign || !order || order.campaign_id !== campaign.id) notFound();
   return (
-    <main className="px-4 py-10">
+    <div className="px-4 py-10">
       <MockPay orderId={order.id} sig={sig} slug={slug} amount={formatGbp(order.total_pence)} summary={`${campaign.title} · ${order.qty} x ${order.size} · order ${order.ref}`} />
-    </main>
+    </div>
   );
 }

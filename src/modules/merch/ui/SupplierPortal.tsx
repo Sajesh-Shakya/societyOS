@@ -43,11 +43,11 @@ export function SupplierPortal({ token, status, next, canAdvance, sampleFirst, l
 
   return (
     <div className="space-y-4">
-      {msg && <p role="status" className={cx("rounded-lg border px-3 py-2 text-sm font-medium", msg.ok ? "border-go/30 bg-emerald-50 text-go" : "border-stop/30 bg-red-50 text-stop")}>{msg.text}</p>}
+      {msg && <p role="status" className={cx("rounded-[3px] border px-3 py-2 text-sm font-medium", msg.ok ? "border-go/30 bg-go-soft text-go" : "border-stop/30 bg-stop-soft text-stop")}>{msg.text}</p>}
 
       {next && canAdvance && (
         <div className={card}>
-          <h2 className="text-base font-bold">Update status</h2>
+          <h2 className="text-base font-semibold">Update status</h2>
           <p className="mt-1 text-sm text-mute">Current: {STATUS_LABEL[status]}</p>
           <button type="button" className={cx(btnPrimary, "mt-3 w-full sm:w-auto")} disabled={busy !== null} onClick={() => void send("advance", { to: next }, `Status updated: ${STATUS_LABEL[next]}`)}>
             Mark as: {STATUS_LABEL[next]}
@@ -59,7 +59,7 @@ export function SupplierPortal({ token, status, next, canAdvance, sampleFirst, l
         currency: f.get("currency"), unitMinor: toMinor(f.get("unit")), sampleFeeMinor: toMinor(f.get("sample")), freightMinor: toMinor(f.get("freight")),
         incoterm: f.get("incoterm"), leadSampleDays: Number(f.get("leadSample") || 0), leadBulkDays: Number(f.get("leadBulk") || 0), note: f.get("note") ?? "",
       }))}>
-        <h2 className="text-base font-bold">1. Quote / counter-quote</h2>
+        <h2 className="text-base font-semibold">1. Quote / counter-quote</h2>
         {locked ? <p className="mt-2 text-sm text-mute">The deposit is paid against the accepted quote, so pricing is locked.</p> : (
           <div className="mt-3 grid grid-cols-2 gap-3">
             <div>
@@ -100,7 +100,7 @@ export function SupplierPortal({ token, status, next, canAdvance, sampleFirst, l
       </form>
 
       <form className={card} aria-label="QC media" onSubmit={onSubmit("qc_media", "QC link added", (f) => ({ stage: f.get("stage"), url: f.get("url"), note: f.get("note") ?? "" }))}>
-        <h2 className="text-base font-bold">2. QC photos / video</h2>
+        <h2 className="text-base font-semibold">2. QC photos / video</h2>
         <p className="mt-1 text-sm text-mute">Paste a link to the photos or video (Google Drive, WeTransfer, WhatsApp). The balance is paid after pre-dispatch QC is approved.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-[180px_1fr]">
           <div>
@@ -122,7 +122,7 @@ export function SupplierPortal({ token, status, next, canAdvance, sampleFirst, l
       </form>
 
       <form className={card} aria-label="Shipping" onSubmit={onSubmit("tracking", "Tracking saved", (f) => ({ carrier: f.get("carrier"), trackingNumber: f.get("tracking"), invoiceNumber: f.get("invoice") }))}>
-        <h2 className="text-base font-bold">3. Tracking & commercial invoice</h2>
+        <h2 className="text-base font-semibold">3. Tracking & commercial invoice</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <div><label className={label} htmlFor="t-carrier">Carrier</label><input id="t-carrier" name="carrier" required className={input} placeholder="DHL Express" /></div>
           <div><label className={label} htmlFor="t-number">Tracking number</label><input id="t-number" name="tracking" required className={input} /></div>
@@ -132,7 +132,7 @@ export function SupplierPortal({ token, status, next, canAdvance, sampleFirst, l
       </form>
 
       <form className={card} aria-label="Origin proof" onSubmit={onSubmit("origin_proof", "Origin proof saved", (f) => ({ type: f.get("type"), reference: f.get("reference"), issuedOn: f.get("issuedOn") }))}>
-        <h2 className="text-base font-bold">4. UK DCTS proof of origin</h2>
+        <h2 className="text-base font-semibold">4. UK DCTS proof of origin</h2>
         <p className="mt-1 text-sm text-mute">
           For 0% UK duty under the Developing Countries Trading Scheme, the UK accepts an <strong>origin declaration on the commercial invoice</strong> (valid 2 years) or an <strong>unstamped GSP Form A</strong>. The EU REX system does not apply to UK shipments.
         </p>

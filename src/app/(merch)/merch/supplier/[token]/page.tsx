@@ -19,10 +19,10 @@ export default async function SupplierPage({ params }: { params: Promise<{ token
   const resolved = await resolveSupplierToken(token);
   if (!resolved.ok) {
     return (
-      <main className="mx-auto max-w-md px-4 py-16 text-center">
-        <h1 className="text-xl font-bold">{resolved.reason === "expired" ? "This link has expired" : resolved.reason === "revoked" ? "This link was switched off" : "This link is not valid"}</h1>
+      <div className="mx-auto max-w-md px-4 py-16 text-center">
+        <h1 className="text-xl font-semibold">{resolved.reason === "expired" ? "This link has expired" : resolved.reason === "revoked" ? "This link was switched off" : "This link is not valid"}</h1>
         <p className="mt-2 text-sm text-mute">Please ask the buyer to send you a new supplier link.</p>
-      </main>
+      </div>
     );
   }
   const { campaign, link } = resolved;
@@ -40,23 +40,23 @@ export default async function SupplierPage({ params }: { params: Promise<{ token
   const idx = PIPELINE.indexOf(campaign.pipeline_status);
   const steps = PIPELINE.filter((s) => campaign.sample_first || (s !== "sample_in_progress" && s !== "sample_qc_uploaded"));
   return (
-    <main className="mx-auto max-w-[820px] px-4 py-6">
+    <div className="mx-auto max-w-[820px] px-4 py-6">
       <p className="text-xs font-semibold uppercase tracking-wide text-mute">Supplier portal · {link.label} · no login needed</p>
-      <h1 className="mt-1 text-2xl font-extrabold">{campaign.title}</h1>
+      <h1 className="mt-1 text-2xl font-serif font-medium tracking-tight">{campaign.title}</h1>
       <p className="mt-1 text-sm">{style?.name} · <strong>{units} pcs paid so far</strong> (minimum {campaign.moq}){campaign.po_reference ? <> · PO <strong className="font-mono">{campaign.po_reference}</strong></> : null}</p>
 
       <ol className="mt-4 flex flex-wrap gap-1.5" aria-label="Order progress">
         {steps.map((s) => {
           const i = PIPELINE.indexOf(s);
-          return <li key={s} aria-current={i === idx ? "step" : undefined} className={`rounded-full px-2.5 py-1 text-xs font-semibold ${i < idx ? "bg-emerald-50 text-go" : i === idx ? "bg-ink text-white" : "bg-wash text-mute"}`}>{STATUS_LABEL[s]}</li>;
+          return <li key={s} aria-current={i === idx ? "step" : undefined} className={`rounded-full px-2.5 py-1 text-xs font-semibold ${i < idx ? "bg-go-soft text-go" : i === idx ? "bg-accent text-white" : "bg-wash text-mute"}`}>{STATUS_LABEL[s]}</li>;
         })}
       </ol>
 
       {loaded && (
         <section className={`${card} mt-4`}>
-          <h2 className="text-base font-bold">Specification (tech pack v{loaded.version.version})</h2>
+          <h2 className="text-base font-semibold">Specification (tech pack v{loaded.version.version})</h2>
           <div className="mt-2 grid grid-cols-2 gap-2">
-            {(["front", "back"] as const).map((v) => <FlatSvg key={v} config={loaded.config} view={v} className="h-44 w-full rounded-xl border border-line sm:h-64" />)}
+            {(["front", "back"] as const).map((v) => <FlatSvg key={v} config={loaded.config} view={v} className="h-44 w-full rounded-[3px] border border-line sm:h-64" />)}
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             <a className={btnPrimary} href={`/api/merch/designs/${loaded.design.slug}/techpack?v=${loaded.version.version}&download=1`}>Tech pack PDF</a>
@@ -67,7 +67,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ token
       )}
 
       <section className={`${card} my-4 text-sm`} aria-label="Current record">
-        <h2 className="text-base font-bold">On record</h2>
+        <h2 className="text-base font-semibold">On record</h2>
         <p className="mt-2" data-testid="last-quote">{lastQuote ? `Latest quote: ${formatMinor(lastQuote.unitMinor, lastQuote.currency)} per piece, ${lastQuote.incoterm}, sample ${formatMinor(lastQuote.sampleFeeMinor, lastQuote.currency)}, freight ${formatMinor(lastQuote.freightMinor, lastQuote.currency)}, bulk ${lastQuote.leadBulkDays} days${campaign.accepted_quote_id === quotes[quotes.length - 1]?.id ? " (accepted by buyer)" : " (awaiting buyer)"}` : "No quote sent yet."}</p>
         {snap.updates.filter((u) => u.kind === "qc_media").map((u) => {
           const p = u.payload as QcMediaPayload;
@@ -79,6 +79,6 @@ export default async function SupplierPage({ params }: { params: Promise<{ token
       </section>
 
       <SupplierPortal token={token} status={campaign.pipeline_status} next={snap.next} canAdvance={canAdvance} sampleFirst={campaign.sample_first} locked={snap.ctx.depositRecorded} />
-    </main>
+    </div>
   );
 }

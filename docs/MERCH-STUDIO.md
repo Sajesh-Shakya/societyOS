@@ -102,7 +102,7 @@ closed (so the quantity and amounts are final), and the deposit cannot be record
 
 - `npm test`: pricing tiers, MOQ thresholds, DCTS/VAT math, exact-pence settlement split, schema validation and
   migration, token hashing/expiry, CSV escaping.
-- `npm run test:e2e`: customise → save → tech pack PDF; mock checkout fills MOQ and updates the ledger; supplier
+- `npm run e2e`: customise → save → tech pack PDF; mock checkout fills MOQ and updates the ledger; supplier
   quote and milestone updates. Runs at 1440px and 390px, saves screenshots, fails on any `console.error`.
 
 ## Kit designer (hoodie, quarter zip, retro quarter zip)

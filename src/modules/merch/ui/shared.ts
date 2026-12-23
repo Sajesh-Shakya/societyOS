@@ -17,12 +17,12 @@ export type ArtworkSources = Record<string, string>;
 
 export const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
 
-export const btn = "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50";
-export const btnPrimary = `${btn} bg-ink text-white hover:bg-black`;
-export const btnGhost = `${btn} border border-line bg-white text-ink hover:border-ink`;
-export const input = "min-h-[44px] w-full rounded-lg border border-line bg-white px-3 text-sm text-ink placeholder:text-mute focus:border-ink focus:outline-none";
-export const label = "mb-1 block text-xs font-semibold text-mute";
-export const card = "rounded-2xl border border-line bg-white p-4 sm:p-5";
+export const btn = "inline-flex min-h-11 items-center justify-center gap-2 rounded-[3px] border border-transparent px-4 py-2 text-[15px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-55";
+export const btnPrimary = `${btn} bg-accent text-white hover:bg-accent-hover`;
+export const btnGhost = `${btn} border-ink/70 bg-transparent text-ink hover:bg-wash`;
+export const input = "min-h-11 w-full rounded-[3px] border border-ink/35 bg-card px-3 py-2 text-[15px] text-ink placeholder:text-mute/80 focus:border-accent";
+export const label = "mb-1 block text-sm font-semibold text-ink";
+export const card = "rounded-[4px] border border-line bg-card p-4 sm:p-5";
 
 export async function postJson<T = Record<string, unknown>>(url: string, body: unknown, method = "POST"): Promise<T> {
   const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

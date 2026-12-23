@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Admin", robots: { index: false, foll
 
 export default async function AdminPage() {
   // Role check happens on the server before any ledger or payout row is read.
-  if (!(await adapters().auth.getAdmin())) return <main className="px-4 py-12"><AdminLogin /></main>;
+  if (!(await adapters().auth.getAdmin())) return <div className="px-4 py-12"><AdminLogin /></div>;
   const rows = (await db().find("merch_campaigns")).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const campaigns: AdminCampaign[] = [];
   for (const c of rows) {
@@ -46,5 +46,5 @@ export default async function AdminPage() {
   } catch {
     sandbox = false;
   }
-  return <main className="mx-auto max-w-[1200px] px-4 py-6"><AdminDashboard campaigns={campaigns} sandbox={sandbox} storeMode={supabaseAdmin() ? "Supabase" : "in-memory (dev)"} /></main>;
+  return <div className="mx-auto max-w-page px-4 sm:px-6 py-6"><AdminDashboard campaigns={campaigns} sandbox={sandbox} storeMode={supabaseAdmin() ? "Supabase" : "in-memory (dev)"} /></div>;
 }

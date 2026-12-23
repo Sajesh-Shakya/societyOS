@@ -12,7 +12,5 @@ data/*.json
 .next/
 next-env.d.ts
 *.tsbuildinfo
-
-# playwright
-e2e/.results
-e2e/screenshots
+e2e/.results/
+e2e/.screenshots/

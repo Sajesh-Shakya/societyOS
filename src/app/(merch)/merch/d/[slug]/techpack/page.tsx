@@ -23,21 +23,21 @@ export default async function TechPackPrint({ params, searchParams }: { params: 
   const th = "border border-line bg-wash px-2 py-1 text-left text-xs font-semibold";
   const td = "border border-line px-2 py-1 text-sm";
   return (
-    <main className="mx-auto max-w-[900px] bg-white px-4 py-6 print:max-w-none print:p-0">
+    <div className="mx-auto max-w-[900px] bg-card px-4 py-6 print:max-w-none print:p-0">
       <div className="mb-4 flex flex-wrap gap-2 print:hidden">
         <PrintButton />
-        <a className="inline-flex min-h-[44px] items-center rounded-lg border border-line px-4 text-sm font-semibold" href={`/api/merch/designs/${slug}/techpack?v=${pack.header.version}&unit=${unit}&download=1`}>Download PDF</a>
-        <a className="inline-flex min-h-[44px] items-center rounded-lg border border-line px-4 text-sm font-semibold" href={`?v=${pack.header.version}&unit=${other}`}>Show in {other}</a>
+        <a className="inline-flex min-h-11 items-center rounded-[3px] border border-line px-4 text-sm font-semibold" href={`/api/merch/designs/${slug}/techpack?v=${pack.header.version}&unit=${unit}&download=1`}>Download PDF</a>
+        <a className="inline-flex min-h-11 items-center rounded-[3px] border border-line px-4 text-sm font-semibold" href={`?v=${pack.header.version}&unit=${other}`}>Show in {other}</a>
       </div>
       <header className="border-b-2 border-ink pb-2">
-        <p className="text-xs font-bold uppercase tracking-wide text-mute">{BRAND.name} · Production tech pack</p>
-        <h1 className="text-2xl font-extrabold">{pack.header.designName}</h1>
+        <p className="text-xs font-semibold uppercase tracking-wide text-mute">{BRAND.name} · Production tech pack</p>
+        <h1 className="text-2xl font-serif font-medium tracking-tight">{pack.header.designName}</h1>
         <p className="text-sm">{pack.header.styleRef} · {pack.header.styleName}{pack.header.variant ? ` / ${pack.header.variant}` : ""} · <strong>version {pack.header.version}</strong> · {pack.header.date}</p>
         <p className="text-xs text-mute">{pack.header.hsNote}</p>
       </header>
 
       <section className="mt-4 break-inside-avoid">
-        <h2 className="text-base font-bold">Flat sketches & placement (mm)</h2>
+        <h2 className="text-base font-semibold">Flat sketches & placement (mm)</h2>
         <div className="mt-2 grid grid-cols-3 gap-2">
           {(["front", "back", "left"] as const).map((v) => (
             <figure key={v} className="border border-line p-1">
@@ -49,7 +49,7 @@ export default async function TechPackPrint({ params, searchParams }: { params: 
       </section>
 
       <section className="mt-4 break-inside-avoid">
-        <h2 className="text-base font-bold">Bill of materials</h2>
+        <h2 className="text-base font-semibold">Bill of materials</h2>
         <table className="mt-2 w-full border-collapse">
           <tbody>{pack.bom.map((b, i) => <tr key={i}><th className={th}>{b.item}</th><td className={td}>{b.spec}</td></tr>)}</tbody>
         </table>
@@ -57,7 +57,7 @@ export default async function TechPackPrint({ params, searchParams }: { params: 
       </section>
 
       <section className="mt-4 break-inside-avoid">
-        <h2 className="text-base font-bold">Decoration & original artwork</h2>
+        <h2 className="text-base font-semibold">Decoration & original artwork</h2>
         {pack.decorations.length === 0 ? <p className="text-sm text-mute">No decoration on this version.</p> : (
           <table className="mt-2 w-full border-collapse">
             <thead><tr>{["Zone", "Content", "Method", "Size", "Placement", "Original file"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
@@ -76,7 +76,7 @@ export default async function TechPackPrint({ params, searchParams }: { params: 
 
       {pack.roster.length > 0 && (
         <section className="mt-4">
-          <h2 className="text-base font-bold">Team sheet (names & numbers)</h2>
+          <h2 className="text-base font-semibold">Team sheet (names & numbers)</h2>
           <p className="mt-1 text-xs text-mute">{pack.rosterNote}</p>
           <table className="mt-2 w-full border-collapse" data-testid="techpack-roster">
             <thead><tr>{["#", "Name", "Number", "Size", "Qty"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
@@ -88,7 +88,7 @@ export default async function TechPackPrint({ params, searchParams }: { params: 
       )}
 
       <section className="mt-4 break-inside-avoid">
-        <h2 className="text-base font-bold">Size chart ({unit})</h2>
+        <h2 className="text-base font-semibold">Size chart ({unit})</h2>
         <div className="overflow-x-auto">
           <table className="mt-2 w-full border-collapse">
             <thead><tr><th className={th}>Measurement</th>{pack.sizeColumns.map((s) => <th key={s} className={th}>{s}</th>)}<th className={th}>Tol ±</th></tr></thead>
@@ -102,12 +102,12 @@ export default async function TechPackPrint({ params, searchParams }: { params: 
       </section>
 
       <section className="mt-4 break-inside-avoid">
-        <h2 className="text-base font-bold">Packaging & export checklist</h2>
+        <h2 className="text-base font-semibold">Packaging & export checklist</h2>
         <ul className="mt-2 space-y-1.5 text-sm">
           {pack.checklist.map((c) => <li key={c} className="flex gap-2"><span aria-hidden className="mt-0.5 inline-block h-4 w-4 shrink-0 border border-ink" />{c}</li>)}
         </ul>
         <p className="mt-3 text-xs text-mute">Duty and VAT: {LEDGER_DISCLAIMER}.</p>
       </section>
-    </main>
+    </div>
   );
 }

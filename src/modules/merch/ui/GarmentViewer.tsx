@@ -58,7 +58,7 @@ export function GarmentViewer({ config, artwork, view, onView, activeZone, class
   };
   return (
     <div className={cx("flex flex-col", className)}>
-      <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl border border-line bg-gradient-to-b from-white to-wash" data-viewer-mode={mode}>
+      <div className="relative min-h-0 flex-1 overflow-hidden rounded-[4px] border border-line bg-gradient-to-b from-white to-wash" data-viewer-mode={mode}>
         {mode === "3d" ? (
           <Boundary onError={fail}>
             <Garment3D config={config} view={view} artwork={artwork} onLost={fail} drag={drag} />
@@ -66,20 +66,20 @@ export function GarmentViewer({ config, artwork, view, onView, activeZone, class
         ) : (
           <FlatSvg config={config} view={flatViewFor(view)} artwork={artwork} activeZone={activeZone} drag={drag} className="h-full w-full p-3" />
         )}
-        <div className="absolute right-2 top-2 flex rounded-lg border border-line bg-white p-0.5 text-xs font-semibold shadow-sm">
+        <div className="absolute right-2 top-2 flex rounded-[3px] border border-line bg-card p-0.5 text-xs font-semibold shadow-sm">
           {(["3d", "2d"] as const).map((m) => (
             <button key={m} type="button" disabled={m === "3d" && gpu === false} aria-pressed={mode === m} onClick={() => setMode(m)}
-              className={cx("min-h-[36px] rounded-md px-3 disabled:opacity-40", mode === m ? "bg-ink text-white" : "text-ink")}>
+              className={cx("min-h-[36px] rounded-[3px] px-3 disabled:opacity-40", mode === m ? "bg-accent text-white" : "text-ink")}>
               {m === "3d" ? "3D" : "2D flat"}
             </button>
           ))}
         </div>
-        {gpu === false && <p className="absolute bottom-2 left-2 rounded-md bg-white/90 px-2 py-1 text-[11px] text-mute">3D is unavailable on this device, showing the 2D flat.</p>}
+        {gpu === false && <p className="absolute bottom-2 left-2 rounded-[3px] bg-card/90 px-2 py-1 text-[11px] text-mute">3D is unavailable on this device, showing the 2D flat.</p>}
       </div>
       <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Camera view">
         {VIEWS.filter((v) => config.styleId !== "beanie" || v.id === "front" || v.id === "back").map((v) => (
           <button key={v.id} type="button" role="tab" aria-selected={view === v.id} onClick={() => onView(v.id)}
-            className={cx("min-h-[40px] shrink-0 rounded-full border px-3.5 text-xs font-semibold", view === v.id ? "border-ink bg-ink text-white" : "border-line bg-white text-ink hover:border-ink")}>
+            className={cx("min-h-[40px] shrink-0 rounded-full border px-3.5 text-xs font-semibold", view === v.id ? "border-accent bg-accent text-white" : "border-line bg-card text-ink hover:bg-wash")}>
             {v.label}
           </button>
         ))}

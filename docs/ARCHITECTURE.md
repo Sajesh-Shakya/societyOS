@@ -1,0 +1,150 @@
+# Society OS — Architecture
+
+## 1. Shape
+
+Next.js 15 App Router (TypeScript, Tailwind) on Vercel, Supabase Postgres + Auth, an OpenAI-compatible
+LLM, Resend for email. One deployable.
+
+```
+browser ──► src/app (RSC, Server Actions, route handlers)
+                │
+                ├─► src/domain   pure: calendar, rulebooks, evaluate, budget, risk, exports
+                └─► src/server   server-only: ai, db, email, rate-limit, reminders, channels
+                        │
+                        ├─► Supabase (RLS)
+                        ├─► LLM (12 s cap, mock fallback)
+                        └─► Resend (or outbox)
+```
+
+Dependency rule: `domain` imports nothing from `server`, Next, React or Supabase. `components` and
+`app` may import `domain`. Only `app` server code and `server` import `server`.
+
+## 2. The core idea: facts in, compliance derived
+
+An event is a set of **confirmed facts** (`EventFacts`) plus editable lists (risk items, budget lines,
+FAQs, checklist statuses). Compliance is **never stored**:
+
+```
+evaluate(facts, { spendGbp, today }) -> { status, requirements[], payment, notices[] }
+```
+
+It is a pure function, so the same code runs on the server (first render, `.ics`, reminders) and in the
+browser (budget edits flip banners with no round trip). The stored `rules_version` records which
+rulebook version a plan was created under.
+
+### Rulebooks
+`src/domain/rules/rulebooks/<id>.ts` exports a `Rulebook`: sub-bodies, closure windows, sources, sandbox
+presets and `evaluate`. `src/domain/rules/registry.ts` is the only list of universities. Adding a third
+university is one module and one registry line; UI pickers, validation schemas and the landing preview
+read the registry.
+
+### Calendar
+`src/domain/calendar/` holds England & Wales bank holidays (2026–2028, checked against gov.uk) and
+working-day arithmetic that takes a rulebook's closure windows. A deadline is "N working days strictly
+before the event date", or, where the union publishes weeks or months (Imperial Activity Proposals),
+that calendar period before the event moved back to a working day. Dates beyond the bank-holiday table are flagged, not silently computed.
+
+### Status
+- `Ready` — no outstanding requirement.
+- `Action Required` — at least one requirement not yet approved.
+- `Deadline At Risk` — an outstanding requirement is overdue or due within 3 working days.
+
+## 3. Data model
+
+Demo plans and saved events use the same tables. A demo has `is_demo = true` and no society; a check
+constraint forbids any other combination.
+
+| Table | Purpose | Anonymous | Member |
+| --- | --- | --- | --- |
+| `profiles` | id, email, display name (from `auth.users` trigger) | none | self, co-members |
+| `societies` | workspace: name, university, sub-body, plan tier | none | read; owner updates |
+| `society_members` | user ↔ society with role `owner` / `committee` / `viewer` | none | read; owner manages |
+| `society_invites` | hashed token, email, role, expiry | none | owner manages |
+| `events` | `content` jsonb (facts, risk items, budget lines, FAQs), `checklist` jsonb, academic year, share slug, `cloned_from` | none (server reads one demo by id) | read; owner/committee write |
+| `faq_questions` | unanswered member questions (saved events only) | none | read; owner/committee resolve |
+| `reminder_log` | dedupe of sent reminders | none | none (service) |
+| `email_outbox` | fallback email store | none | none (service) |
+| `rate_limits` | fixed-window counters keyed by HMAC | none | none (service) |
+| `ai_telemetry` | provider, model, latency, tokens, outcome | none | none (service) |
+
+RLS is on for every table. Membership checks go through `security definer` helpers in a `private`
+schema with a pinned `search_path`, so policies do not recurse. Anonymous users have **no** write
+policy anywhere: demo plans are written by the server after validation and rate limiting.
+
+An event's editable lists live in one Zod-validated `content` document rather than child tables: a plan
+is always read and saved whole, the lists are small and bounded, and one row means one RLS policy set
+to get right. The cost is last-write-wins when two officers edit the same event at once.
+
+Societies are created and joined only through the `create_society` and `accept_invite` RPCs, so there
+is no insert policy on `societies` or `society_members`. Column-level grants stop signed-in users
+changing `society_id`, `is_demo` or `created_by`. A society always keeps at least one owner (trigger),
+so a sole owner must transfer or delete the society before their account can be removed.
+
+`src/server/db/rls.test.ts` loads the migrations into PGlite and proves isolation offline (tenant A
+cannot read or write tenant B; anon reads nothing directly; viewers cannot write).
+
+### Clients
+- `server/db/session.ts` — cookie-bound client (`@supabase/ssr`) with the user's JWT; RLS applies.
+- `server/db/admin.ts` — service-role client for demo writes, the public FAQ read (explicit column
+  list), rate limits, outbox, telemetry and cron. Never imported by client components.
+- Without Supabase env in non-production, demo plans use an in-memory store so the sandbox, tests and
+  E2E run offline. Production without Supabase fails closed.
+
+## 4. Trust boundaries
+
+| Input | Treatment |
+| --- | --- |
+| Event description / pasted chat | Length-capped, wrapped as data in the prompt, output parsed by a Zod schema; university and sub-body come from the request, never the model |
+| Extracted facts | Shown to the user for confirmation; confirmed values win |
+| Member question | Length-capped; the answer must pass a grounding guard (any £ amount, date or time in the answer must exist in the facts) or it becomes the "committee needs to confirm" reply |
+| Editable tables | Zod-validated on save; rendered as text; CSV export escapes formula prefixes |
+| Public endpoints | Rate limited per HMAC'd IP; demo payloads are schema-bounded |
+| Cron endpoint | `Authorization: Bearer $CRON_SECRET`, constant-time compare |
+| Invites | Random token, only its SHA-256 hash is stored, single use, expiring, bound to the invited email |
+
+Security headers (CSP, frame-ancestors, referrer policy, nosniff) are set in `next.config.mjs`.
+
+## 5. AI
+
+`server/ai/provider.ts` defines `AiProvider.complete(messages, opts)`. Implementations:
+- `openai-compatible` — `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` (OpenAI, Nebius Token Factory or
+  any compatible endpoint), `AbortController` at 12 s.
+- `mock` — deterministic heuristic extraction and keyword FAQ answers. Used when `MOCK_AI=1` or no key
+  is configured, and as the **fallback** when the live provider times out or returns invalid JSON.
+
+The model is used for two things only: extracting facts and drafting risk/budget lines from text, and
+phrasing FAQ answers from supplied facts. Generated FAQs and the WhatsApp announcement are built
+deterministically from confirmed facts so they cannot drift from them.
+
+Telemetry (`provider`, `model`, `latencyMs`, `completionTokens`, `fallback`) is measured per call,
+returned to the UI and stored in `ai_telemetry`. Nothing is hardcoded.
+
+## 6. Email and reminders
+
+`server/email/provider.ts` defines `EmailProvider.send(message)`. `resend` is used when
+`RESEND_API_KEY` and `EMAIL_FROM` are both set; otherwise `outbox` writes to `email_outbox`. Without
+Supabase (local development only) it logs the recipient and subject, never the body or any invite link. Messages are plain text.
+
+`/api/cron/reminders` evaluates every upcoming saved event, finds outstanding requirements due in 7, 3
+or 1 days (or overdue), and emails owners and committee once per requirement, deadline and stage (`reminder_log`
+unique key).
+
+## 7. Extension seams
+
+- **Third university** — rulebook module + registry line.
+- **WhatsApp / SMS** — `server/channels/` defines `InboundMessage -> answerMemberQuestion(eventId, text)`;
+  a Linq or Twilio webhook only has to verify its signature and map its payload.
+- **SU triage** — `societies.university_id` + `body_id` are indexed; a staff role and cross-society
+  views can be added without changing the events schema.
+- **Billing** — `societies.plan` (`free` / `pro`) exists and is not enforced.
+
+## 8. Trade-offs taken
+
+- Demo plans are immutable server-side; anonymous edits live in `localStorage`. This avoids any public
+  write path.
+- Compliance is derived, not stored, so a rule fix applies to every existing plan. The cost is that old
+  plans change when rules change; `rules_version` makes that visible.
+- Auth runs entirely server-side (no Supabase keys in the browser), which costs a round trip on sign-in
+  but keeps the client bundle free of any key.
+- Hackathon leftovers (Fetch.ai agent, Nebius starter, Linq webhook, Merry Shipmas telemetry) are
+  removed; the channel seam replaces the webhook.
