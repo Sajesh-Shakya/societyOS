@@ -51,6 +51,12 @@ describe("heuristic extraction", () => {
     expect(findHeadcount("U18 players welcome. We expect 40 players")).toBe(40);
     expect(findHeadcount("under 18 players and 40 players")).toBe(40);
     expect(findHeadcount("x40 people expected")).toBe(40);
+    expect(findHeadcount("2x90 players. Expect 180 players total")).toBe(180);
+    expect(findHeadcount("1x180 tickets for 3 societies")).toBe(180);
+    expect(findDate("open 24/7 all week", "2026-12-23")).toBeNull();
+    expect(findDate("1/2 price drinks", "2026-12-23")).toBeNull();
+    expect(findDate(stripSpeakers("12/01/2026, 14:03 - Sam: ball on 6 March 2027"), "2026-12-23")).toBe("2027-03-06");
+    expect(findHeadcount("2x90 players")).toBe(180);
     expect(findHeadcount("Max18 players")).toBeNull();
     expect(findHeadcount("expecting around 60")).toBe(60);
     expect(findHeadcount("costs £500 and starts at 7pm, 15 working days away")).toBeNull();

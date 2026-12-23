@@ -48,6 +48,7 @@ export function resolveLiveConfig(): LiveConfig | null {
   const baseUrl = (env("LLM_BASE_URL") || "https://api.openai.com/v1").replace(/\/+$/, "");
   // The base URL is operator configuration, not user input, but it still must be HTTPS.
   if (!/^https:\/\//i.test(baseUrl) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(baseUrl)) return null;
+  if (!URL.canParse(baseUrl)) return null;
   return { apiKey, baseUrl, model, label: env("LLM_PROVIDER") || new URL(baseUrl).hostname };
 }
 

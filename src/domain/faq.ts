@@ -70,12 +70,16 @@ const TOPICS: Array<{ ask: RegExp; faq: RegExp }> = [
   { ask: /\b(what('s| is) (the plan|happening|it)|about|itinerary|schedule)\b/i, faq: /plan/i },
 ];
 
+/** Questions the generated FAQs never cover; a topic match here would answer a different question. */
+const OFF_PLAN = /\b(refunds?|cancel\w*|on sale|sales?|deadline|sign[- ]?ups?|buy|book(ing)?|transfer|resell|guests?|plus one|bring a friend|dress code|what time|start time)\b/i;
+
 /**
  * Deterministic answer: a topic match first, then word overlap with an FAQ's own question.
  * Returns null when nothing in the plan answers the question.
  */
 export function answerFromFaqs(question: string, faqItems: readonly FaqItem[]): string | null {
   for (const topic of TOPICS) {
+    if (OFF_PLAN.test(question)) break;
     if (!topic.ask.test(question)) continue;
     const hit = faqItems.find((f) => topic.faq.test(f.question));
     if (hit) return hit.answer;
@@ -96,11 +100,28 @@ export function answerFromFaqs(question: string, faqItems: readonly FaqItem[]): 
 const MONTHS = "january february march april may june july august september october november december".split(" ");
 const DAYS = "monday tuesday wednesday thursday friday saturday sunday".split(" ");
 
+const num = (n: string) => String(Number(n.replace(/,/g, "")));
+
+/**
+ * Checkable claims, typed so a number cannot change role: "£22" is not grounded by "22 players",
+ * and "7pm" is not grounded by "7 nights".
+ */
 function claims(text: string): string[] {
   const lower = text.toLowerCase();
-  const numbers = (lower.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => String(Number(n.replace(/,/g, ""))));
-  const words = [...MONTHS, ...DAYS].filter((w) => new RegExp(`\\b${w}\\b`).test(lower));
-  return [...numbers, ...words];
+  const out: string[] = [];
+  let rest = lower.replace(/£\s?(\d[\d,]*(?:\.\d+)?)/g, (_, n: string) => {
+    out.push(`money:${num(n)}`);
+    return " ";
+  });
+  rest = rest.replace(/\b(\d{1,2})(?:[:.](\d{2}))?\s?(am|pm)\b|\b(\d{1,2}):(\d{2})\b/g, (_, h, m, ap, h24, m24) => {
+    const hour = h24 !== undefined ? Number(h24) : (Number(h) % 12) + (ap === "pm" ? 12 : 0);
+    out.push(`time:${hour}:${m24 ?? m ?? "00"}`);
+    return " ";
+  });
+  for (const n of rest.match(/\d[\d,]*(?:\.\d+)?/g) ?? []) out.push(`n:${num(n)}`);
+  for (const w of [...MONTHS, ...DAYS]) if (new RegExp(`\\b${w}\\b`).test(lower)) out.push(w);
+  if (/\bfree\b(?!\s+(parking|time|period))/.test(lower.replace(/[a-z]+-free\b/g, " "))) out.push("free");
+  return out;
 }
 
 /** Text an answer is allowed to draw on. */
@@ -112,7 +133,7 @@ export function groundingText(content: PlanContent): string {
     facts.location,
     facts.eventDate ? formatLongDate(facts.eventDate) : "",
     String(facts.headcount),
-    String(facts.ticketPriceGbp),
+    `£${facts.ticketPriceGbp}`,
     ...content.faqItems.flatMap((f) => [f.question, f.answer]),
   ].join("\n");
 }

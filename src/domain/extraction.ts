@@ -95,7 +95,8 @@ export function toDraftPlan(raw: unknown, universityId: string, bodyId: string, 
   const needsHeadcount = headcount === null && expenses.some((i) => i.basis === "per_head");
   // Without a headcount the fixed costs are a floor: enough to trigger a threshold, never to clear one.
   const itemised = expenses.length > 0 ? summariseBudget(budgetItems, headcount ?? 0).expenses : null;
-  const spend = itemised ?? x.estimatedSpendGbp;
+  // A stated total above the itemised lines wins: an incomplete list must not clear a threshold.
+  const spend = itemised === null ? x.estimatedSpendGbp : Math.max(itemised, x.estimatedSpendGbp ?? 0);
 
   const missing: CriticalField[] = [];
   if (!eventDate) missing.push("eventDate");

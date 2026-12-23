@@ -84,3 +84,29 @@ export function workingDaysBetween(fromIso: string, toIso: string, cal: WorkingC
   }
   return count * sign;
 }
+
+export interface CalendarLead {
+  count: number;
+  unit: "weeks" | "months";
+}
+
+/**
+ * Latest working day at least `lead` before `eventIso`, for lead times published as "3 weeks" or
+ * "2 months". Months clamp to the end of a shorter month (31 March less 1 month is 28 February).
+ */
+export function subtractCalendarLead(eventIso: string, lead: CalendarLead, cal: WorkingCalendar = NO_CLOSURES): string {
+  assertIso(eventIso);
+  if (!Number.isInteger(lead.count) || lead.count < 0) throw new RangeError(`lead must be a non-negative integer: ${lead.count}`);
+  let cursor: string;
+  if (lead.unit === "weeks") {
+    cursor = addDays(eventIso, -7 * lead.count);
+  } else {
+    const [y, m, d] = eventIso.split("-").map(Number) as [number, number, number];
+    const first = new Date(Date.UTC(y, m - 1 - lead.count, 1));
+    const lastDay = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+    first.setUTCDate(Math.min(d, lastDay));
+    cursor = first.toISOString().slice(0, 10);
+  }
+  while (!isWorkingDay(cursor, cal)) cursor = addDays(cursor, -1);
+  return cursor;
+}

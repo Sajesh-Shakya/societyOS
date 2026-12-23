@@ -9,7 +9,7 @@ import type { Evaluation } from "../rules/types";
 
 /** Keeps user text inside one table cell and stops it being read as Markdown or HTML. */
 export const mdCell = (text: string): string =>
-  text.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/[<>]/g, (c) => (c === "<" ? "&lt;" : "&gt;")).replace(/\s*\n\s*/g, " ");
+  text.replace(/\\/g, "\\\\").replace(/[|[\]()!`*_#~]/g, "\\$&").replace(/[<>]/g, (c) => (c === "<" ? "&lt;" : "&gt;")).replace(/\s*\n\s*/g, " ");
 
 const row = (cells: Array<string | number>) => `| ${cells.map((c) => mdCell(String(c))).join(" | ")} |`;
 

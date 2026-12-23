@@ -31,7 +31,9 @@ create table public.societies (
   -- Billing seam: only 'free' exists in v1.
   plan_tier text not null default 'free' check (plan_tier in ('free')),
   created_by uuid references auth.users (id) on delete set null,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  -- Mirrors the rulebook registry in src/domain/rules. Extend both together.
+  constraint societies_known_body check ((university_id, body_id) in (('imperial', 'icu'), ('exeter', 'guild'), ('exeter', 'au')))
 );
 
 create table public.society_members (
@@ -53,7 +55,8 @@ create table public.society_invites (
   invited_by uuid references auth.users (id) on delete set null,
   expires_at timestamptz not null,
   accepted_at timestamptz,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  constraint society_invites_short_lived check (expires_at <= created_at + interval '14 days')
 );
 create index society_invites_society_id_idx on public.society_invites (society_id);
 
@@ -67,7 +70,11 @@ create table public.events (
   event_date date,
   academic_year text not null check (academic_year ~ '^\d{4}/\d{2}$'),
   -- PlanContent (facts, riskItems, budgetItems, faqItems), validated by Zod before every write.
-  content jsonb not null check (jsonb_typeof(content) = 'object' and pg_column_size(content) < 262144),
+  -- The app also parses it on every read, because committee members can write this column directly.
+  content jsonb not null check (
+    jsonb_typeof(content) = 'object' and pg_column_size(content) < 262144
+    and content ?& array['facts', 'riskItems', 'budgetItems', 'faqItems']
+  ),
   -- { [requirementId]: { ownerRole, status, notes } }
   checklist jsonb not null default '{}'::jsonb
     check (jsonb_typeof(checklist) = 'object' and pg_column_size(checklist) < 65536),
@@ -79,7 +86,8 @@ create table public.events (
   updated_at timestamptz not null default now(),
   -- A demo belongs to nobody; a saved event always belongs to a society.
   constraint events_demo_xor_society check ((is_demo and society_id is null) or (not is_demo and society_id is not null)),
-  constraint events_demo_not_shared check (not is_demo or share_slug is null)
+  constraint events_demo_not_shared check (not is_demo or share_slug is null),
+  constraint events_known_body check ((university_id, body_id) in (('imperial', 'icu'), ('exeter', 'guild'), ('exeter', 'au')))
 );
 create index events_society_id_idx on public.events (society_id, event_date);
 create index events_upcoming_idx on public.events (event_date) where not is_demo;
@@ -207,10 +215,28 @@ end $$;
 create trigger events_clone_same_society before insert on public.events
   for each row execute function private.events_clone_same_society();
 
+-- A saved event always uses its society's rulebook.
+create function private.events_match_society() returns trigger
+  language plpgsql security definer set search_path = ''
+as $$
+begin
+  if new.society_id is not null and not exists (
+    select 1 from public.societies s
+    where s.id = new.society_id and s.university_id = new.university_id and s.body_id = new.body_id
+  ) then
+    raise exception 'Event university and body must match its society' using errcode = '23514';
+  end if;
+  return new;
+end $$;
+create trigger events_match_society before insert on public.events
+  for each row execute function private.events_match_society();
+
 create function private.keep_one_owner() returns trigger
   language plpgsql security definer set search_path = ''
 as $$
 begin
+  -- Serialises membership changes per society, so two owners leaving at once cannot both pass.
+  perform 1 from public.societies s where s.id = old.society_id for update;
   if old.role = 'owner' and (tg_op = 'DELETE' or new.role <> 'owner')
      -- Deleting the whole society cascades here; allow it.
      and exists (select 1 from public.societies s where s.id = old.society_id)
@@ -280,13 +306,20 @@ begin
     where i.token_hash = encode(sha256(convert_to(p_token, 'UTF8')), 'hex')
     for update;
   if not found or v_invite.accepted_at is not null or v_invite.expires_at <= now()
-     or v_invite.email is distinct from v_email then
+     or v_invite.email is distinct from v_email
+     -- An invite is only as good as its sender: it dies when they stop being an owner.
+     or not exists (
+       select 1 from public.society_members m
+       where m.society_id = v_invite.society_id and m.user_id = v_invite.invited_by and m.role = 'owner'
+     ) then
     -- One message for every failure so the endpoint does not reveal which invites exist.
     raise exception 'Invite is invalid or has expired' using errcode = '22023';
   end if;
   insert into public.society_members (society_id, user_id, role)
     values (v_invite.society_id, v_user, v_invite.role)
-    on conflict (society_id, user_id) do nothing;
+    -- An existing member is only ever moved up ('owner' < 'committee' < 'viewer' in enum order).
+    on conflict (society_id, user_id) do update set role = excluded.role
+      where excluded.role < public.society_members.role;
   update public.society_invites set accepted_at = now() where id = v_invite.id;
   return v_invite.society_id;
 end $$;
@@ -316,15 +349,18 @@ grant execute on function public.take_rate_limit(text, int, int) to service_role
 -- Grants and RLS
 -- ---------------------------------------------------------------------------------------------------
 
-revoke all on all tables in schema public from anon, authenticated;
+-- Only the tables created here: the legacy demo tables keep their grants until they are dropped.
+revoke all on public.profiles, public.societies, public.society_members, public.society_invites, public.events,
+  public.faq_questions, public.reminder_log, public.email_outbox, public.rate_limits, public.ai_telemetry
+  from anon, authenticated;
 grant all on all tables in schema public to service_role;
 grant usage, select on all sequences in schema public to service_role;
 
-grant select on public.events to anon;
 grant select on public.profiles, public.societies, public.society_members, public.society_invites,
   public.faq_questions to authenticated;
 grant update (display_name) on public.profiles to authenticated;
-grant update (name, body_id) on public.societies to authenticated;
+-- The union and sub-body are fixed at creation: saved events are evaluated against them.
+grant update (name) on public.societies to authenticated;
 grant delete on public.societies to authenticated;
 grant update (role), delete on public.society_members to authenticated;
 grant insert (society_id, email, role, token_hash, invited_by, expires_at), delete on public.society_invites
@@ -372,8 +408,8 @@ create policy "owners create invites" on public.society_invites for insert to au
 create policy "owners revoke invites" on public.society_invites for delete to authenticated
   using (private.has_role(society_id, '{owner}'));
 
-create policy "anyone reads demo events" on public.events for select to anon, authenticated
-  using (is_demo);
+-- Demo events have no client policy: the server reads one by id with the service role, so the
+-- publishable key cannot list them.
 create policy "members read events" on public.events for select to authenticated
   using (society_id is not null and private.is_member(society_id));
 create policy "editors create events" on public.events for insert to authenticated

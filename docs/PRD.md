@@ -73,7 +73,7 @@ v1 ships the first three without billing. Tier gating is a seam (`societies.plan
 - Create a society, pick university and sub-body, invite members as `owner`, `committee` or `viewer`.
 - Events persist. Any event can be cloned into a new academic year with its checklist reset.
 - A cron-triggered endpoint (secret-protected) emails deadline reminders through an `EmailProvider`:
-  Resend + React Email when configured, otherwise a DB/console outbox.
+  Resend + React Email when configured, otherwise a database outbox.
 
 ### 5.4 Trust and launch
 - UK GDPR privacy page, terms with a not-legal-advice disclaimer, SEO metadata, OpenGraph image,
@@ -84,27 +84,37 @@ v1 ships the first three without billing. Tier gating is a seam (`societies.plan
 All rules live in `src/domain/rules/rulebooks/`. `verified` rules cite a union source; `policy-check`
 rules are configurable defaults the UI labels "confirm with your union".
 
+Every row was checked against the linked page on 2026-12-23. Re-check each summer and bump the
+rulebook `version`.
+
 ### Imperial College Union
 | Rule | Trigger | Lead time | Confidence | Source |
 | --- | --- | --- | --- | --- |
-| Activity Proposal + Risk Assessment | Off-campus trip, competition, overnight or international trip, external speaker, adventure sport | 15 working days; early consultation flagged for overnight/international | verified | [Committee paper 7810](https://eactivities.union.ic.ac.uk/upfiles/committeemeetingpaper/7810), [Events & trips](https://www.imperialcollegeunion.org/activities/events-trips) |
-| Event Budget | Spend ≥ £500 (inclusive) or ticketed / sells merch | 10 working days (configurable buffer) | verified threshold, policy-check buffer | same |
-| Payment route | Spend ≥ £200 or supplier invoice → Purchase Order or Union credit card; otherwise an expense claim needs proof of purchase and a banking screenshot | — | verified | same |
-| Ticketing / merch | Sell through SUMS Student Group Shop; external platforms need express Union permission | — | verified | [How to: selling tickets](https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000549731-how-to-selling-tickets-for-your-event) |
-| Room booking | Ad-hoc room needed | 5 working days | policy-check | — |
+| Activity Proposal + Risk Assessment | Off-campus activity, competition, overnight or international trip, external speaker, performance or show, adventure sport, or 100+ attendees | Longest that applies: international trip or 100+ attendees = 2 months; external speaker = 6 weeks; UK (overnight) trip = 1 month; anything else = 3 weeks. Counted in calendar time and moved back to a working day. Events from 19 Dec 2026 to 31 Jan 2027 are due by 13 Nov 2026 | verified | [Events & trips](https://www.imperialcollegeunion.org/activities/events-trips), [Speaker events process](https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000532647-speaker-events-process) |
+| Event Budget | Spend ≥ £500 (inclusive) or ticketed / sells merch | 10 working days per approver after the group's own sign-off: 10 up to £1,000, 20 above (Activities Team joins the chain) | verified threshold, policy-check buffer | [Event budgets (& FAQ)](https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000590033-event-budgets-faq-) |
+| Payment route | Spend ≥ £200 or supplier invoice → Purchase Order or Union credit card; otherwise an expense claim needs proof of purchase and a banking screenshot | — | verified | eActivities training: [Claims](https://eactivities.union.ic.ac.uk/training/articles/365), [Purchase Orders](https://eactivities.union.ic.ac.uk/training/articles/363) |
+| Ticketing / merch | Sell through SUMS Student Group Shop; external platforms need express Union permission | — | verified | [Selling tickets for your event](https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000549731-how-to-selling-tickets-for-your-event) |
+| Room booking | Ad-hoc room needed | 5 working days | verified | [How to submit a room booking request](https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000532135-how-to-submit-a-room-booking-request) |
 | External coach | DBS / NGB licence verification | — | policy-check | — |
-| Contracts | Students must not sign supplier contracts for the Union | — | policy-check | — |
+| Contracts | Do not sign supplier contracts; Union staff sign through the Activity Proposal | — | verified | [Working with suppliers](https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000591320-working-with-suppliers) |
+
+The original brief gave a flat 15 working days for Activity Proposals. The Union's Events & trips page
+publishes the tiered timeframes above, so the rulebook follows the page. Two published figures disagree
+with each other and we take the stricter: the Event Budget threshold ("£500 or over" in the FAQ text,
+"£500.01" in its approval table) and the Purchase Order threshold ("£200 or more" in eActivities
+training, "over £250" in the knowledge base).
 
 ### University of Exeter Students' Guild / Athletic Union
 | Rule | Trigger | Lead time | Confidence | Source |
 | --- | --- | --- | --- | --- |
-| Athletic Union notice | Sub-body is AU (~53 sports clubs) | — | verified split; AU deadlines must be confirmed | [AU clubs](https://sport.exeter.ac.uk/studentsport/clubs/) |
-| Guild Events Training | Any Individual Event RA | — | verified | [Article 222](https://my.exeterguild.com/articles/222-individual-event-risk-assessment-process-trips-speakers-large-scale-performances-and-150-attendees) |
-| Individual Event RA | Highest match wins: overnight outside Exeter or international = 20; external speaker or large-scale performance = 15; > 150 attendees or adventure activity = 10; otherwise Annual RA unless new hazards | working days, excluding weekends, bank holidays and Christmas closure | verified | Article 222, [Article 33](https://my.exeterguild.com/articles/33-annual-risk-assessment-process) |
+| Athletic Union notice | Sub-body is AU (~53 sports clubs) | — | verified split; every Guild-derived rule is downgraded to policy-check | [AU clubs](https://sport.exeter.ac.uk/studentsport/clubs/) |
+| Guild Events Training | Any Individual Event RA | same as the RA | verified | [Article 222](https://my.exeterguild.com/articles/222-individual-event-risk-assessment-process-trips-speakers-large-scale-performances-and-150-attendees) |
+| Individual Event RA | Highest match wins: overnight trip outside Exeter or international = 20; external speaker or large-scale performance = 15; > 150 attendees or adventure activity = 10; otherwise Annual RA unless new hazards | working days, excluding weekends, bank holidays and Christmas closure; the event day does not count | verified | Article 222, [Event submission deadlines](https://my.exeterguild.com/articles/23), [External speaker event process](https://my.exeterguild.com/articles/32), [Annual RA process](https://my.exeterguild.com/articles/33-annual-risk-assessment-process) |
 | RA sharing notice | RA submitted | — | verified | [Student privacy statement](https://www.exeterguild.com/policies/student-privacy-statement) |
-| Event Budget | Spend > £500 (strict). Submit upfront for large-scale performances and trips abroad; otherwise keep for audit | — | verified | Guild guidance |
-| Ticketing | Wait for Activities Team approval, then list on FIXR | — | verified | Guild guidance |
-| Contracts / sponsorship | Consult the Guild before signing | — | verified | [MUN constitution 26/27](https://my.exeterguild.com/groups/8BVR4/file/M2PKM/mun-society-constitution-26-27) |
+| Event Budget | Spend > £500 (strict). Submit upfront for large-scale performances and trips abroad; otherwise keep on file | with the RA when submitted upfront (policy-check) | verified | Article 222 |
+| Ticketing | Event needing an Individual RA: wait for Activities Team approval, then list on FIXR. Event covered by the approved Annual RA: list on FIXR directly | — | verified | Article 222, Event submission deadlines |
+| Contracts / sponsorship | Email contracts to the Guild; staff sign on the society's behalf | — | verified | [Guide to sponsorship](https://my.exeterguild.com/articles/50) |
+| Payment route | Spend > £100 (strict) or supplier invoice → invoice, PO or Guild credit card; otherwise an expense claim | invoices: 3–5 working days to review, paid on Wednesdays | verified (Guild only) | [Expense reimbursement](https://my.exeterguild.com/articles/226), [Paying a company](https://my.exeterguild.com/articles/53) |
 
 ### Calendar
 England & Wales bank holidays 2026–2028 were checked against `gov.uk/bank-holidays.json` on

@@ -16,6 +16,8 @@ const SUPABASE_STUB = `
   create function auth.uid() returns uuid language sql stable
     as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema public, auth to anon, authenticated, service_role;
+  -- Supabase grants table privileges on everything in public by default; RLS is the gate.
+  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
   grant execute on function auth.uid() to anon, authenticated, service_role;
 `;
 
@@ -111,11 +113,11 @@ describe("schema hygiene", () => {
     expect(rows).toEqual([]);
   });
 
-  it("has no policy that grants anon anything except reading demo events", async () => {
+  it("has no policy that grants anon anything", async () => {
     const { rows } = await db.query<{ tablename: string; cmd: string; qual: string }>(
       "select tablename, cmd, qual from pg_policies where schemaname = 'public' and 'anon' = any (roles)",
     );
-    expect(rows).toEqual([{ tablename: "events", cmd: "SELECT", qual: "is_demo" }]);
+    expect(rows).toEqual([]);
   });
 
   it("pins search_path on every function it defines", async () => {
@@ -133,9 +135,10 @@ describe("schema hygiene", () => {
 });
 
 describe("anonymous visitors", () => {
-  it("see demo events only", async () => {
-    const { rows } = await as<{ id: string }>("anon", "select id from public.events");
-    expect(rows.map((r) => r.id)).toEqual([demoEvent]);
+  it("cannot list demo events: the server serves one by id", async () => {
+    await expect(count("anon", "events")).rejects.toThrow(/permission denied/);
+    const { rows } = await as<{ id: string }>("service", "select id from public.events where id = $1", [demoEvent]);
+    expect(rows).toHaveLength(1);
   });
 
   it.each(["profiles", "societies", "society_members", "society_invites", "faq_questions", "reminder_log", "email_outbox", "rate_limits", "ai_telemetry"])(
@@ -144,6 +147,10 @@ describe("anonymous visitors", () => {
       await expect(count("anon", table)).rejects.toThrow(/permission denied/);
     },
   );
+
+  it("still read the legacy demo plans until those tables are dropped", async () => {
+    expect(await count("anon", "event_plans")).toBe(0);
+  });
 
   it("cannot write events, even demo ones", async () => {
     await expect(
@@ -167,16 +174,16 @@ describe("tenant isolation", () => {
     expect((await as<{ id: string }>(BOB, "select id from public.societies")).rows.map((r) => r.id)).toEqual([societyB]);
     expect(await count(ALICE, "society_members")).toBe(3);
     expect(await count(BOB, "society_members")).toBe(1);
-    const aliceEvents = (await as<{ id: string }>(ALICE, "select id from public.events order by is_demo")).rows.map((r) => r.id);
-    expect(aliceEvents).toEqual([eventA, demoEvent]);
+    const aliceEvents = (await as<{ id: string }>(ALICE, "select id from public.events")).rows.map((r) => r.id);
+    expect(aliceEvents).toEqual([eventA]);
     expect((await as<{ question: string }>(BOB, "select question from public.faq_questions")).rows).toEqual([{ question: "What time?" }]);
   });
 
-  it("shows a user with no society nothing but demos and their own profile", async () => {
+  it("shows a user with no society nothing but their own profile", async () => {
     expect(await count(DAN, "societies")).toBe(0);
     expect(await count(DAN, "society_members")).toBe(0);
     expect(await count(DAN, "faq_questions")).toBe(0);
-    expect((await as<{ id: string }>(DAN, "select id from public.events")).rows.map((r) => r.id)).toEqual([demoEvent]);
+    expect(await count(DAN, "events")).toBe(0);
     expect((await as<{ id: string }>(DAN, "select id from public.profiles")).rows.map((r) => r.id)).toEqual([DAN]);
   });
 
@@ -237,7 +244,7 @@ describe("roles", () => {
   });
 
   it("keeps viewers read-only", async () => {
-    expect(await count(VIC, "events")).toBe(2);
+    expect(await count(VIC, "events")).toBe(1);
     await expect(as(VIC, insertEvent(societyA, VIC))).rejects.toThrow(/row-level security/);
     expect((await as(VIC, "update public.events set title = 'x' where id = $1", [eventA])).affectedRows).toBe(0);
     expect((await as(VIC, "delete from public.events where id = $1", [eventA])).affectedRows).toBe(0);
@@ -311,6 +318,38 @@ describe("invites", () => {
   });
 });
 
+describe("invite hardening", () => {
+  const insert = (token: string, email: string, role: string, expires: string) =>
+    sha256(token).then((hash) =>
+      write(ALICE, `insert into public.society_invites (society_id, email, role, token_hash, invited_by, expires_at)
+                    values ($1, $2, '${role}', $3, $4, ${expires})`, [societyA, email, hash, ALICE]),
+    );
+
+  it("rejects invites that outlive 14 days", async () => {
+    await expect(insert("long", "dan@example.test", "owner", "now() + interval '100 years'")).rejects.toThrow(/society_invites_short_lived/);
+  });
+
+  it("raises an existing member's role but never lowers it", async () => {
+    await insert("vic-up", "vic@example.test", "committee", "now() + interval '1 day'");
+    await write(VIC, "select public.accept_invite('vic-up')");
+    await insert("cara-down", "cara@example.test", "viewer", "now() + interval '1 day'");
+    await write(CARA, "select public.accept_invite('cara-down')");
+    const roles = await as<{ user_id: string; role: string }>("service", "select user_id, role from public.society_members where user_id in ($1, $2) order by user_id", [CARA, VIC]);
+    expect(roles.rows.map((r) => r.role)).toEqual(["committee", "committee"]);
+    await write("service", "update public.society_members set role = 'viewer' where user_id = $1", [VIC]);
+  });
+
+  it("voids an invite once its sender is no longer an owner", async () => {
+    await write("service", "insert into public.society_members (society_id, user_id, role) values ($1, $2, 'owner')", [societyA, BOB]);
+    await insert("alice-back", "alice@example.test", "owner", "now() + interval '10 days'");
+    await write(BOB, "delete from public.society_members where society_id = $1 and user_id = $2", [societyA, ALICE]);
+    await expect(as(ALICE, "select public.accept_invite('alice-back')")).rejects.toThrow(/invalid or has expired/);
+    // Restore the fixture.
+    await write("service", "insert into public.society_members (society_id, user_id, role) values ($1, $2, 'owner')", [societyA, ALICE]);
+    await write("service", "delete from public.society_members where society_id = $1 and user_id = $2", [societyA, BOB]);
+  });
+});
+
 describe("constraints", () => {
   it("forbids a demo with a society and a saved event without one", async () => {
     await expect(
@@ -321,6 +360,22 @@ describe("constraints", () => {
       as("service", `insert into public.events (is_demo, university_id, body_id, title, academic_year, content)
                      values (false, 'imperial', 'icu', 'x', '2026/27', '${CONTENT}')`),
     ).rejects.toThrow(/events_demo_xor_society/);
+  });
+
+  it("rejects unknown or mismatched university and body ids", async () => {
+    await expect(as(DAN, "select public.create_society('Soc', 'hogwarts', 'nope')")).rejects.toThrow(/societies_known_body/);
+    await expect(as(DAN, "select public.create_society('Soc', 'imperial', 'guild')")).rejects.toThrow(/societies_known_body/);
+    await expect(as(ALICE, "update public.societies set body_id = 'zzz' where id = $1", [societyA])).rejects.toThrow(/permission denied/);
+    await expect(
+      as(ALICE, `insert into public.events (society_id, university_id, body_id, title, academic_year, content, created_by)
+                 values ($1, 'exeter', 'guild', 'x', '2026/27', '${CONTENT}', $2)`, [societyA, ALICE]),
+    ).rejects.toThrow(/must match its society/);
+  });
+
+  it("rejects event content without the plan sections", async () => {
+    await expect(
+      as(ALICE, `update public.events set content = '{"anything": 1}' where id = $1`, [eventA]),
+    ).rejects.toThrow(/violates check constraint/);
   });
 
   it("counts rate-limit hits per window", async () => {
