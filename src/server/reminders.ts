@@ -2,7 +2,7 @@ import "server-only";
 import { planContentSchema } from "@/domain/event";
 import { dueReminders, type DueReminder, type ReminderStage } from "@/domain/plan-eval";
 import { getProcess } from "@/domain/processes/registry";
-import { requestReminder, trackRequest, type RequestReminderStage } from "@/domain/processes/request";
+import { requestReminder, trackRequest, type RequestReminderStage, type RequestTracking } from "@/domain/processes/request";
 import { formatLongDate } from "@/domain/rules/presets";
 import { getRulebook } from "@/domain/rules/registry";
 import { siteUrl } from "@/site";
@@ -152,26 +152,43 @@ export interface RequestReminderRun {
   failed: number;
 }
 
+const REQUEST_PAGE = 1000;
+
 /** Daily job for tracked union requests: same claim-then-send pattern as event reminders. */
 export async function runRequestReminders(today: string): Promise<RequestReminderRun> {
   const db = adminClient();
   if (!db) throw new ConfigError("Supabase is not configured.");
   const run: RequestReminderRun = { requests: 0, emails: 0, failed: 0 };
 
-  const { data: rows, error } = await db
-    .from("requests")
-    .select("id, society_id, process_id, title, needed_by, status, submitted_on, reference, notes, societies (name)")
-    .in("status", ["preparing", "submitted"])
-    .order("created_at")
-    .limit(2000);
-  if (error) throw new Error(`Could not load requests (${error.code})`);
+  // Every open request is read, a page at a time, so old ones never crowd out new ones.
+  const rows: Array<Record<string, unknown>> = [];
+  for (let from = 0; ; from += REQUEST_PAGE) {
+    const { data, error } = await db
+      .from("requests")
+      .select("id, society_id, process_id, title, needed_by, variant, status, submitted_on, reference, notes, societies (name)")
+      .in("status", ["preparing", "submitted"])
+      .order("created_at")
+      .order("id")
+      .range(from, from + REQUEST_PAGE - 1);
+    if (error) throw new Error(`Could not load requests (${error.code})`);
+    rows.push(...(data ?? []));
+    if ((data ?? []).length < REQUEST_PAGE) break;
+  }
 
-  for (const row of rows ?? []) {
+  for (const row of rows) {
     const request = toRequest(row);
     const process = request && getProcess(request.processId);
     if (!request || !process) continue;
-    const tracking = trackRequest(process, request, today, getRulebook(process.universityId)?.calendar);
-    const due = requestReminder(tracking, today);
+    let tracking: RequestTracking;
+    let due: ReturnType<typeof requestReminder>;
+    try {
+      // One request with dates the calendar cannot handle must not stop everyone else's reminders.
+      tracking = trackRequest(process, request, today, getRulebook(process.universityId)?.calendar);
+      due = requestReminder(tracking, today);
+    } catch {
+      run.failed += 1;
+      continue;
+    }
     if (!due) continue;
 
     const claim = { request_id: request.id, stage: due.stage, due_date: due.dueDate };
