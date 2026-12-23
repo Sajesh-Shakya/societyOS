@@ -1,5 +1,5 @@
 import "server-only";
-import { cleanAnswers } from "@/domain/forms/check";
+import { AnswersSchema, cleanAnswers } from "@/domain/forms/check";
 import { getForm } from "@/domain/forms/registry";
 import type { Answers, FormDefinition } from "@/domain/forms/types";
 import { getProcess } from "@/domain/processes/registry";
@@ -112,9 +112,12 @@ export async function deleteRequest({ db }: Session, societyId: string, requestI
 export async function saveAnswers({ db }: Session, request: SavedRequest, formId: string, raw: unknown): Promise<boolean> {
   const form = getForm(formId);
   if (!form || !form.processIds.includes(request.processId)) return false;
+  // Cleaning shapes the answers to the form; the schema is the boundary check on what gets stored.
+  const answers = AnswersSchema.safeParse(cleanAnswers(form, raw));
+  if (!answers.success) return false;
   const { data, error } = await db
     .from("requests")
-    .update({ form_id: form.id, answers: cleanAnswers(form, raw) })
+    .update({ form_id: form.id, answers: answers.data })
     .eq("id", request.id)
     .eq("society_id", request.societyId)
     .select("id");
