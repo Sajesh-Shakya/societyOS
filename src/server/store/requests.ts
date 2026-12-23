@@ -1,4 +1,7 @@
 import "server-only";
+import { cleanAnswers } from "@/domain/forms/check";
+import { getForm } from "@/domain/forms/registry";
+import type { Answers, FormDefinition } from "@/domain/forms/types";
 import { getProcess } from "@/domain/processes/registry";
 import { RequestInputSchema, type RequestInput } from "@/domain/processes/request";
 import type { ProcessDefinition } from "@/domain/processes/types";
@@ -13,9 +16,12 @@ export interface SavedRequest extends RequestInput {
   id: string;
   societyId: string;
   process: ProcessDefinition;
+  /** The union form being prepared, when one has been started, with its cleaned answers. */
+  form: FormDefinition | null;
+  answers: Answers;
 }
 
-const COLUMNS = "id, society_id, process_id, title, needed_by, status, submitted_on, reference, notes, variant";
+const COLUMNS = "id, society_id, process_id, title, needed_by, status, submitted_on, reference, notes, variant, form_id, answers";
 
 const fail = (what: string, code?: string): never => {
   throw new Error(`${what} (${code ?? "no row"})`);
@@ -36,7 +42,17 @@ export function toRequest(row: Record<string, unknown>): SavedRequest | null {
   if (!parsed.success) return null;
   const process = getProcess(parsed.data.processId);
   if (!process) return null;
-  return { ...parsed.data, id: row.id as string, societyId: row.society_id as string, process };
+  // A form is only trusted if it still exists and belongs to this request's process.
+  const stored = typeof row.form_id === "string" ? getForm(row.form_id) : undefined;
+  const form = stored?.processIds.includes(process.id) ? stored : null;
+  return {
+    ...parsed.data,
+    id: row.id as string,
+    societyId: row.society_id as string,
+    process,
+    form,
+    answers: form ? cleanAnswers(form, row.answers) : {},
+  };
 }
 
 const columns = (input: RequestInput) => ({
@@ -86,5 +102,22 @@ export async function deleteRequest({ db }: Session, societyId: string, requestI
   if (!isUuid(requestId)) return false;
   const { data, error } = await db.from("requests").delete().eq("id", requestId).eq("society_id", societyId).select("id");
   if (error) fail("Could not delete request", error.code);
+  return (data ?? []).length === 1;
+}
+
+/**
+ * Saves prepared answers for a request's union form. Files and personal-data fields are stripped
+ * first, so they never reach the database. False when the form is not one this request can use.
+ */
+export async function saveAnswers({ db }: Session, request: SavedRequest, formId: string, raw: unknown): Promise<boolean> {
+  const form = getForm(formId);
+  if (!form || !form.processIds.includes(request.processId)) return false;
+  const { data, error } = await db
+    .from("requests")
+    .update({ form_id: form.id, answers: cleanAnswers(form, raw) })
+    .eq("id", request.id)
+    .eq("society_id", request.societyId)
+    .select("id");
+  if (error) fail("Could not save answers", error.code);
   return (data ?? []).length === 1;
 }
