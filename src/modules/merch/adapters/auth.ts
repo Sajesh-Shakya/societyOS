@@ -42,7 +42,7 @@ export const passcodeAuth: AuthAdapter = {
     const expected = merchConfig.adminPasscode();
     if (!expected || !equal(passcode, expected)) return false;
     const exp = Date.now() + TTL_MS;
-    (await cookies()).set(COOKIE, `${exp}.${sign(exp)}`, { httpOnly: true, sameSite: "lax", secure: isProd() && !merchConfig.baseUrl().startsWith("http://"), path: "/", maxAge: TTL_MS / 1000 });
+    (await cookies()).set(COOKIE, `${exp}.${sign(exp)}`, { httpOnly: true, sameSite: "lax", secure: isProd() && !/^http:\/\/(localhost|127\.0\.0\.1)(:|$)/.test(merchConfig.baseUrl()), path: "/", maxAge: TTL_MS / 1000 });
     return true;
   },
   async signOut() {
