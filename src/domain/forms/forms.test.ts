@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { addWorkingDays } from "../calendar/working-days";
 import { getProcess } from "../processes/registry";
+import { submitByDate } from "../processes/request";
 import { AnswersSchema, checkAnswers, cleanAnswers, isStored, visibleFields, yearEnd } from "./check";
 import { FORM_ID, FORMS, formsForProcess, getForm } from "./registry";
 import { copySheet, sheetText } from "./sheet";
@@ -127,11 +129,27 @@ describe("cleanAnswers", () => {
     expect(cleanAnswers(form("co-opting"), { reason: [] })).toEqual({});
   });
 
-  it("cuts text to the field's limit and rejects malformed input whole", () => {
+  it("cuts text to the field's limit and ignores input that is not an object", () => {
     expect((cleanAnswers(form("funding"), { fund: "Harlington Fund", "h-operational": "x".repeat(900) })["h-operational"] as string).length).toBe(800);
     expect(cleanAnswers(form("refund"), { product: 5 })).toEqual({});
     expect(cleanAnswers(form("refund"), null)).toEqual({});
-    expect(cleanAnswers(form("refund"), { product: "x".repeat(2501) })).toEqual({});
+    expect(cleanAnswers(form("refund"), ["x"])).toEqual({});
+    expect(cleanAnswers(form("refund"), "x")).toEqual({});
+  });
+
+  it("keeps the other answers when one value is oversized or the wrong type", () => {
+    const clean = cleanAnswers(form("refund"), { type: "Individual Refund", product: "Ticket", cost: "9".repeat(5000), reason: { nested: true }, other: ["a"] });
+    expect(clean).toEqual({ type: "Individual Refund", product: "Ticket", cost: "9".repeat(40) });
+    expect(cleanAnswers(form("co-opting"), { reason: "There has been a resignation", "meeting-date": "2027-02-01" })).toEqual({ "meeting-date": "2027-02-01" });
+    expect(cleanAnswers(form("co-opting"), { reason: [5, null, "There has been a resignation"] })).toEqual({ reason: ["There has been a resignation"] });
+    // Long options survive: only free text is cut.
+    const agreed = "I confirm this constitution has been agreed by all committee members.";
+    expect(cleanAnswers(form("constitution"), { kind: "New Constitution", agreed })).toEqual({ kind: "New Constitution", agreed });
+    // What is kept always fits the stored-answers limits.
+    for (const def of FORMS) {
+      const flood = Object.fromEntries(def.fields.map((f) => [f.id, f.kind === "multi" ? f.options : (f.options?.[0] ?? "x".repeat(9000))]));
+      expect(AnswersSchema.safeParse(cleanAnswers(def, flood)).success, def.id).toBe(true);
+    }
   });
 
   it("limits what can be stored", () => {
@@ -152,6 +170,9 @@ describe("checkAnswers", () => {
   it("lists every required question on an empty form and is not ready", () => {
     const check = checkAnswers(form("room-booking"), {}, ctx);
     expect(ids(check.missing)).toEqual(["title", "description", "attendees", "room", "booking-type", "start-date", "start-time", "end-time", "terms"]);
+    expect(ids(checkAnswers(form("room-booking"), { "booking-type": "Repeat weekly" }, ctx).missing)).toContain("repeat-weeks");
+    expect(ids(checkAnswers(form("room-booking"), { "booking-type": "Repeat daily (Max. 5 consecutive)" }, ctx).missing)).toContain("repeat-days");
+    expect(ids(checkAnswers(form("room-booking"), { "booking-type": "Single" }, ctx).missing)).not.toContain("repeat-weeks");
     expect(check.ready).toBe(false);
   });
 
@@ -208,6 +229,21 @@ describe("checkAnswers", () => {
     expect(ids(check.missing)).not.toContain("votes");
     expect(checkAnswers(form("co-opting"), { "meeting-date": "2027-03-02" }, ctx).problems).toHaveLength(1);
     expect(checkAnswers(form("co-opting"), { "meeting-date": "2027-03-01" }, ctx).problems).toHaveLength(0);
+  });
+
+  it("is never ready with nothing answered", () => {
+    for (const def of FORMS) expect(checkAnswers(def, {}, ctx).ready, def.id).toBe(false);
+    expect(ids(checkAnswers(form("email"), {}, ctx).missing)).toEqual(["account", "request-type"]);
+  });
+
+  it("agrees with the request tracker about the last day to submit a room booking", () => {
+    const room = { "start-time": "18:00", "end-time": "20:00" };
+    // For each start date, submitting on the tracker's submit-by date passes, and a working day later fails.
+    for (const start of ["2027-03-13", "2027-03-14", "2027-03-15", "2027-03-29", "2027-05-03", "2027-04-01"]) {
+      const by = submitByDate({ workingDays: 5 }, start);
+      expect(checkAnswers(form("room-booking"), { ...room, "start-date": start }, { today: by }).problems, start).toEqual([]);
+      expect(checkAnswers(form("room-booking"), { ...room, "start-date": start }, { today: addWorkingDays(by, 1) }).problems, start).toHaveLength(1);
+    }
   });
 
   it("can reach ready on every form", () => {

@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import type { FormState } from "@/app/app/actions";
 import type { WorkingCalendar } from "@/domain/calendar/working-days";
-import { checkAnswers, cleanAnswers, isStored, visibleFields } from "@/domain/forms/check";
+import { checkAnswers, cleanAnswers, isStored, maxLengthOf, visibleFields } from "@/domain/forms/check";
 import { copySheet, sheetText } from "@/domain/forms/sheet";
 import type { Answers, FormDefinition, FormField } from "@/domain/forms/types";
 
@@ -78,7 +78,7 @@ function FieldInput({ field, value, problem, disabled, onChange }: {
           {field.options?.map((option) => <option key={option} value={option}>{option}</option>)}
         </select>
       ) : field.kind === "longtext" ? (
-        <textarea id={id} className="field min-h-28" value={text} disabled={disabled} maxLength={field.maxLength} aria-describedby={hint} aria-invalid={problem ? true : undefined} onChange={(e) => onChange(e.target.value)} />
+        <textarea id={id} className="field min-h-28" value={text} disabled={disabled} maxLength={maxLengthOf(field)} aria-describedby={hint} aria-invalid={problem ? true : undefined} onChange={(e) => onChange(e.target.value)} />
       ) : (
         <input
           id={id}
@@ -87,7 +87,7 @@ function FieldInput({ field, value, problem, disabled, onChange }: {
           inputMode={field.kind === "number" ? "decimal" : undefined}
           value={text}
           disabled={disabled}
-          maxLength={field.maxLength}
+          maxLength={maxLengthOf(field)}
           autoComplete="off"
           aria-describedby={hint}
           aria-invalid={problem ? true : undefined}

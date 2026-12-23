@@ -71,8 +71,8 @@ export const SPACE_ACCESS = caf("space-access", "Space Access Request", ["imperi
 const EMAIL_TYPE = "request-type";
 
 export const EMAIL = caf("email", "Email Management", ["imperial.space-access"], [
-  { id: "account", label: "Role account name (that you need support with)", kind: "text", maxLength: 120, help: "For example ferretpresident@ic.ac.uk." },
-  { id: EMAIL_TYPE, label: "Request type", kind: "choice", options: ["Role account extension request", "Password reset", "Display name change request"] },
+  { id: "account", label: "Role account name (that you need support with)", kind: "text", required: true, maxLength: 120, help: "For example ferretpresident@ic.ac.uk." },
+  { id: EMAIL_TYPE, label: "Request type", kind: "choice", required: true, options: ["Role account extension request", "Password reset", "Display name change request"] },
   { id: "display-name", label: "New Display Name", kind: "text", required: true, maxLength: 120, showIf: { field: EMAIL_TYPE, in: ["Display name change request"] } },
 ]);
 

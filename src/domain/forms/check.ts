@@ -25,30 +25,38 @@ export const isStored = (field: FormField): boolean => field.kind !== "upload" &
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+/** The longest answer kept for a field. Short kinds get a short cap so a stray paste cannot bloat a pack. */
+export const maxLengthOf = (field: FormField): number =>
+  field.maxLength ?? (field.kind === "longtext" ? 2500 : field.kind === "text" ? 300 : 40);
+
 /**
  * Drops everything that should not be kept: unknown fields, files, personal-data fields, answers to
  * hidden questions, and options the form does not offer. Run before storing and after loading.
  */
 export function cleanAnswers(def: FormDefinition, raw: unknown): Answers {
-  const parsed = AnswersSchema.safeParse(raw);
-  if (!parsed.success) return {};
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
+  // Each field is judged on its own: one bad or oversized value must not throw the rest away.
+  const given = raw as Record<string, unknown>;
   const clean: Answers = {};
   // Form order matters: a hidden question's answer is dropped before anything it controls is looked at.
   for (const field of def.fields) {
     if (!isStored(field)) continue;
     const rule = field.showIf;
     if (rule && !asList(clean[rule.field]).some((v) => rule.in.includes(v))) continue;
-    const value = parsed.data[field.id];
+    const value = given[field.id];
     if (field.kind === "multi") {
-      const picked = asList(value).filter((v) => field.options?.includes(v));
+      const picked = (Array.isArray(value) ? value : []).filter((v): v is string => typeof v === "string" && Boolean(field.options?.includes(v)));
       if (picked.length > 0) clean[field.id] = [...new Set(picked)];
       continue;
     }
     if (typeof value !== "string") continue;
-    const text = value.trim().slice(0, field.maxLength ?? 2500);
-    if (!text) continue;
-    if ((field.kind === "choice" || field.kind === "confirm") && !field.options?.includes(text)) continue;
-    clean[field.id] = text;
+    if (field.kind === "choice" || field.kind === "confirm") {
+      // An option is kept whole or not at all: it is never cut to a length.
+      if (field.options?.includes(value)) clean[field.id] = value;
+      continue;
+    }
+    const text = value.trim().slice(0, maxLengthOf(field));
+    if (text) clean[field.id] = text;
   }
   return clean;
 }
