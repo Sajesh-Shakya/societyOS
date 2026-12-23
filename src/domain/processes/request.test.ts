@@ -105,6 +105,19 @@ describe("trackRequest while preparing", () => {
     expect(trackRequest(handover, { status: "preparing", neededBy: "2027-07-31", submittedOn: null }, "2027-03-01").submitBy).toBe("2027-07-30");
   });
 
+  it("leaves the full lead time before a weekend date", () => {
+    // Saturday 13 March 2027: five working days must fit before it, so Friday 5 March, not Monday 8.
+    expect(submitByDate({ workingDays: 5 }, "2027-03-13")).toBe("2027-03-05");
+    expect(submitByDate({ workingDays: 5 }, "2027-03-14")).toBe("2027-03-05");
+    expect(submitByDate({ workingDays: 5 }, "2027-03-12")).toBe("2027-03-05");
+    expect(submitByDate({ workingDays: 5 }, "2027-03-15")).toBe("2027-03-08");
+    for (const needed of ["2027-03-13", "2027-03-14", "2027-03-15", "2027-03-29", "2027-05-03"]) {
+      const by = submitByDate({ workingDays: 5 }, needed);
+      expect(addWorkingDays(by, 5) <= needed, needed).toBe(true);
+      expect(addWorkingDays(addWorkingDays(by, 1), 5) <= needed, needed).toBe(false);
+    }
+  });
+
   it("does not turn a response time into a lead time", () => {
     const po = getProcess("imperial.purchase-order")!;
     expect(po.lead).toBeUndefined();
