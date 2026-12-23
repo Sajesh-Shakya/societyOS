@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addWorkingDays, type WorkingCalendar } from "../calendar/working-days";
 import { getProcess } from "./registry";
-import { attentionDate, compareTracking, RequestInputSchema, requestReminder, submitByDate, trackRequest } from "./request";
+import { attentionDate, compareTracking, RequestInputSchema, leadFor, requestReminder, submitByDate, trackRequest } from "./request";
 
 const room = getProcess("imperial.room-booking")!;
 const speaker = getProcess("imperial.external-speaker")!;
@@ -91,11 +91,44 @@ describe("trackRequest while preparing", () => {
   it("uses the singular for one day", () => {
     expect(at("2027-03-05").next).toContain("1 working day,");
   });
-  it("has no countdown without a needed-by date or a lead time", () => {
+  it("has no countdown without a needed-by date", () => {
     expect(trackRequest(room, { status: "preparing", neededBy: null, submittedOn: null }, "2027-03-01")).toMatchObject({ state: "no-date", submitBy: null });
-    const t = trackRequest(handover, { status: "preparing", neededBy: "2027-07-31", submittedOn: null }, "2027-03-01");
-    expect(t).toMatchObject({ state: "no-date", submitBy: null });
-    expect(t.next).toContain(handover.system);
+  });
+
+  it("treats the needed-by date as the deadline when the process has no lead or response time", () => {
+    const grants = getProcess("imperial.grants")!;
+    expect(grants.lead ?? grants.responseWorkingDays).toBeUndefined();
+    const t = trackRequest(grants, { status: "preparing", neededBy: "2027-02-05", submittedOn: null }, "2027-02-03");
+    expect(t).toMatchObject({ state: "due-soon", submitBy: "2027-02-05" });
+    expect(requestReminder(t, "2027-02-03")).toEqual({ stage: "3d", dueDate: "2027-02-05" });
+    // A weekend deadline moves back to the Friday.
+    expect(trackRequest(handover, { status: "preparing", neededBy: "2027-07-31", submittedOn: null }, "2027-03-01").submitBy).toBe("2027-07-30");
+  });
+
+  it("counts back the response time when that is all the union publishes", () => {
+    const po = getProcess("imperial.purchase-order")!;
+    expect(po.lead).toBeUndefined();
+    expect(leadFor(po)).toEqual({ workingDays: 10 });
+    expect(trackRequest(po, { status: "preparing", neededBy: "2027-03-15", submittedOn: null }, "2027-02-01").submitBy).toBe("2027-03-01");
+  });
+
+  it("uses the longer lead time of a chosen case, and the usual one otherwise", () => {
+    const proposal = getProcess("imperial.activity-proposal")!;
+    const at = (variant?: string) => trackRequest(proposal, { status: "preparing", neededBy: "2027-06-15", submittedOn: null, variant }, "2027-01-04").submitBy;
+    expect(at()).toBe("2027-05-25");
+    expect(at("")).toBe("2027-05-25");
+    expect(at("external-speaker")).toBe("2027-05-04");
+    expect(at("uk-trip")).toBe("2027-05-14");
+    expect(at("large-or-international")).toBe("2027-04-15");
+    expect(at("not-a-case")).toBe("2027-05-25");
+  });
+
+  it("does not say submit today on the weekend before a Monday deadline", () => {
+    const at = (today: string) => trackRequest(room, { status: "preparing", neededBy: "2027-03-15", submittedOn: null }, today);
+    expect(at("2027-03-06")).toMatchObject({ state: "due-soon", workingDaysLeft: 0, next: "Submit on 2027-03-08, the next working day." });
+    expect(at("2027-03-07").next).toBe("Submit on 2027-03-08, the next working day.");
+    expect(at("2027-03-08").next).toBe("Submit today.");
+    expect(at("2027-03-05").next).toBe("Submit within 1 working day, by 2027-03-08.");
   });
 });
 
@@ -183,5 +216,34 @@ describe("requestReminder", () => {
     expect(quiet("preparing", null, null)).toBeNull();
     expect(quiet("changes_requested", "2027-03-15", "2027-03-01")).toBeNull();
     expect(quiet("approved", "2027-03-15", "2027-03-01")).toBeNull();
+  });
+});
+
+describe("request input limits", () => {
+  const base = { processId: "imperial.activity-proposal", title: "Trip", status: "preparing" as const, neededBy: "", submittedOn: "" };
+
+  it("accepts only the cases the chosen process has", () => {
+    expect(RequestInputSchema.parse(base).variant).toBe("");
+    expect(RequestInputSchema.safeParse({ ...base, variant: "uk-trip" }).success).toBe(true);
+    expect(RequestInputSchema.safeParse({ ...base, variant: "concert-hall-production" }).success).toBe(false);
+    expect(RequestInputSchema.safeParse({ ...base, processId: "imperial.room-booking", variant: "uk-trip" }).success).toBe(false);
+  });
+
+  it("rejects dates the calendar cannot work with, on both sides of each limit", () => {
+    const ok = (neededBy: string) => RequestInputSchema.safeParse({ ...base, neededBy }).success;
+    expect(ok("2019-12-31")).toBe(false);
+    expect(ok("2020-01-01")).toBe(true);
+    expect(ok("2100-12-31")).toBe(true);
+    expect(ok("2101-01-01")).toBe(false);
+    expect(RequestInputSchema.safeParse({ ...base, status: "submitted", submittedOn: "9999-12-31" }).success).toBe(false);
+  });
+
+  it("tracks any accepted date without throwing", () => {
+    for (const p of [room, speaker, handover]) {
+      for (const d of ["2020-01-01", "2100-12-31"]) {
+        expect(() => trackRequest(p, { status: "preparing", neededBy: d, submittedOn: null }, "2027-01-01")).not.toThrow();
+        expect(() => trackRequest(p, { status: "submitted", neededBy: d, submittedOn: d }, "2027-01-01")).not.toThrow();
+      }
+    }
   });
 });

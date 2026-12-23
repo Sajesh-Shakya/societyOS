@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import type { FormState } from "@/app/app/actions";
 import { FormMessage } from "@/components/workspace/forms";
 import { REQUEST_STATUSES, REQUEST_STATUS_LABEL, type RequestStatus } from "@/domain/processes/request";
-import { PROCESS_AREA_LABEL, type ProcessArea } from "@/domain/processes/types";
+import { PROCESS_AREA_LABEL, type LeadVariant, type ProcessArea } from "@/domain/processes/types";
 
 type Action = (prev: FormState, form: FormData) => Promise<FormState>;
 
@@ -12,12 +12,14 @@ export interface ProcessOption {
   id: string;
   title: string;
   area: ProcessArea;
+  variants?: readonly Pick<LeadVariant, "id" | "label">[];
 }
 
 export interface RequestFormValues {
   processId: string;
   title: string;
   neededBy: string;
+  variant: string;
   status: RequestStatus;
   submittedOn: string;
   reference: string;
@@ -32,17 +34,22 @@ export function RequestForm({
   action,
   values,
   processes,
+  variants,
   readOnly = false,
 }: {
   action: Action;
   values: RequestFormValues;
   /** Present when creating: the processes this society's union has. */
   processes?: readonly ProcessOption[];
+  /** When editing: the longer lead-time cases of this request's process. */
+  variants?: readonly Pick<LeadVariant, "id" | "label">[];
   readOnly?: boolean;
 }) {
   const [state, submit, pending] = useActionState(action, {});
   const [status, setStatus] = useState<RequestStatus>(values.status);
+  const [processId, setProcessId] = useState(values.processId);
   const creating = processes !== undefined;
+  const cases = (creating ? processes.find((p) => p.id === processId)?.variants : variants) ?? [];
   const areas = creating ? [...new Set(processes.map((p) => p.area))] : [];
   return (
     <form action={submit} className="space-y-4">
@@ -51,7 +58,7 @@ export function RequestForm({
         {creating ? (
           <div>
             <label htmlFor="request-process" className="label">Process</label>
-            <select id="request-process" name="processId" className="field" defaultValue={values.processId} required>
+            <select id="request-process" name="processId" className="field" value={processId} onChange={(e) => setProcessId(e.target.value)} required>
               {areas.map((area) => (
                 <optgroup key={area} label={PROCESS_AREA_LABEL[area]}>
                   {processes.filter((p) => p.area === area).map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
@@ -65,6 +72,15 @@ export function RequestForm({
           <input id="request-title" name="title" className="field" required maxLength={120} defaultValue={values.title} aria-describedby="request-title-hint" autoComplete="off" />
           <p id="request-title-hint" className="mt-1 text-sm text-mute">A short name the committee will recognise, such as &quot;Room for the spring grading&quot;.</p>
         </div>
+        {cases.length > 0 ? (
+          <div>
+            <label htmlFor="request-variant" className="label">Does a longer lead time apply?</label>
+            <select id="request-variant" name="variant" className="field" key={processId} defaultValue={cases.some((c) => c.id === values.variant) ? values.variant : ""}>
+              <option value="">No, the usual lead time</option>
+              {cases.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+            </select>
+          </div>
+        ) : null}
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="request-needed" className="label">Date you need it for</label>

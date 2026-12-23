@@ -15,7 +15,7 @@ export interface SavedRequest extends RequestInput {
   process: ProcessDefinition;
 }
 
-const COLUMNS = "id, society_id, process_id, title, needed_by, status, submitted_on, reference, notes";
+const COLUMNS = "id, society_id, process_id, title, needed_by, status, submitted_on, reference, notes, variant";
 
 const fail = (what: string, code?: string): never => {
   throw new Error(`${what} (${code ?? "no row"})`);
@@ -27,6 +27,7 @@ export function toRequest(row: Record<string, unknown>): SavedRequest | null {
     processId: row.process_id,
     title: row.title,
     neededBy: row.needed_by,
+    variant: row.variant ?? "",
     status: row.status,
     submittedOn: row.submitted_on,
     reference: row.reference,
@@ -41,6 +42,7 @@ export function toRequest(row: Record<string, unknown>): SavedRequest | null {
 const columns = (input: RequestInput) => ({
   title: input.title,
   needed_by: input.neededBy,
+  variant: input.variant,
   status: input.status,
   submitted_on: input.submittedOn,
   reference: input.reference,

@@ -12,16 +12,26 @@ export function DeadlineCalculator({
   calendar,
   today,
 }: {
-  process: Pick<ProcessDefinition, "lead" | "responseWorkingDays" | "system">;
+  process: Pick<ProcessDefinition, "lead" | "leadVariants" | "responseWorkingDays" | "system">;
   calendar: WorkingCalendar;
   today: string;
 }) {
   const [neededBy, setNeededBy] = useState("");
-  if (!process.lead) return null;
-  const tracking = isIsoDate(neededBy) ? trackRequest(process, { status: "preparing", neededBy, submittedOn: null }, today, calendar) : null;
+  const [variant, setVariant] = useState("");
+  if (!process.lead && process.responseWorkingDays === undefined) return null;
+  const tracking = isIsoDate(neededBy) ? trackRequest(process, { status: "preparing", neededBy, submittedOn: null, variant }, today, calendar) : null;
   return (
     <section aria-labelledby="calc-heading" className="card p-4 sm:p-5">
       <h2 id="calc-heading" className="font-serif text-xl font-medium">When do we need to submit?</h2>
+      {process.leadVariants?.length ? (
+        <>
+          <label htmlFor="calc-variant" className="label mt-3">Does a longer lead time apply?</label>
+          <select id="calc-variant" className="field" value={variant} onChange={(e) => setVariant(e.target.value)}>
+            <option value="">No, the usual lead time</option>
+            {process.leadVariants.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
+          </select>
+        </>
+      ) : null}
       <label htmlFor="calc-date" className="label mt-3">Date you need it for</label>
       <input id="calc-date" type="date" className="field max-w-[14rem]" value={neededBy} min={today} onChange={(e) => setNeededBy(e.target.value)} />
       <p role="status" className="mt-3 min-h-6 leading-relaxed">
@@ -30,8 +40,10 @@ export function DeadlineCalculator({
             Submit by <strong>{formatLongDate(tracking.submitBy)}</strong>.{" "}
             {tracking.state === "late"
               ? "That date has passed: submit now and tell the union it is late, or move the date."
-              : tracking.workingDaysLeft === 0
+              : tracking.submitBy === today
                 ? "That is today."
+                : tracking.workingDaysLeft === 0
+                  ? "That is the next working day."
                 : `That is ${tracking.workingDaysLeft} working day${tracking.workingDaysLeft === 1 ? "" : "s"} from today.`}
           </>
         ) : (

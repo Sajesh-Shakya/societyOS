@@ -137,7 +137,6 @@ export const IMPERIAL_COMMITTEE_PROCESSES: readonly ProcessDefinition[] = [
     submitUrl: COMMITTEE_ADMIN_FORM_URL,
     whoSubmits: "A committee member",
     timing: "Access requests are reviewed on Tuesdays; other requests within 5 working days. Email extensions then take College IT up to 3 working weeks.",
-    responseWorkingDays: 5,
     steps: [
       "For access, check which key lists your group may use, then upload a sheet of full names and CIDs for new people only.",
       "For storage, list the equipment with dimensions and explain why it is needed.",

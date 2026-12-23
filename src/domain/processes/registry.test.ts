@@ -55,6 +55,27 @@ describe("process registry", () => {
     }
   });
 
+  it("gives longer lead times only as named cases that really are longer", () => {
+    const days = (lead: NonNullable<(typeof PROCESSES)[number]["lead"]>) =>
+      "workingDays" in lead ? lead.workingDays * 1.4 : lead.calendar.count * (lead.calendar.unit === "months" ? 30 : lead.calendar.unit === "weeks" ? 7 : 1);
+    for (const p of PROCESSES) {
+      const ids = (p.leadVariants ?? []).map((v) => v.id);
+      expect(new Set(ids).size, p.id).toBe(ids.length);
+      for (const v of p.leadVariants ?? []) {
+        expect(v.id, p.id).toMatch(/^[a-z0-9-]{1,40}$/);
+        expect(p.lead, p.id).toBeDefined();
+        expect(days(v.lead), `${p.id} ${v.id}`).toBeGreaterThan(days(p.lead!));
+      }
+    }
+    expect(getProcess("imperial.activity-proposal")?.leadVariants?.map((v) => v.id)).toEqual(["external-speaker", "uk-trip", "large-or-international"]);
+  });
+
+  it("puts a response timer only on single-stage reviews", () => {
+    for (const id of ["imperial.fundraising", "imperial.event-budget", "imperial.claim", "imperial.space-access"]) {
+      expect(getProcess(id)?.responseWorkingDays, id).toBeUndefined();
+    }
+  });
+
   it("uses sane lead and response times", () => {
     for (const p of PROCESSES) {
       if (p.lead && "workingDays" in p.lead) expect(p.lead.workingDays).toBeGreaterThan(0);

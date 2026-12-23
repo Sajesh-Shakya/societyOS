@@ -36,8 +36,8 @@ export default async function NewRequestPage({
       <div className="mt-8">
         <RequestForm
           action={createRequestAction.bind(null, society.id)}
-          processes={processes.map((p) => ({ id: p.id, title: p.title, area: p.area }))}
-          values={{ processId, title: "", neededBy: "", status: "preparing", submittedOn: "", reference: "", notes: "" }}
+          processes={processes.map((p) => ({ id: p.id, title: p.title, area: p.area, variants: p.leadVariants?.map((v) => ({ id: v.id, label: v.label })) }))}
+          values={{ processId, title: "", neededBy: "", variant: "", status: "preparing", submittedOn: "", reference: "", notes: "" }}
         />
       </div>
     </div>

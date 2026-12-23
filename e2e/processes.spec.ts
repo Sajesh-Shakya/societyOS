@@ -54,6 +54,15 @@ test("a process page shows steps, sources and a submit-by date", async ({ page }
   await expectAccessible(page);
   await expectNoSidewaysScroll(page);
   await shot(page, "process-room-booking");
+
+  // A proposal for 100 or more people needs 2 months, not the usual 3 weeks.
+  await page.goto("/processes/imperial.activity-proposal");
+  await page.getByLabel("Date you need it for").fill("2032-06-15");
+  await expect(page.getByRole("status").filter({ hasText: "Submit by" })).toContainText(/25 May\w* 2032/);
+  await page.getByLabel("Does a longer lead time apply?").selectOption({ label: "International travel, or 100 or more attendees" });
+  await expect(page.getByRole("status").filter({ hasText: "Submit by" })).toContainText(/15 Apr\w* 2032/);
+  await expectAccessible(page);
+  await expectNoSidewaysScroll(page);
 });
 
 test("a process without a lead time has no calculator, and an unknown one is a 404", async ({ page }) => {

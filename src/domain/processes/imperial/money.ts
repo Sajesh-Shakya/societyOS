@@ -12,7 +12,6 @@ export const IMPERIAL_MONEY_PROCESSES: readonly ProcessDefinition[] = [
     submitUrl: EACTIVITIES_URL,
     whoSubmits: "Treasurer or Chair",
     timing: "Each approver may take up to 10 working days, and a budget can come back with feedback at any stage.",
-    responseWorkingDays: 10,
     steps: [
       "List every cost as fixed or per head, and every income line, and aim to break even within about 10%.",
       "Submit the budget in eActivities.",
@@ -58,7 +57,6 @@ export const IMPERIAL_MONEY_PROCESSES: readonly ProcessDefinition[] = [
     submitUrl: EACTIVITIES_URL,
     whoSubmits: "The member who paid",
     timing: "Approved claims in by Wednesday 12:00 are paid the following Monday. Each approver may take up to 10 working days.",
-    responseWorkingDays: 10,
     steps: [
       "Register a UK bank account in your own name in eActivities.",
       "Enter the claim under Finance, Expenditure, Claims: £5 minimum, up to 10 receipts per claim.",

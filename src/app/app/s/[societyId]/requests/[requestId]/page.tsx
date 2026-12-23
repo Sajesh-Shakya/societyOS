@@ -48,13 +48,15 @@ export default async function RequestPage({ params }: { params: Promise<{ societ
           <h2 id="details-heading" className="font-serif text-2xl font-medium">Details</h2>
           <div className="mt-4">
             <RequestForm
-              key={`${request.status}-${request.submittedOn ?? ""}`}
+              key={`${request.status}-${request.submittedOn ?? ""}-${request.variant}`}
               action={updateRequestAction.bind(null, society.id, request.id)}
               readOnly={!editor}
+              variants={process.leadVariants?.map((v) => ({ id: v.id, label: v.label }))}
               values={{
                 processId: request.processId,
                 title: request.title,
                 neededBy: request.neededBy ?? "",
+                variant: request.variant,
                 status: request.status,
                 submittedOn: request.submittedOn ?? "",
                 reference: request.reference,

@@ -9,6 +9,8 @@ create table public.requests (
   process_id text not null check (process_id ~ '^[a-z]+\.[a-z0-9-]{2,60}$'),
   title text not null check (char_length(title) between 1 and 120),
   needed_by date,
+  -- A LeadVariant id when one of the union's longer lead times applies. Checked against the registry by the app.
+  variant text not null default '' check (variant ~ '^[a-z0-9-]{0,40}$'),
   status text not null default 'preparing'
     check (status in ('preparing', 'submitted', 'changes_requested', 'approved', 'rejected', 'closed')),
   submitted_on date,
@@ -68,9 +70,9 @@ create table public.request_reminder_log (
 revoke all on public.requests, public.request_reminder_log from anon, authenticated;
 grant all on public.requests, public.request_reminder_log to service_role;
 grant select, delete on public.requests to authenticated;
-grant insert (society_id, process_id, title, needed_by, status, submitted_on, reference, notes, created_by)
+grant insert (society_id, process_id, title, needed_by, variant, status, submitted_on, reference, notes, created_by)
   on public.requests to authenticated;
-grant update (title, needed_by, status, submitted_on, reference, notes) on public.requests to authenticated;
+grant update (title, needed_by, variant, status, submitted_on, reference, notes) on public.requests to authenticated;
 
 alter table public.requests enable row level security;
 alter table public.request_reminder_log enable row level security;

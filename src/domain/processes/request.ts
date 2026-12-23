@@ -3,6 +3,7 @@ import {
   addDays,
   addWorkingDays,
   isIsoDate,
+  isWorkingDay,
   NO_CLOSURES,
   subtractCalendarLead,
   subtractWorkingDays,
@@ -24,7 +25,9 @@ export const REQUEST_STATUS_LABEL: Record<RequestStatus, string> = {
   closed: "Closed",
 };
 
-const isoDate = z.string().refine(isIsoDate, "Use a real date");
+/** Keeps date maths inside the years the calendar can work with. */
+const inRange = (iso: string): boolean => iso >= "2020-01-01" && iso <= "2100-12-31";
+const isoDate = z.string().refine((v) => isIsoDate(v) && inRange(v), "Use a real date between 2020 and 2100");
 const optionalDate = z.union([isoDate, z.literal(""), z.null()]).transform((v) => v || null);
 
 /** A request a society is preparing or has sent. A committee member submits it; this only tracks it. */
@@ -37,6 +40,8 @@ export const RequestInputSchema = z
     title: z.string().trim().min(1, "Give the request a name").max(120),
     /** The date the room, money or approval is needed for. */
     neededBy: optionalDate,
+    /** A LeadVariant id when one of the union's longer lead times applies; empty for the usual one. */
+    variant: z.string().max(40).default(""),
     status: z.enum(REQUEST_STATUSES),
     /** The day a committee member sent it. */
     submittedOn: optionalDate,
@@ -45,6 +50,9 @@ export const RequestInputSchema = z
     notes: z.string().trim().max(2000).default(""),
   })
   .superRefine((v, ctx) => {
+    if (v.variant && !getProcess(v.processId)?.leadVariants?.some((x) => x.id === v.variant)) {
+      ctx.addIssue({ code: "custom", path: ["variant"], message: "Choose a case from the list" });
+    }
     if (v.status !== "preparing" && !v.submittedOn) {
       ctx.addIssue({ code: "custom", path: ["submittedOn"], message: "Add the date it was submitted" });
     }
@@ -56,7 +64,25 @@ export type RequestInput = z.infer<typeof RequestInputSchema>;
 
 /** Latest working day a request can go in and still meet the union's published lead time. */
 export function submitByDate(lead: ProcessLead, neededBy: string, cal: WorkingCalendar = NO_CLOSURES): string {
-  return "workingDays" in lead ? subtractWorkingDays(neededBy, lead.workingDays, cal) : subtractCalendarLead(neededBy, lead.calendar, cal);
+  let day = "workingDays" in lead ? subtractWorkingDays(neededBy, lead.workingDays, cal) : subtractCalendarLead(neededBy, lead.calendar, cal);
+  // A deadline that falls on a closed day moves back to the last working day before it.
+  while (!isWorkingDay(day, cal)) day = addDays(day, -1);
+  return day;
+}
+
+type Timed = Pick<ProcessDefinition, "lead" | "leadVariants" | "responseWorkingDays">;
+
+/**
+ * The lead time a request counts back from. A chosen variant wins. A process with no lead time falls
+ * back to its response time (ask that long before you need the answer), and failing that the
+ * needed-by date is the deadline itself, as with a grant round.
+ */
+export function leadFor(process: Timed, variant = ""): ProcessLead {
+  return (
+    process.leadVariants?.find((v) => v.id === variant)?.lead ??
+    process.lead ??
+    { workingDays: process.responseWorkingDays ?? 0 }
+  );
 }
 
 export type RequestState =
@@ -87,12 +113,12 @@ const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" 
 
 /** Pure: where a request stands today and what the committee should do next. */
 export function trackRequest(
-  process: Pick<ProcessDefinition, "lead" | "responseWorkingDays" | "system">,
-  request: Pick<RequestInput, "status" | "neededBy" | "submittedOn">,
+  process: Timed & Pick<ProcessDefinition, "system">,
+  request: Pick<RequestInput, "status" | "neededBy" | "submittedOn"> & { variant?: string },
   todayIso: string,
   cal: WorkingCalendar = NO_CLOSURES,
 ): RequestTracking {
-  const submitBy = process.lead && request.neededBy ? submitByDate(process.lead, request.neededBy, cal) : null;
+  const submitBy = request.neededBy ? submitByDate(leadFor(process, request.variant), request.neededBy, cal) : null;
   const respondBy =
     request.submittedOn && process.responseWorkingDays !== undefined
       ? addWorkingDays(request.submittedOn, process.responseWorkingDays, cal)
@@ -118,11 +144,11 @@ export function trackRequest(
     }
     case "preparing": {
       if (!submitBy) {
-        return { state: "no-date", submitBy, respondBy, workingDaysLeft: null, next: request.neededBy ? `Submit it in ${process.system} when the pack is ready.` : "Add the date you need this for to get a submit-by date." };
+        return { state: "no-date", submitBy, respondBy, workingDaysLeft: null, next: "Add the date you need this for to get a submit-by date." };
       }
       const left = workingDaysBetween(todayIso, submitBy, cal);
       if (left < 0) return { state: "late", submitBy, respondBy, workingDaysLeft: left, next: `The submit-by date was ${submitBy}. Submit now and tell the union it is late, or move the date.` };
-      if (left <= DUE_SOON_WORKING_DAYS) return { state: "due-soon", submitBy, respondBy, workingDaysLeft: left, next: left === 0 ? "Submit today." : `Submit within ${plural(left, "working day")}, by ${submitBy}.` };
+      if (left <= DUE_SOON_WORKING_DAYS) return { state: "due-soon", submitBy, respondBy, workingDaysLeft: left, next: todayIso === submitBy ? "Submit today." : left === 0 ? `Submit on ${submitBy}, the next working day.` : `Submit within ${plural(left, "working day")}, by ${submitBy}.` };
       return { state: "on-track", submitBy, respondBy, workingDaysLeft: left, next: `Submit by ${submitBy}.` };
     }
   }

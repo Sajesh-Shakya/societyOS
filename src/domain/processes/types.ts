@@ -16,6 +16,12 @@ export type ProcessLead = { workingDays: number } | { calendar: CalendarLead };
  * One union process a committee has to follow. Society OS prepares and tracks it; a committee member
  * always submits it themselves in the union's own system.
  */
+export interface LeadVariant {
+  id: string;
+  label: string;
+  lead: ProcessLead;
+}
+
 export interface ProcessDefinition {
   /** Stable id, e.g. "imperial.room-booking". Saved requests and reminders key on it. */
   id: string;
@@ -32,6 +38,8 @@ export interface ProcessDefinition {
   /** The union's published timing, in words. */
   timing: string;
   lead?: ProcessLead;
+  /** Cases the union gives a longer lead time for. A request picks one; `lead` applies otherwise. */
+  leadVariants?: readonly LeadVariant[];
   /** Working days the union says it takes to answer once submitted. */
   responseWorkingDays?: number;
   steps: readonly string[];

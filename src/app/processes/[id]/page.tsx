@@ -34,7 +34,7 @@ export default async function ProcessPage({ params }: Props) {
         <ProcessGuide process={process} />
         <aside className="space-y-4">
           <DeadlineCalculator
-            process={{ lead: process.lead, responseWorkingDays: process.responseWorkingDays, system: process.system }}
+            process={{ lead: process.lead, leadVariants: process.leadVariants, responseWorkingDays: process.responseWorkingDays, system: process.system }}
             calendar={rulebook?.calendar ?? NO_CLOSURES}
             today={todayIso()}
           />

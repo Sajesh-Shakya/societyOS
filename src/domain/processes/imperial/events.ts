@@ -15,6 +15,11 @@ export const IMPERIAL_EVENT_PROCESSES: readonly ProcessDefinition[] = [
     whoSubmits: "A committee member",
     timing: "3 weeks ahead; 6 weeks with an external speaker; 1 month for a UK trip; 2 months for international travel or 100 or more attendees.",
     lead: { calendar: { count: 3, unit: "weeks" } },
+    leadVariants: [
+      { id: "external-speaker", label: "With an external speaker", lead: { calendar: { count: 6, unit: "weeks" } } },
+      { id: "uk-trip", label: "A trip in the UK", lead: { calendar: { count: 1, unit: "months" } } },
+      { id: "large-or-international", label: "International travel, or 100 or more attendees", lead: { calendar: { count: 2, unit: "months" } } },
+    ],
     steps: [
       "Check whether the core risk assessment already covers the activity. If it does, no proposal is needed.",
       "Write the risk assessment: hazards, who may be harmed, severity times probability, controls, the revised score and emergency actions.",
@@ -90,6 +95,7 @@ export const IMPERIAL_EVENT_PROCESSES: readonly ProcessDefinition[] = [
     whoSubmits: "A committee member",
     timing: "At least 2 weeks ahead; the Concert Hall for productions at least 2 months ahead. Cancelling within 7 days may be charged.",
     lead: { calendar: { count: 2, unit: "weeks" } },
+    leadVariants: [{ id: "concert-hall-production", label: "A production in the Concert Hall", lead: { calendar: { count: 2, unit: "months" } } }],
     steps: [
       "Confirm the event itself is approved before asking for the venue.",
       "Send the Venue Hire Enquiry Form with the date, times, numbers and what you need from the venue.",
@@ -193,7 +199,6 @@ export const IMPERIAL_EVENT_PROCESSES: readonly ProcessDefinition[] = [
     submitUrl: COMMITTEE_ADMIN_FORM_URL,
     whoSubmits: "A committee member",
     timing: "Approval is needed before any money is collected. Donation requests are reviewed within 10 working days.",
-    responseWorkingDays: 10,
     steps: [
       "Submit the activity proposal if the activity needs one, and note its ID.",
       "Get written permission from each charity, with its registered charity number.",
@@ -240,6 +245,7 @@ export const IMPERIAL_EVENT_PROCESSES: readonly ProcessDefinition[] = [
     whoSubmits: "A committee member",
     timing: "Usual proposal lead times; a boat party with more than 100 people needs 2 months.",
     lead: { calendar: { count: 3, unit: "weeks" } },
+    leadVariants: [{ id: "large-boat-party", label: "A boat party with more than 100 people", lead: { calendar: { count: 2, unit: "months" } } }],
     steps: [
       "Keep a sign-up list so you know who is attending.",
       "Name sober stewards in advance: one for every 10 people, with a committee member overseeing them.",

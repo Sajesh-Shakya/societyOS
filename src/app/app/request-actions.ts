@@ -18,6 +18,7 @@ const parseForm = (form: FormData, processId: string) =>
     processId,
     title: text(form, "title"),
     neededBy: text(form, "neededBy"),
+    variant: text(form, "variant"),
     status: text(form, "status") || "preparing",
     submittedOn: text(form, "submittedOn"),
     reference: text(form, "reference"),

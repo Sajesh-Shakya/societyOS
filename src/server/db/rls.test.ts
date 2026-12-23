@@ -374,6 +374,14 @@ describe("requests", () => {
     await db.exec("rollback");
     expect(left.rows[0].n).toBe(0);
   });
+
+  it("lets an editor set a lead-time case but only in the stored format", async () => {
+    const [{ id }] = (await write<{ id: string }>(ALICE, `insert into public.requests (society_id, process_id, title, variant, created_by)
+      values ($1, 'imperial.activity-proposal', 'Trip', 'uk-trip', $2) returning id`, [societyA, ALICE])).rows;
+    expect((await write(ALICE, "update public.requests set variant = '' where id = $1", [id])).affectedRows).toBe(1);
+    await expect(as(ALICE, "update public.requests set variant = 'UK Trip' where id = $1", [id])).rejects.toThrow(/check constraint/);
+    await write(ALICE, "delete from public.requests where id = $1", [id]);
+  });
 });
 
 describe("invites", () => {
