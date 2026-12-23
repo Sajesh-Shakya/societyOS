@@ -113,7 +113,7 @@ function Print({ d, src, build }: { d: Decoration; src?: string; build: (lift: n
   useEffect(() => () => tex.dispose(), [tex]);
   const raised = RAISED.has(d.method);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const { geo } = useGeo(() => ({ geo: build(raised ? 0.0045 : 0.002) }), [raised, build]);
+  const { geo } = useGeo(() => ({ geo: build(raised ? 0.0055 : 0.003) }), [raised, build]);
   return (
     <mesh geometry={geo} renderOrder={2}>
       <meshStandardMaterial map={tex} transparent alphaTest={0.05} roughness={raised ? 0.75 : 0.95} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-4} />
@@ -223,7 +223,7 @@ function Top({ shape, config, artwork, maps, drag }: { shape: TopShape; config: 
     const out: Record<string, THREE.BufferGeometry> = {};
     const fabricEnd = m.sleeveLen - m.cuff;
     (layout?.bands ?? []).forEach((b, i) => {
-      const lift = 0.0012 + i * 0.0012; // later bands sit clear of earlier ones so overlapping bands never z-fight
+      const lift = Math.min(0.0024, 0.0008 + i * 0.001); // later bands sit clear of earlier ones so they never z-fight, and all stay under the artwork (3 mm)
       if (b.on !== "sleeves") out[`${i}:${b.panel}:body`] = m.loft(-b.y0 / 1000, Math.max(bodyEnd, -b.y1 / 1000), 4, lift);
       const t0 = Math.max(0, (b.y0 - SLEEVE_BAND_OFFSET_MM) / 1000), t1 = Math.min(fabricEnd, (b.y1 - SLEEVE_BAND_OFFSET_MM) / 1000);
       if (b.on !== "body" && !m.short && t1 > t0) {
