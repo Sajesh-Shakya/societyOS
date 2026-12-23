@@ -34,6 +34,7 @@ describe("heuristic extraction", () => {
   it("finds headcount without mistaking money, times or lead times for people", () => {
     expect(findHeadcount("for 22 players")).toBe(22);
     expect(findHeadcount("about 180 guests")).toBe(180);
+    expect(findHeadcount("a ball for 1,200 guests")).toBe(1200);
     expect(findHeadcount("expecting around 60")).toBe(60);
     expect(findHeadcount("costs £500 and starts at 7pm, 15 working days away")).toBeNull();
   });
