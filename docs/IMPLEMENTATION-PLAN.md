@@ -17,7 +17,9 @@ Sequential PRs against `main`, stacked in this order. Every PR must pass the gat
 
 ## Agent skills
 
-Installed into `.agents/skills/` (pinned in `skills-lock.json`):
+Installed into `.agents/skills/` and vendored in this repo. `skills-lock.json` records the source commit
+and content hash for each, with two gaps: `impeccable` has no lock entry (the vendored copy is version
+4.13.20) and `vercel-composition-patterns` has a content hash but no commit.
 
 | Skill | Source | Used for |
 | --- | --- | --- |
@@ -33,10 +35,14 @@ Skipped:
 - `cloudflare/security-audit-skill` — high token cost. **Optional, human-approved step before launch.**
 
 Script review notes: `impeccable/scripts/impeccable` is a launcher that downloads a platform binary
-from the project's GitHub releases and verifies it against `engine-checksums.txt`; it only runs if an
-agent invokes it. Install was run with `--no-hooks`. `webapp-testing/scripts/with_server.py` starts a
+from the project's GitHub releases and verifies it against `engine-checksums.txt`; the skill's
+Setup step runs it on every use, so using `impeccable` downloads and executes that binary into
+`~/.impeccable`. Ask a human first (see `AGENTS.md`), or follow the skill's "Launcher unavailable" path,
+which reads the reference files without the binary. Install was run with `--no-hooks`. `webapp-testing/scripts/with_server.py` starts a
 local server for Playwright. `resend/references/fetch-all-templates.mjs` reads `RESEND_API_KEY` and
 lists templates. Nothing runs at install or build time.
+
+`resend/SKILL.md` suggests installing `agent-email-inbox`; that was skipped on purpose (see above).
 
 ## Live checks that need secrets
 
