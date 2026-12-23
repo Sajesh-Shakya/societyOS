@@ -11,7 +11,7 @@ import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { easing } from "maath";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { CATALOGUE, type PlacementZone, type ViewId, type ZoneId } from "../domain/catalogue";
+import { CATALOGUE, resolveShape, type PlacementZone, type ViewId, type ZoneId } from "../domain/catalogue";
 import { MESH_PANEL, MODEL_URL, PIPING_MM, YOKE_MM, garmentState, modelFor, type GarmentState, type MeshName } from "../domain/garment-model";
 import { clampOffset, topAligned, type Decoration, type DesignConfig } from "../domain/schema";
 import { decorationTexture } from "./decoration-texture";
@@ -125,7 +125,7 @@ function surfacePoint(geo: THREE.BufferGeometry, f: Frame, a: number, b: number)
 }
 
 /** Where each print zone sits on the model: its mesh, the side it is seen from, and its top-centre. */
-function zoneFrame(zone: PlacementZone, geos: Partial<Record<MeshName, THREE.BufferGeometry>>, m: Metrics): Frame | null {
+function zoneFrame(zone: PlacementZone, geos: Partial<Record<MeshName, THREE.BufferGeometry>>, m: Metrics, shortSleeve: boolean): Frame | null {
   const { k } = m;
   const h = zone.maxHeightMm * k;
   const id: ZoneId = zone.id;
@@ -134,7 +134,11 @@ function zoneFrame(zone: PlacementZone, geos: Partial<Record<MeshName, THREE.Buf
   if (id === "full-back") return { mesh: "body", facing: "back", a: 0, top: 0.5 - 110 * k, zc: 0 };
   if (id === "hood-collar") {
     if (geos.hood) return { mesh: "hood", facing: "back", a: 0, top: 0.5 + 60 * k + h, zc: 0 };
-    return { mesh: "body", facing: "back", a: 0, top: 0.5 - 35 * k, zc: 0 };
+    // Directly below the collar seam: the highest point of the back body panel on the centre line.
+    const pos = geos.body?.getAttribute("position");
+    let seam = -Infinity;
+    if (pos) for (let i = 0; i < pos.count; i++) if (pos.getZ(i) < 0 && Math.abs(pos.getX(i)) < 0.03) seam = Math.max(seam, pos.getY(i));
+    return { mesh: "body", facing: "back", a: 0, top: (Number.isFinite(seam) ? seam : 0.5 - 35 * k) - 12 * k, zc: 0 };
   }
   if (id === "left-sleeve" || id === "right-sleeve") {
     const mesh: MeshName = id === "left-sleeve" ? "sleeve_left" : "sleeve_right";
@@ -142,9 +146,13 @@ function zoneFrame(zone: PlacementZone, geos: Partial<Record<MeshName, THREE.Buf
     if (!geo) return null;
     geo.computeBoundingBox();
     const box = geo.boundingBox!;
-    const top = Math.min(box.max.y - 120 * k, Math.max(box.min.y + h + 0.02, box.max.y - 0.06));
-    // Centre the zone on the arm at the zone's mid height (sleeves hang slightly forward).
     const pos = geo.getAttribute("position");
+    // A short sleeve is printed 25 mm above its hem, measured on the outer arm; a long one 120 mm below the shoulder seam.
+    const reach = Math.max(Math.abs(box.min.x), Math.abs(box.max.x));
+    let hem = Infinity;
+    for (let i = 0; i < pos.count; i++) if (Math.abs(pos.getX(i)) > reach - 0.03) hem = Math.min(hem, pos.getY(i));
+    const top = shortSleeve ? hem + 25 * k + h : Math.min(box.max.y - 120 * k, Math.max(box.min.y + h + 0.02, box.max.y - 0.06));
+    // Centre the zone on the arm at the zone's mid height (sleeves hang slightly forward).
     let z = 0, n = 0;
     for (let i = 0; i < pos.count; i++) if (Math.abs(pos.getY(i) - (top - h / 2)) < 0.04) { z += pos.getZ(i); n++; }
     return { mesh, facing: id === "left-sleeve" ? "left" : "right", a: 0, top, zc: n ? z / n : 0 };
@@ -246,24 +254,33 @@ export function GarmentModel({ config, artwork, drag }: { config: DesignConfig; 
   const gltf = useGLTF(spec.url);
   const grain = useTexture("/textures/cotton_normal.jpg");
   const state = useMemo(() => garmentState(config), [config]);
+  const shape = useMemo(() => resolveShape(style, config.variantId), [style, config.variantId]);
 
-  const { parts, geos, metrics, centre } = useMemo(() => {
+  const { parts, recut, geos, metrics, centre } = useMemo(() => {
     const parts: { name: MeshName; geometry: THREE.BufferGeometry; ao: THREE.Texture | null }[] = [];
     const box = new THREE.Box3();
+    // A variant's cut (e.g. boxy) widens and shortens the base model about the shoulder line (y = 0.5).
+    const sx = style.shape.kind === "top" && shape.kind === "top" ? shape.chestMm / style.shape.chestMm : 1;
+    const sy = style.shape.kind === "top" && shape.kind === "top" ? shape.lengthMm / style.shape.lengthMm : 1;
+    const recut = sx !== 1 || sy !== 1;
     gltf.scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh || spec.hide.includes(mesh.name as MeshName)) return;
-      mesh.geometry.computeBoundingBox();
-      box.union(mesh.geometry.boundingBox!);
-      parts.push({ name: mesh.name as MeshName, geometry: mesh.geometry, ao: (mesh.material as THREE.MeshStandardMaterial).aoMap ?? null });
+      const geometry = recut ? mesh.geometry.clone().translate(0, -0.5, 0).scale(sx, sy, 1).translate(0, 0.5, 0) : mesh.geometry;
+      geometry.computeBoundingBox();
+      box.union(geometry.boundingBox!);
+      parts.push({ name: mesh.name as MeshName, geometry, ao: (mesh.material as THREE.MeshStandardMaterial).aoMap ?? null });
     });
     const extras = gltf.scene.userData as { uvBox?: [number, number, number, number]; bodyHalfWidth?: number };
-    const bodyHalf = extras.bodyHalfWidth ?? 0.28;
-    const chestMm = style.shape.kind === "top" ? style.shape.chestMm : 560;
-    const metrics: Metrics = { uvBox: extras.uvBox ?? [box.min.x, box.min.y, box.max.x, box.max.y], bodyHalf, k: (bodyHalf * 2) / chestMm };
+    const bodyHalf = (extras.bodyHalfWidth ?? 0.28) * sx;
+    const chestMm = shape.kind === "top" ? shape.chestMm : 560;
+    const uv = extras.uvBox;
+    const uvBox: Metrics["uvBox"] = uv ? [uv[0] * sx, 0.5 + (uv[1] - 0.5) * sy, uv[2] * sx, 0.5 + (uv[3] - 0.5) * sy] : [box.min.x, box.min.y, box.max.x, box.max.y];
+    const metrics: Metrics = { uvBox, bodyHalf, k: (bodyHalf * 2) / chestMm };
     const c = box.getCenter(new THREE.Vector3());
-    return { parts, geos: Object.fromEntries(parts.map((p) => [p.name, p.geometry])) as Partial<Record<MeshName, THREE.BufferGeometry>>, metrics, centre: [-c.x, 0, -c.z] as [number, number, number] };
-  }, [gltf, spec.hide, style]);
+    return { parts, recut, geos: Object.fromEntries(parts.map((p) => [p.name, p.geometry])) as Partial<Record<MeshName, THREE.BufferGeometry>>, metrics, centre: [-c.x, 0, -c.z] as [number, number, number] };
+  }, [gltf, spec.hide, style, shape]);
+  useEffect(() => () => { if (recut) parts.forEach((p) => p.geometry.dispose()); }, [parts, recut]);
 
   useLayoutEffect(() => {
     grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
@@ -274,7 +291,7 @@ export function GarmentModel({ config, artwork, drag }: { config: DesignConfig; 
   const bodyMap = useLayoutTexture(state.zoneColors.body, "body", state.stripesConfig, metrics);
   const sleeveMap = useLayoutTexture(state.zoneColors.sleeve_left, "sleeves", state.stripesConfig, metrics);
 
-  const frames = useMemo(() => Object.fromEntries(style.zones.map((z) => [z.id, zoneFrame(z, geos, metrics)])) as Partial<Record<ZoneId, Frame | null>>, [style, geos, metrics]);
+  const frames = useMemo(() => Object.fromEntries(style.zones.map((z) => [z.id, zoneFrame(z, geos, metrics, shape.kind === "top" && shape.sleeveMm < 400)])) as Partial<Record<ZoneId, Frame | null>>, [style, geos, metrics, shape]);
   const zoneOf = (id: string) => style.zones.find((z) => z.id === id);
 
   const controls = useThree((s) => s.controls) as { enabled: boolean } | null;
