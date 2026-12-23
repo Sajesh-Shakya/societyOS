@@ -370,7 +370,7 @@ function Scene(props: Garment3DProps) {
           <GarmentModel config={props.config} artwork={props.artwork} drag={props.drag} />
         </Suspense>
       ) : <ProceduralScene {...props} />}
-      <CameraRig view={props.view} presets={asset ? VIEW_PRESETS : PROCEDURAL_PRESETS} />
+      <CameraRig view={props.view} presets={asset ? VIEW_PRESETS : PROCEDURAL_PRESETS} placing={!!props.drag} />
       <Redraw signal={props.config} />
     </>
   );

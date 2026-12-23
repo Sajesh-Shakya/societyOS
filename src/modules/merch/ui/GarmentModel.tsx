@@ -37,7 +37,7 @@ export const VIEW_PRESETS: Record<ViewId, Preset> = {
 };
 
 /** Orbit camera that eases to the chosen view over about half a second, on an arc around the garment. */
-export function CameraRig({ view, presets = VIEW_PRESETS }: { view: ViewId; presets?: Record<ViewId, Preset> }) {
+export function CameraRig({ view, presets = VIEW_PRESETS, placing = false }: { view: ViewId; presets?: Record<ViewId, Preset>; placing?: boolean }) {
   const invalidate = useThree((s) => s.invalidate);
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
   const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null);
@@ -58,9 +58,11 @@ export function CameraRig({ view, presets = VIEW_PRESETS }: { view: ViewId; pres
   // OrbitControls turns touch scrolling off on the element it listens to; keep vertical page scroll on phones.
   useEffect(() => {
     const el = dom.parentElement?.parentElement ?? dom;
-    const id = requestAnimationFrame(() => { el.style.touchAction = "pan-y"; dom.style.touchAction = "pan-y"; });
+    // While a print is being placed the canvas keeps the gesture, so a vertical drag moves the artwork.
+    const action = placing ? "none" : "pan-y";
+    const id = requestAnimationFrame(() => { el.style.touchAction = action; dom.style.touchAction = action; });
     return () => cancelAnimationFrame(id);
-  }, [dom]);
+  }, [dom, placing]);
   useFrame((st, dt) => {
     const g = goal.current, c = controls.current;
     if (!g || !c) return;
@@ -94,7 +96,7 @@ export function StudioLighting({ floorY = -0.5 * FIT + LIFT - 0.03 }: { floorY?:
   );
 }
 
-interface Metrics { uvBox: [number, number, number, number]; bodyHalf: number; k: number }
+interface Metrics { uvBox: [number, number, number, number]; bodyHalf: number; /** Model units per millimetre down the garment. */ k: number; /** Model units per millimetre across it. */ kx: number }
 type Facing = "front" | "back" | "left" | "right";
 interface Frame { mesh: MeshName; facing: Facing; a: number; top: number; zc: number }
 
@@ -133,10 +135,10 @@ function surfacePoint(geo: THREE.BufferGeometry, f: Frame, a: number, b: number)
 
 /** Where each print zone sits on the model: its mesh, the side it is seen from, and its top-centre. */
 function zoneFrame(zone: PlacementZone, geos: Partial<Record<MeshName, THREE.BufferGeometry>>, m: Metrics, shortSleeve: boolean): Frame | null {
-  const { k } = m;
+  const { k, kx } = m;
   const h = zone.maxHeightMm * k;
   const id: ZoneId = zone.id;
-  if (id === "left-chest") return { mesh: "body", facing: "front", a: Math.min(95 * k, m.bodyHalf * 0.5), top: 0.5 - 190 * k + h / 2, zc: 0 };
+  if (id === "left-chest") return { mesh: "body", facing: "front", a: Math.min(95 * kx, m.bodyHalf * 0.5), top: 0.5 - 190 * k + h / 2, zc: 0 };
   if (id === "centre-chest") return { mesh: "body", facing: "front", a: 0, top: 0.5 - 190 * k, zc: 0 };
   if (id === "full-back") return { mesh: "body", facing: "back", a: 0, top: 0.5 - 110 * k, zc: 0 };
   if (id === "hood-collar") {
@@ -167,8 +169,8 @@ function zoneFrame(zone: PlacementZone, geos: Partial<Record<MeshName, THREE.Buf
   return null;
 }
 
-function decalCentre(f: Frame, zone: PlacementZone, d: Pick<Decoration, "widthMm" | "heightMm" | "offsetXMm" | "offsetYMm">, k: number): [number, number] {
-  const a = f.a + (d.offsetXMm ?? 0) * k;
+function decalCentre(f: Frame, zone: PlacementZone, d: Pick<Decoration, "widthMm" | "heightMm" | "offsetXMm" | "offsetYMm">, k: number, kx: number): [number, number] {
+  const a = f.a + (d.offsetXMm ?? 0) * kx;
   const b = topAligned(zone.id) ? f.top - ((d.offsetYMm ?? 0) + d.heightMm / 2) * k : f.top - (zone.maxHeightMm / 2 + (d.offsetYMm ?? 0)) * k;
   return [a, b];
 }
@@ -177,26 +179,26 @@ function depthFor(f: Frame): number {
   return f.facing === "left" || f.facing === "right" ? 0.1 : 0.16;
 }
 
-function PrintDecal({ d, src, frame, zone, geo, k }: { d: Decoration; src?: string; frame: Frame; zone: PlacementZone; geo: THREE.BufferGeometry; k: number }) {
+function PrintDecal({ d, src, frame, zone, geo, k, kx }: { d: Decoration; src?: string; frame: Frame; zone: PlacementZone; geo: THREE.BufferGeometry; k: number; kx: number }) {
   const invalidate = useThree((s) => s.invalidate);
   const tex = useMemo(() => decorationTexture(d, src, invalidate, true), [d, src, invalidate]);
   useEffect(() => () => tex.dispose(), [tex]);
-  const [a, b] = decalCentre(frame, zone, d, k);
+  const [a, b] = decalCentre(frame, zone, d, k, kx);
   const p = useMemo(() => surfacePoint(geo, frame, a, b), [geo, frame, a, b]);
-  const size = Math.max(d.widthMm, d.heightMm) * k;
+  const size = Math.max(d.widthMm, d.heightMm);
   return (
-    <Decal position={[p.x, p.y, p.z]} rotation={FACING[frame.facing].rot} scale={[size, size, depthFor(frame)]} depthTest polygonOffsetFactor={-6} renderOrder={2}>
+    <Decal position={[p.x, p.y, p.z]} rotation={FACING[frame.facing].rot} scale={[size * kx, size * k, depthFor(frame)]} depthTest polygonOffsetFactor={-6} renderOrder={2}>
       <meshStandardMaterial map={tex} transparent alphaTest={0.05} roughness={RAISED.has(d.method) ? 0.7 : 0.9} metalness={0} polygonOffset polygonOffsetFactor={-6} polygonOffsetUnits={-40} />
     </Decal>
   );
 }
 
 /** Pale outline of the print zone being edited. */
-function ZoneDecal({ frame, zone, geo, k }: { frame: Frame; zone: PlacementZone; geo: THREE.BufferGeometry; k: number }) {
+function ZoneDecal({ frame, zone, geo, k, kx }: { frame: Frame; zone: PlacementZone; geo: THREE.BufferGeometry; k: number; kx: number }) {
   const b = frame.top - (zone.maxHeightMm / 2) * k;
   const p = useMemo(() => surfacePoint(geo, frame, frame.a, b), [geo, frame, b]);
   return (
-    <Decal position={[p.x, p.y, p.z]} rotation={FACING[frame.facing].rot} scale={[zone.maxWidthMm * k, zone.maxHeightMm * k, depthFor(frame)]} depthTest polygonOffsetFactor={-8} renderOrder={3}>
+    <Decal position={[p.x, p.y, p.z]} rotation={FACING[frame.facing].rot} scale={[zone.maxWidthMm * kx, zone.maxHeightMm * k, depthFor(frame)]} depthTest polygonOffsetFactor={-8} renderOrder={3}>
       <meshBasicMaterial color="#ffffff" transparent opacity={0.16} depthWrite={false} polygonOffset polygonOffsetFactor={-8} polygonOffsetUnits={-60} />
     </Decal>
   );
@@ -282,9 +284,10 @@ export function GarmentModel({ config, artwork, drag }: { config: DesignConfig; 
     const bodyHalf = (extras.bodyHalfWidth ?? 0.28) * sx;
     // Models are one unit from high point shoulder to hem, so millimetres map through the body length.
     const lengthMm = shape.kind === "top" ? shape.lengthMm : 700;
+    const chestMm = shape.kind === "top" ? shape.chestMm : 560;
     const uv = extras.uvBox;
     const uvBox: Metrics["uvBox"] = uv ? [uv[0] * sx, 0.5 + (uv[1] - 0.5) * sy, uv[2] * sx, 0.5 + (uv[3] - 0.5) * sy] : [box.min.x, box.min.y, box.max.x, box.max.y];
-    const metrics: Metrics = { uvBox, bodyHalf, k: sy / lengthMm };
+    const metrics: Metrics = { uvBox, bodyHalf, k: sy / lengthMm, kx: (bodyHalf * 2) / chestMm };
     const c = box.getCenter(new THREE.Vector3());
     return { parts, recut, geos: Object.fromEntries(parts.map((p) => [p.name, p.geometry])) as Partial<Record<MeshName, THREE.BufferGeometry>>, metrics, centre: [-c.x, 0, -c.z] as [number, number, number] };
   }, [gltf, spec.hide, style, shape]);
@@ -308,7 +311,7 @@ export function GarmentModel({ config, artwork, drag }: { config: DesignConfig; 
   const dragD = drag ? state.decals.find((d) => d.zoneId === drag.zone.id) : undefined;
   const pointerMm = (e: ThreeEvent<PointerEvent>, f: Frame): [number, number] => {
     const [a, b] = planeCoords(f, e.object.worldToLocal(e.point.clone()));
-    return [(a - f.a) / metrics.k, (f.top - b) / metrics.k];
+    return [(a - f.a) / metrics.kx, (f.top - b) / metrics.k];
   };
   const move = (e: ThreeEvent<PointerEvent>) => {
     if (!dragging.current || !drag || !dragFrame || !dragD) return;
@@ -362,9 +365,9 @@ export function GarmentModel({ config, artwork, drag }: { config: DesignConfig; 
               const f = frames[d.zoneId], zone = zoneOf(d.zoneId);
               if (!f || !zone || f.mesh !== name) return null;
               const src = d.artworkId ? artwork[d.artworkId] : undefined;
-              return <PrintDecal key={d.id} d={d} src={src} frame={f} zone={zone} geo={geometry} k={metrics.k} />;
+              return <PrintDecal key={d.id} d={d} src={src} frame={f} zone={zone} geo={geometry} k={metrics.k} kx={metrics.kx} />;
             })}
-            {isDragMesh && drag && <ZoneDecal frame={dragFrame} zone={drag.zone} geo={geometry} k={metrics.k} />}
+            {isDragMesh && drag && <ZoneDecal frame={dragFrame} zone={drag.zone} geo={geometry} k={metrics.k} kx={metrics.kx} />}
           </mesh>
         );
       })}
