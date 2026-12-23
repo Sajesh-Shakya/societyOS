@@ -54,6 +54,7 @@ describe("heuristic extraction", () => {
     expect(findHeadcount("2x90 players. Expect 180 players total")).toBe(180);
     expect(findHeadcount("1x180 tickets for 3 societies")).toBe(180);
     expect(heuristicExtract("Quiz night in the union bar, not off campus, no speaker. 40 people.", "describe", "2026-12-23")).toMatchObject({ isOffCampus: false, hasExternalSpeaker: false });
+    expect(heuristicExtract("No catering, but a guest speaker is booked. 40 people.", "describe", "2026-12-23")).toMatchObject({ hasExternalSpeaker: true });
     expect(heuristicExtract("Not a quiz. Away trip to Leeds for 40 people.", "describe", "2026-12-23")).toMatchObject({ isOffCampus: true });
     expect(findDate("open 24/7 all week", "2026-12-23")).toBeNull();
     expect(findDate("1/2 price drinks", "2026-12-23")).toBeNull();
