@@ -13,6 +13,8 @@ export const LIMITS = {
   extract: { scope: "extract", windowSeconds: 600, max: 12 },
   demoPlan: { scope: "demo-plan", windowSeconds: 600, max: 12 },
   faq: { scope: "faq", windowSeconds: 600, max: 40 },
+  signIn: { scope: "sign-in", windowSeconds: 600, max: 5 },
+  invite: { scope: "invite", windowSeconds: 3600, max: 20 },
 } as const satisfies Record<string, RateLimit>;
 
 /** Client address as reported by the hosting proxy. Only ever used hashed. */
@@ -44,8 +46,12 @@ export function takeInMemory(key: string, limit: RateLimit, nowMs: number): bool
  * True when the request may proceed. In production the counter lives in Postgres so it holds across
  * serverless instances; if that call fails we deny the request rather than run unmetered.
  */
-export async function takeRateLimit(limit: RateLimit, headers: Headers): Promise<boolean> {
-  const key = rateLimitKey(limit.scope, clientAddress(headers));
+export const takeRateLimit = (limit: RateLimit, headers: Headers): Promise<boolean> =>
+  takeRateLimitFor(limit, clientAddress(headers));
+
+/** As `takeRateLimit`, for a subject other than the client address (e.g. a signed-in user id). */
+export async function takeRateLimitFor(limit: RateLimit, subject: string): Promise<boolean> {
+  const key = rateLimitKey(limit.scope, subject);
   const db = adminClient();
   if (!db) return takeInMemory(key, limit, Date.now());
   const { data, error } = await db.rpc("take_rate_limit", {

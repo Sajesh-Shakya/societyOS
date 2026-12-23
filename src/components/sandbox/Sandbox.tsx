@@ -30,11 +30,18 @@ const MISSING_LABEL: Record<CriticalField, string> = {
   estimatedSpendGbp: "the total spend",
 };
 
-export function Sandbox({ today }: { today: string }) {
+interface Props {
+  today: string;
+  /** Set inside a society workspace: the union is fixed and the plan is saved as a society event. */
+  society?: { name: string; universityId: string; bodyId: string };
+  saveEvent?: (content: PlanContent) => Promise<{ ok: true; path: string } | { ok: false; error: string }>;
+}
+
+export function Sandbox({ today, society, saveEvent }: Props) {
   const router = useRouter();
-  const [universityId, setUniversityId] = useState(RULEBOOKS[0].id);
+  const [universityId, setUniversityId] = useState(society?.universityId ?? RULEBOOKS[0].id);
   const rulebook = RULEBOOKS.find((r) => r.id === universityId) ?? RULEBOOKS[0];
-  const [bodyId, setBodyId] = useState(rulebook.bodies[0].id);
+  const [bodyId, setBodyId] = useState(society?.bodyId ?? rulebook.bodies[0].id);
   const body = rulebook.bodies.find((b) => b.id === bodyId) ?? rulebook.bodies[0];
   const [mode, setMode] = useState<InputMode>("describe");
   const [text, setText] = useState("");
@@ -91,9 +98,16 @@ export function Sandbox({ today }: { today: string }) {
       return;
     }
     setBusy("save");
-    const res = await postJson<{ id: string }>("/api/demo-plans", {
-      content: applyFacts(draft.content, draft.content.facts, { reconcileSpend: true }),
-    });
+    const content = applyFacts(draft.content, draft.content.facts, { reconcileSpend: true });
+    if (saveEvent) {
+      const saved = await saveEvent(content).catch(() => ({ ok: false as const, error: "We could not reach the server. Please try again." }));
+      if (!saved.ok) {
+        setBusy(null);
+        return setError(saved.error);
+      }
+      return router.push(saved.path);
+    }
+    const res = await postJson<{ id: string }>("/api/demo-plans", { content });
     if (!res.ok) {
       setBusy(null);
       return setError(res.error);
@@ -194,7 +208,7 @@ export function Sandbox({ today }: { today: string }) {
 
   return (
     <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12">
-      <p className="eyebrow">Step 1 of 2 · Sandbox</p>
+      <p className="eyebrow">Step 1 of 2 · {society ? society.name : "Sandbox"}</p>
       <h1 className="mt-3 font-serif text-3xl font-medium tracking-tight sm:text-5xl">What are you planning?</h1>
       <p className="mt-3 max-w-prose leading-relaxed text-mute">
         Say what the event is, when it is, how many people are coming and what it costs. You will check the details
@@ -209,7 +223,7 @@ export function Sandbox({ today }: { today: string }) {
         }}
       >
         <div className="space-y-6">
-          <fieldset>
+          <fieldset hidden={society !== undefined}>
             <legend className="label">Your union</legend>
             <div className="grid gap-2 sm:grid-cols-2">
               {RULEBOOKS.map((r) => (
@@ -227,7 +241,7 @@ export function Sandbox({ today }: { today: string }) {
             </div>
           </fieldset>
 
-          {rulebook.bodies.length > 1 ? (
+          {rulebook.bodies.length > 1 && !society ? (
             <fieldset>
               <legend className="label">Which body is your group registered with?</legend>
               <div className="grid gap-2 sm:grid-cols-2">
@@ -282,9 +296,11 @@ export function Sandbox({ today }: { today: string }) {
             />
             <div id="event-text-hint" className="mt-1 flex flex-wrap justify-between gap-x-4 text-sm text-mute">
               <span>
-                {mode === "chat"
-                  ? "Remove names and phone numbers first. Plans are public links."
-                  : "Do not include names, student numbers or phone numbers."}
+                {society
+                  ? "Only your committee can see this event."
+                  : mode === "chat"
+                    ? "Remove names and phone numbers first. Plans are public links."
+                    : "Do not include names, student numbers or phone numbers."}
               </span>
               <span>{text.length.toLocaleString("en-GB")} / {MAX_INPUT_CHARS.toLocaleString("en-GB")}</span>
             </div>
@@ -304,7 +320,7 @@ export function Sandbox({ today }: { today: string }) {
         <aside className="self-start">
           <h2 className="eyebrow">Or start from an example</h2>
           <ul className="mt-3 space-y-2">
-            {rulebook.presets.map((p) => (
+            {rulebook.presets.filter((p) => !society || p.bodyId === society.bodyId).map((p) => (
               <li key={p.id}>
                 <button
                   type="button"
