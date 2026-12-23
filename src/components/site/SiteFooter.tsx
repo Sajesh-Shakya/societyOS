@@ -10,6 +10,7 @@ export function SiteFooter() {
         </p>
         <nav aria-label="Footer" className="flex shrink-0 gap-5">
           <Link href="/sandbox" className="underline-offset-4 hover:underline">Sandbox</Link>
+          <Link href="/merch" className="underline-offset-4 hover:underline">Merch</Link>
           <Link href="/privacy" className="underline-offset-4 hover:underline">Privacy</Link>
           <Link href="/terms" className="underline-offset-4 hover:underline">Terms</Link>
         </nav>

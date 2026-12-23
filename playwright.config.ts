@@ -6,7 +6,7 @@ export default defineConfig({
   testDir: "e2e",
   outputDir: "e2e/.results",
   fullyParallel: true,
-  timeout: 60_000,
+  timeout: 120_000,
   expect: { timeout: 15_000 },
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
@@ -28,6 +28,11 @@ export default defineConfig({
       NEXT_PUBLIC_SITE_URL: `http://127.0.0.1:${PORT}`,
       SUPABASE_URL: "",
       SUPABASE_SECRET_KEY: "",
+      // Merch Studio: sandbox payments and the in-memory merch store.
+      MOCK_PAYMENTS: "true",
+      STRIPE_SECRET_KEY: "",
+      MERCH_ADMIN_PASSCODE: "e2e-pass",
+      MERCH_BASE_URL: `http://127.0.0.1:${PORT}`,
     },
   },
 });

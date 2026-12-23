@@ -13,6 +13,8 @@ const SUPABASE_STUB = `
   create role service_role nologin bypassrls;
   create schema auth;
   create table auth.users (id uuid primary key, email text);
+  create schema storage;
+  create table storage.buckets (id text primary key, name text not null, public boolean default false);
   create function auth.uid() returns uuid language sql stable
     as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema public, auth to anon, authenticated, service_role;
@@ -478,5 +480,34 @@ describe("constraints", () => {
     expect((await take()).rows[0].ok).toBe(true);
     expect((await take()).rows[0].ok).toBe(true);
     expect((await take()).rows[0].ok).toBe(false);
+  });
+});
+
+describe("merch tables", () => {
+  const MERCH_TABLES = [
+    "merch_designs", "merch_design_versions", "merch_artwork", "merch_campaigns", "merch_orders",
+    "merch_payment_events", "merch_ledger_entries", "merch_supplier_links", "merch_supplier_updates", "merch_payouts",
+  ];
+
+  it("covers every merch table in the migration", async () => {
+    const { rows } = await db.query<{ relname: string }>(
+      `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relkind = 'r' and c.relname like 'merch\\_%' order by 1`,
+    );
+    expect(rows.map((r) => r.relname)).toEqual([...MERCH_TABLES].sort());
+  });
+
+  it.each(MERCH_TABLES)("keeps %s closed to anonymous and signed-in users", async (table) => {
+    for (const actor of ["anon", ALICE] as const) {
+      await expect(count(actor, table)).rejects.toThrow(/permission denied/);
+      await expect(as(actor, `delete from public.${table}`)).rejects.toThrow(/permission denied/);
+    }
+    expect(await count("service", table)).toBe(0);
+  });
+
+  it("lets only the server write designs", async () => {
+    const insert = "insert into public.merch_designs default values";
+    await expect(as("anon", insert)).rejects.toThrow(/permission denied/);
+    await expect(as(ALICE, insert)).rejects.toThrow(/permission denied/);
   });
 });
