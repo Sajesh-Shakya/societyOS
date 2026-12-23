@@ -26,8 +26,8 @@ export default async function RequestPage({ params }: { params: Promise<{ societ
   const editor = canEdit(society.role);
   const event = request.eventId ? await getEvent(session, society.id, request.eventId) : null;
   const forms = formsForProcess(process.id);
-  const money = moneyNote(process.id, request, todayIso());
   const calendar = getRulebook(society.universityId)?.calendar;
+  const money = moneyNote(process.id, request, todayIso(), calendar);
   const pack = request.form ? checkAnswers(request.form, request.answers, { today: todayIso(), calendar }) : null;
 
   return (
