@@ -93,13 +93,14 @@ export function toDraftPlan(raw: unknown, universityId: string, bodyId: string, 
   // costs cannot be totalled until the headcount is known.
   const expenses = budgetItems.filter((i) => i.kind === "expense");
   const needsHeadcount = headcount === null && expenses.some((i) => i.basis === "per_head");
-  const itemised = expenses.length > 0 && !needsHeadcount ? summariseBudget(budgetItems, headcount ?? 1).expenses : null;
-  const spend = itemised ?? (needsHeadcount ? null : x.estimatedSpendGbp);
+  // Without a headcount the fixed costs are a floor: enough to trigger a threshold, never to clear one.
+  const itemised = expenses.length > 0 ? summariseBudget(budgetItems, headcount ?? 0).expenses : null;
+  const spend = itemised ?? x.estimatedSpendGbp;
 
   const missing: CriticalField[] = [];
   if (!eventDate) missing.push("eventDate");
   if (headcount === null) missing.push("headcount");
-  if (spend === null) missing.push("estimatedSpendGbp");
+  if (spend === null || needsHeadcount) missing.push("estimatedSpendGbp");
 
   const facts = normaliseFacts({
     ...base,

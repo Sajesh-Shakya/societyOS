@@ -140,6 +140,10 @@ describe("toDraftPlan with untrusted extractor output", () => {
     expect(perHead.content.facts.estimatedSpendGbp).toBe(550);
     const unknown = toDraftPlan({ estimatedSpendGbp: 100, budgetItems: [line(100, "fixed"), line(45, "per_head")] }, "imperial", "icu");
     expect(unknown.missing).toEqual(["eventDate", "headcount", "estimatedSpendGbp"]);
+    expect(unknown.content.facts.estimatedSpendGbp).toBe(100);
+    const floor = toDraftPlan({ budgetItems: [line(900, "fixed"), line(45, "per_head")] }, "imperial", "icu");
+    expect(floor.content.facts.estimatedSpendGbp).toBe(900);
+    expect(floor.missing).toContain("estimatedSpendGbp");
   });
 
   it("applies implied facts", () => {
