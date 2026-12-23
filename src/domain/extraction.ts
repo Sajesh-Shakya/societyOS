@@ -79,7 +79,7 @@ export interface DraftPlan {
  * never from the extractor.
  */
 export function toDraftPlan(raw: unknown, universityId: string, bodyId: string, sourceText = ""): DraftPlan {
-  const x = extractionSchema.parse(raw ?? {});
+  const x = extractionSchema.parse(typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : {});
   const base = emptyFacts(universityId, bodyId);
 
   const budgetItems = keepValid<BudgetItem>(budgetItemSchema, x.budgetItems, MAX_BUDGET_ITEMS);

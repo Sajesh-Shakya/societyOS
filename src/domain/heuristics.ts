@@ -56,7 +56,7 @@ export function findDate(text: string, today: string): string | null {
     const found = resolve(Number(dayFirst[1]), month, dayFirst[3] ? Number(dayFirst[3]) : undefined);
     if (found) return found;
   }
-  const monthFirst = text.match(new RegExp(`\\b(${MONTH_RE})[a-z]*\\.? (\\d{1,2})(?:st|nd|rd|th)?,?(?: (\\d{4}))?`, "i"));
+  const monthFirst = text.match(new RegExp(`\\b(${MONTH_RE})[a-z]*\\.? (\\d{1,2})(?!\\d)(?:st|nd|rd|th)?,?(?: (\\d{4}))?`, "i"));
   if (monthFirst) {
     const month = MONTHS.findIndex((m) => m.startsWith(monthFirst[1].toLowerCase().slice(0, 3))) + 1;
     const found = resolve(Number(monthFirst[2]), month, monthFirst[3] ? Number(monthFirst[3]) : undefined);

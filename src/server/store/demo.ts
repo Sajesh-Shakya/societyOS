@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { academicYearOf, formatAcademicYear } from "@/domain/academic-year";
+import { academicYearOf } from "@/domain/academic-year";
 import { planContentSchema, type PlanContent } from "@/domain/event";
 import { adminClient } from "../db/admin";
 import { todayIso } from "../env";
@@ -39,7 +39,7 @@ export async function saveDemoPlan(content: PlanContent): Promise<DemoPlan> {
       body_id: facts.bodyId,
       title: facts.title,
       event_date: facts.eventDate,
-      academic_year: formatAcademicYear(academicYearOf(facts.eventDate ?? todayIso())),
+      academic_year: academicYearOf(facts.eventDate ?? todayIso()),
       content: valid,
     })
     .select("id, created_at")

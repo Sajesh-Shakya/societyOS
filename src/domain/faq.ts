@@ -62,7 +62,7 @@ export function keywords(text: string): string[] {
 }
 
 const TOPICS: Array<{ ask: RegExp; faq: RegExp }> = [
-  { ask: /\b(when|what (day|date|time)|which day|date)\b/i, faq: /^when\b/i },
+  { ask: /\b(when|what (day|date)|which day|date)\b/i, faq: /^when\b/i },
   { ask: /\b(where|location|venue|address|place is)\b/i, faq: /^where\b/i },
   { ask: /\b(how much|cost|price|pay|ticket|fee|free)\b/i, faq: /cost/i },
   { ask: /\b(how many|spaces|places|spots|capacity|sold out)\b/i, faq: /places/i },
