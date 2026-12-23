@@ -89,7 +89,8 @@ export function findHeadcount(text: string): number | null {
 const AMOUNT = /£\s?(\d[\d,]*(?:\.\d{1,2})?)(k)?/i;
 const toNumber = (digits: string, k?: string) => Number(digits.replace(/,/g, "")) * (k ? 1000 : 1);
 
-const INCOME = /ticket|pay(s|ing)?\b|sell|sold|entry|sponsor|grant|subsid|contribution|income|\beach\b.*\b(pay|sell)/i;
+const PAYER = "each|every(?:one| \\w+)|members?|players?|guests?|attendees|students|people|participants|freshers";
+const INCOME = new RegExp(`ticket|\\b(?:${PAYER})\\b[^£]*\\bpay|sell|sold|entry|sponsor|grant|subsid|contribution|income`, "i");
 const PER_HEAD = /\beach\b|per (person|head|member|player|ticket)|\bpp\b|a head/i;
 const FILLER = /\b(is|are|was|will be|costs?|costing|of|on|for|at|about|around|roughly|we|our|the|a|an|and|with|by|from|to|quote|invoiced|invoice|supplier|spending|spend|buying|under|each|per person|per head|pay|pays|them|through|union shop|on fixr)\b/gi;
 
