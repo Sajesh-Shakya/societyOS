@@ -50,6 +50,8 @@ describe("heuristic extraction", () => {
     expect(findHeadcount("a ball for 1,200 guests")).toBe(1200);
     expect(findHeadcount("U18 players welcome. We expect 40 players")).toBe(40);
     expect(findHeadcount("under 18 players and 40 players")).toBe(40);
+    expect(findHeadcount("x40 people expected")).toBe(40);
+    expect(findHeadcount("Max18 players")).toBeNull();
     expect(findHeadcount("expecting around 60")).toBe(60);
     expect(findHeadcount("costs £500 and starts at 7pm, 15 working days away")).toBeNull();
   });
