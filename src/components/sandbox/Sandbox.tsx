@@ -1,5 +1,6 @@
 "use client";
 
+import { applyFacts } from "@/domain/plan-edit";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { postJson } from "@/client/api";
@@ -91,7 +92,7 @@ export function Sandbox({ today }: { today: string }) {
     }
     setBusy("save");
     const res = await postJson<{ id: string }>("/api/demo-plans", {
-      content: { ...draft.content, facts: normaliseFacts(draft.content.facts) },
+      content: applyFacts(draft.content, draft.content.facts, { reconcileSpend: true }),
     });
     if (!res.ok) {
       setBusy(null);
@@ -126,7 +127,7 @@ export function Sandbox({ today }: { today: string }) {
               onChange={(facts) => {
                 const changed = (draft.missing ?? []).filter((f) => facts[f] !== draft.content.facts[f]);
                 if (changed.length) setTouched((t) => [...new Set([...t, ...changed])]);
-                setDraft({ ...draft, content: { ...draft.content, facts } });
+                setDraft({ ...draft, content: { ...applyFacts(draft.content, facts), facts } });
               }}
             />
             {stillMissing.length > 0 ? (

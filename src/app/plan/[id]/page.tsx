@@ -1,3 +1,4 @@
+import { siteUrl } from "@/site";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PlanWorkspace } from "@/components/plan/PlanWorkspace";
@@ -10,5 +11,5 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const plan = await loadDemoPlan(id);
   if (!plan) notFound();
-  return <PlanWorkspace planId={plan.id} initial={plan.content} today={new Date().toISOString().slice(0, 10)} />;
+  return <PlanWorkspace planId={plan.id} initial={plan.content} today={new Date().toISOString().slice(0, 10)} origin={siteUrl()} />;
 }

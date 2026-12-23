@@ -12,7 +12,7 @@ import { formatGbp } from "@/domain/money";
 import { evaluate } from "@/domain/rules/evaluate";
 import { formatLongDate } from "@/domain/rules/presets";
 import { getRulebook } from "@/domain/rules/registry";
-import { siteUrl } from "@/site";
+import { applyFacts } from "@/domain/plan-edit";
 import { BudgetSection } from "./BudgetSection";
 import { DeadlinesSection } from "./DeadlinesSection";
 import { ExportsSection } from "./ExportsSection";
@@ -30,7 +30,7 @@ const SECTIONS = [
   ["exports", "Exports"],
 ] as const;
 
-export function PlanWorkspace({ planId, initial, today }: { planId: string; initial: PlanContent; today: string }) {
+export function PlanWorkspace({ planId, initial, today, origin }: { planId: string; initial: PlanContent; today: string; origin: string }) {
   const { content, checklist, setContent, setChecklist, hasLocalEdits, reset } = usePlanState(planId, initial);
   const [editing, setEditing] = useState(false);
   const { facts } = content;
@@ -51,7 +51,7 @@ export function PlanWorkspace({ planId, initial, today }: { planId: string; init
   const rulebook = getRulebook(facts.universityId);
   const body = rulebook?.bodies.find((b) => b.id === facts.bodyId);
   const faqPath = `/plan/${planId}/faq`;
-  const faqUrl = `${siteUrl()}${faqPath}`;
+  const faqUrl = `${origin}${faqPath}`;
 
   /** FAQs and the announcement are derived from the facts, so they follow every edit. */
   const update = (next: PlanContent) => setContent({ ...next, faqItems: generateFaqs(next) });
@@ -115,7 +115,7 @@ export function PlanWorkspace({ planId, initial, today }: { planId: string; init
 
       {editing ? (
         <section id="plan-facts" aria-label="Event details" className="card no-print mt-6 p-4 sm:p-6">
-          <FactsForm facts={facts} idPrefix="plan-facts" onChange={(next) => update({ ...content, facts: next })} />
+          <FactsForm facts={facts} idPrefix="plan-facts" onChange={(next) => setContent(applyFacts(content, next))} />
         </section>
       ) : null}
 
