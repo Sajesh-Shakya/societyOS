@@ -28,6 +28,7 @@ export interface PipelineContext {
   depositRecorded: boolean;
   balanceRecorded: boolean;
   hasTracking: boolean;
+  hasOriginProof: boolean;
 }
 
 /** The step after `from`. Campaigns without a sample-first flag skip the two sample steps. */
@@ -60,7 +61,8 @@ export function transitionBlocker(from: PipelineStatus, to: PipelineStatus, acto
     case "shipped":
       if (!ctx.preDispatchQcApproved) return "Waiting for the buyer to approve pre-dispatch QC";
       if (!ctx.balanceRecorded) return "Waiting for the 50% pre-dispatch balance payment";
-      return ctx.hasTracking ? null : "Enter the carrier and tracking number first";
+      if (!ctx.hasTracking) return "Enter the carrier and tracking number first";
+      return ctx.hasOriginProof ? null : "Enter the UK DCTS proof of origin (invoice declaration or GSP Form A) first";
     case "delivered":
       return null;
     default:
