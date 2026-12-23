@@ -8,7 +8,7 @@ Sequential PRs against `main`, stacked in this order. Every PR must pass the gat
 | # | PR | Contents | Status |
 | --- | --- | --- | --- |
 | 1 | Docs and skills | Living docs, agent skills, `.env.example`, removal of hackathon starter folders | done |
-| 2 | Rules and schema | Calendar, rulebook registry (Imperial, Exeter Guild/AU), evaluate, budget and risk maths, multi-tenant schema + RLS, PGlite RLS tests | planned |
+| 2 | Rules and schema | Calendar, rulebook registry (Imperial, Exeter Guild/AU), evaluate, budget and risk maths, multi-tenant schema + RLS, PGlite RLS tests | done |
 | 3 | AI, API, exports | AI provider + mock, extraction, grounded FAQ core, CSV/Markdown/ICS exports, rate limiting, demo store, route handlers | planned |
 | 4 | Public UI | Landing, sandbox, confirmation step, plan workspace, privacy, terms, SEO/OG | planned |
 | 5 | Design polish + E2E | Pass with `impeccable` / `web-design-guidelines`, Playwright suite and screenshots | planned |
