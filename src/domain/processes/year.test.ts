@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+import { academicYearOf } from "../academic-year";
+import { handoverMarkdown } from "../exports/handover";
+import { getProcess, KEY_DATES } from "./registry";
+import { academicYear, yearAttention, yearPlan, type TrackedSummary } from "./year";
+
+const state = (plan: ReturnType<typeof yearPlan>, id: string) => plan.items.find((i) => i.keyDate.id === id)?.state;
+
+describe("academicYear", () => {
+  it("starts on 1 August and ends on 31 July, on both sides", () => {
+    expect(academicYear("2026-07-31")).toEqual({ label: "2025/26", start: "2025-08-01", end: "2026-07-31" });
+    expect(academicYear("2026-08-01")).toEqual({ label: "2026/27", start: "2026-08-01", end: "2027-07-31" });
+    expect(academicYear("2027-01-15").label).toBe("2026/27");
+    expect(academicYear("2099-12-01").label).toBe("2099/00");
+  });
+
+  it("labels years the same way saved events do", () => {
+    for (const day of ["2026-07-31", "2026-08-01", "2027-02-28", "2027-07-31"]) expect(academicYear(day).label).toBe(academicYearOf(day));
+  });
+
+  it("refuses a bad date", () => {
+    expect(() => academicYear("soon")).toThrow(RangeError);
+  });
+});
+
+describe("yearPlan", () => {
+  it("lists only this committee year's dates, in order", () => {
+    const plan = yearPlan("imperial", "2026-12-23");
+    expect(plan.year.label).toBe("2026/27");
+    expect(plan.datesMissing).toBe(false);
+    expect(plan.items.length).toBe(KEY_DATES.filter((k) => k.date >= "2026-08-01" && k.date <= "2027-07-31").length);
+    const dates = plan.items.map((i) => i.keyDate.date);
+    expect(dates).toEqual([...dates].sort());
+  });
+
+  it("without a society, a past date is only passed, never missed", () => {
+    const plan = yearPlan("imperial", "2026-12-26");
+    expect(state(plan, "imperial.grants-round1-2026")).toBe("passed");
+    expect(plan.items.some((i) => i.state === "missed")).toBe(false);
+    expect(yearAttention(plan).map((i) => i.keyDate.id)).toEqual(["imperial.coaches-term2-2027"]);
+  });
+
+  it("marks a date due soon from 14 days before, and keeps a window open until its last day", () => {
+    // Coach registration closes 2027-01-08.
+    expect(state(yearPlan("imperial", "2026-12-24"), "imperial.coaches-term2-2027")).toBe("upcoming");
+    expect(state(yearPlan("imperial", "2026-12-25"), "imperial.coaches-term2-2027")).toBe("due-soon");
+    expect(state(yearPlan("imperial", "2027-01-08", []), "imperial.coaches-term2-2027")).toBe("due-soon");
+    expect(state(yearPlan("imperial", "2027-01-09", []), "imperial.coaches-term2-2027")).toBe("missed");
+    // Nominations run 5 to 13 October.
+    expect(state(yearPlan("imperial", "2026-10-13", []), "imperial.autumn-nominations-2026")).toBe("due-soon");
+    expect(state(yearPlan("imperial", "2026-10-14", []), "imperial.autumn-nominations-2026")).toBe("missed");
+  });
+
+  it("matches a society's requests to the dates, and a finished one wins", () => {
+    const tracked: TrackedSummary[] = [
+      { id: "r1", processId: "imperial.coaches", status: "submitted", on: "2026-12-01" },
+      { id: "r2", processId: "imperial.coaches", status: "approved", on: "2026-09-01" },
+      { id: "r3", processId: "imperial.sponsorship", status: "preparing", on: "2027-03-01" },
+      { id: "r4", processId: "imperial.grants", status: "rejected", on: "2026-11-01" },
+    ];
+    const plan = yearPlan("imperial", "2027-01-20", tracked);
+    const coach = plan.items.find((i) => i.keyDate.id === "imperial.coaches-term2-2027");
+    expect(coach).toMatchObject({ state: "done", requestId: "r2" });
+    expect(plan.items.find((i) => i.keyDate.id === "imperial.sponsorship-end-2027")).toMatchObject({ state: "tracked", requestId: "r3" });
+    // A rejected application does not cover the round.
+    expect(state(plan, "imperial.grants-round1-2026")).toBe("missed");
+    expect(yearAttention(plan).every((i) => i.requestId === null)).toBe(true);
+  });
+
+  it("ignores a request from another committee year, on both sides of 1 August", () => {
+    const at = (on: string) => state(yearPlan("imperial", "2027-01-20", [{ id: "old", processId: "imperial.coaches", status: "approved", on }]), "imperial.coaches-term2-2027");
+    expect(at("2026-07-31")).toBe("missed");
+    expect(at("2026-08-01")).toBe("done");
+    expect(at("2027-07-31")).toBe("done");
+    expect(at("2027-08-01")).toBe("missed");
+    expect(at("")).toBe("missed");
+  });
+
+  it("lists the yearly jobs with no fixed date, each a real process", () => {
+    const plan = yearPlan("imperial", "2026-12-23", [{ id: "t", processId: "imperial.training", status: "closed", on: "2026-09-10" }]);
+    expect(plan.anyTime.length).toBeGreaterThanOrEqual(3);
+    for (const a of plan.anyTime) expect(getProcess(a.process.id)).toBeDefined();
+    expect(plan.anyTime.find((a) => a.process.id === "imperial.training")).toMatchObject({ done: true, requestId: "t" });
+    expect(plan.anyTime.find((a) => a.process.id === "imperial.minibus-driver")).toMatchObject({ done: false, requestId: null });
+  });
+
+  it("says so when the Union's dates for a year are not loaded, and has nothing for another union", () => {
+    const later = yearPlan("imperial", "2031-01-01", []);
+    expect(later.datesMissing).toBe(true);
+    expect(later.items).toEqual([]);
+    const exeter = yearPlan("exeter", "2026-12-23");
+    expect(exeter.items).toEqual([]);
+    expect(exeter.anyTime).toEqual([]);
+  });
+});
+
+describe("handoverMarkdown", () => {
+  const plan = yearPlan("imperial", "2027-06-01", [{ id: "r", processId: "imperial.sponsorship", status: "submitted", on: "2027-05-01" }]);
+  const doc = handoverMarkdown({
+    societyName: "Judo | <b>Club</b>",
+    todayIso: "2027-06-01",
+    plan,
+    openRequests: [{ title: "Kit sponsor [draft](http://x)", processTitle: "Sponsorship", reference: "REF-9", tracking: { next: "Chase the Union." } }],
+    events: [{ title: "Grading", date: "2027-06-12" }, { title: "Social", date: null }],
+  });
+
+  it("covers open requests, the year's dates, events and what to pass on in person", () => {
+    expect(doc).toContain("committee year 2026/27");
+    expect(doc).toContain("reference REF-9");
+    expect(doc).toContain("Chase the Union.");
+    expect(doc).toContain("Sponsorship agreements end. In progress.");
+    expect(doc).toContain("Grading, Saturday, 12 June 2027");
+    expect(doc).toContain("Social, no date set");
+    expect(doc).toContain("- [ ] Pass on logins for the group email and social accounts.");
+    expect(doc).toContain("never write passwords");
+  });
+
+  it("escapes names and titles so they cannot become markup or links", () => {
+    expect(doc).toContain("Judo \\| &lt;b&gt;Club&lt;/b&gt;");
+    expect(doc).not.toContain("[draft](http://x)");
+    expect(doc).not.toContain("<b>");
+  });
+
+  it("says so when there is nothing open and nothing saved", () => {
+    const empty = handoverMarkdown({ societyName: "Chess", todayIso: "2031-01-01", plan: yearPlan("imperial", "2031-01-01", []), openRequests: [], events: [] });
+    expect(empty).toContain("Nothing is open.");
+    expect(empty).toContain("No events are saved.");
+    expect(empty).toContain("not in Society OS yet");
+  });
+});

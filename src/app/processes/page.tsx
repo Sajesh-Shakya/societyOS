@@ -31,6 +31,11 @@ export default function ProcessesPage() {
         <section className="mt-10">
           <h2 id="dates-heading" className="font-serif text-2xl font-medium">Coming up</h2>
           <KeyDateList dates={dates} headingId="dates-heading" />
+          <p className="mt-3">
+            <Link href="/year" className="text-accent underline decoration-accent/40 underline-offset-4 hover:decoration-accent">
+              The whole committee year, date by date
+            </Link>
+          </p>
         </section>
       ) : null}
 
