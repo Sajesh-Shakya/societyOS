@@ -35,6 +35,8 @@ export interface TrackedSummary {
   id: string;
   processId: string;
   status: RequestStatus;
+  /** The day the request belongs to: its needed-by date, or the day it was created. */
+  on: string;
 }
 
 export interface YearItem {
@@ -73,7 +75,10 @@ export function yearPlan(universityId: string, todayIso: string, tracked?: reado
   const year = academicYear(todayIso);
   const soon = addDays(todayIso, YEAR_DUE_SOON_DAYS);
   const find = (processId: string | undefined) => {
-    const all = (tracked ?? []).filter((t) => t.processId === processId && t.status !== "rejected");
+    // Last year's approved request says nothing about this year: most of these are redone every year.
+    const all = (tracked ?? []).filter(
+      (t) => t.processId === processId && t.status !== "rejected" && t.on >= year.start && t.on <= year.end,
+    );
     // A finished request counts first; otherwise the one still moving.
     return all.find((t) => DONE.includes(t.status)) ?? all[0] ?? null;
   };

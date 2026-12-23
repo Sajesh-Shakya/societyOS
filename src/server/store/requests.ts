@@ -21,9 +21,11 @@ export interface SavedRequest extends RequestInput {
   /** The union form being prepared, when one has been started, with its cleaned answers. */
   form: FormDefinition | null;
   answers: Answers;
+  /** ISO date the request was first tracked. */
+  createdOn: string;
 }
 
-const COLUMNS = "id, society_id, process_id, title, needed_by, status, submitted_on, reference, notes, variant, form_id, answers, event_id";
+const COLUMNS = "id, society_id, process_id, title, needed_by, status, submitted_on, reference, notes, variant, form_id, answers, event_id, created_at";
 
 const fail = (what: string, code?: string): never => {
   throw new Error(`${what} (${code ?? "no row"})`);
@@ -55,6 +57,7 @@ export function toRequest(row: Record<string, unknown>): SavedRequest | null {
     eventId: typeof row.event_id === "string" ? row.event_id : null,
     form,
     answers: form ? cleanAnswers(form, row.answers) : {},
+    createdOn: typeof row.created_at === "string" ? row.created_at.slice(0, 10) : "",
   };
 }
 
