@@ -89,8 +89,15 @@ export function findHeadcount(text: string): number | null {
 const AMOUNT = /£\s?(\d[\d,]*(?:\.\d{1,2})?)(k)?/i;
 const toNumber = (digits: string, k?: string) => Number(digits.replace(/,/g, "")) * (k ? 1000 : 1);
 
-const PAYER = "each|every(?:one| \\w+)|members?|players?|guests?|attendees|students|people|participants|freshers";
-const INCOME = new RegExp(`ticket|\\b(?:${PAYER})\\b[^£]*\\bpay|sell|sold|entry|sponsor|grant|subsid|contribution|income`, "i");
+const INCOME = /ticket|sell|sold|entry|sponsor|grant|subsid|contribution|income/i;
+/** Whoever pays is named just before "pay". Anyone other than the society itself is paying the society. */
+const PAY_SUBJECT = /\b([a-z]+)\s+(?:(?:each|all|will|would|can|should|must|only)\s+)*pay(?:s|ing)?\b/i;
+const SELF = /^(we|i|society|committee|club|union|treasurer|to|and|then|also|or|just)$/i;
+function isIncome(fragment: string): boolean {
+  if (INCOME.test(fragment)) return true;
+  const subject = fragment.match(PAY_SUBJECT)?.[1];
+  return subject !== undefined && !SELF.test(subject);
+}
 const PER_HEAD = /\beach\b|per (person|head|member|player|ticket)|\bpp\b|a head/i;
 const FILLER = /\b(is|are|was|will be|costs?|costing|of|on|for|at|about|around|roughly|we|our|the|a|an|and|with|by|from|to|quote|invoiced|invoice|supplier|spending|spend|buying|under|each|per person|per head|pay|pays|them|through|union shop|on fixr)\b/gi;
 
@@ -116,7 +123,7 @@ export function findBudgetItems(text: string): BudgetItem[] {
     if (!match) continue;
     const amountGbp = toNumber(match[1], match[2]);
     if (!Number.isFinite(amountGbp) || amountGbp <= 0 || amountGbp > 1_000_000) continue;
-    const income = INCOME.test(fragment);
+    const income = isIncome(fragment);
     const perHead = PER_HEAD.test(fragment) || (income && /ticket|pay/i.test(fragment));
     const isTicket = income && perHead && !hasTicket;
     if (isTicket) hasTicket = true;
