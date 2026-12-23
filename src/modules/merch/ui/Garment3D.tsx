@@ -263,14 +263,18 @@ const CAMERA: Record<ViewId, [number, number, number]> = {
 
 function CameraRig({ view }: { view: ViewId }) {
   const { camera, invalidate } = useThree();
+  const aspect = useThree((st) => st.size.width / Math.max(1, st.size.height));
   const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null);
   useEffect(() => {
-    camera.position.set(...CAMERA[view]);
+    // Pull back on portrait canvases so the sleeves stay in frame on phones.
+    const k = view === "front" || view === "back" ? Math.max(1, 1.15 / aspect) : 1;
+    const [x, y, z] = CAMERA[view];
+    camera.position.set(x * k, y, z * k);
     controls.current?.target.set(0, view === "collar" ? 0.25 : 0, 0);
     controls.current?.update();
     invalidate();
-  }, [view, camera, invalidate]);
-  return <OrbitControls ref={controls} enablePan={false} minDistance={0.8} maxDistance={2.6} minPolarAngle={0.5} maxPolarAngle={2.1} />;
+  }, [view, camera, invalidate, aspect]);
+  return <OrbitControls ref={controls} enablePan={false} minDistance={0.8} maxDistance={3.2} minPolarAngle={0.5} maxPolarAngle={2.1} />;
 }
 
 function Redraw({ signal }: { signal: unknown }) {
