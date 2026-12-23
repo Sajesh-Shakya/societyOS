@@ -3,6 +3,12 @@ import type { PlanContent } from "./event";
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 /** UK and international phone numbers: 10 or more digits with optional +, spaces, dashes or brackets. */
 const PHONE = /(?:\+|\b0)(?:[\s().-]*\d){9,14}\b/g;
+/** Numbers written without a leading + or 0, e.g. "447700900123" or "7700 900123". ISO dates are left alone. */
+const BARE_PHONE = /(?<![\d£.,:/-])(?!\d{4}-\d{2}-\d{2})(?:\d[ -]?){9,14}\d(?![:/.,-]?\d)/g;
+/** "alice at imperial dot ac dot uk". */
+const SPELLED_EMAIL = /[\w.+-]+\s+(?:at|\(at\)|\[at\])\s+[\w-]+(?:\s+(?:dot|\(dot\)|\[dot\])\s+[\w-]+)+/gi;
+/** Social handles such as "@alice.smith". */
+const HANDLE = /(?<![\w@])@[a-z][\w.]*\w/gi;
 /** Imperial CIDs and similar 8-digit student numbers. */
 const STUDENT_NUMBER = /\b\d{8,9}\b/g;
 
@@ -10,11 +16,18 @@ const STUDENT_NUMBER = /\b\d{8,9}\b/g;
 const marker = (match: string): string => (match.length >= 9 ? "[removed]" : "[…]");
 
 export const redactContacts = (text: string): string =>
-  text.replace(EMAIL, marker).replace(PHONE, marker).replace(STUDENT_NUMBER, marker);
+  text
+    .replace(EMAIL, marker)
+    .replace(SPELLED_EMAIL, marker)
+    .replace(HANDLE, marker)
+    .replace(PHONE, marker)
+    .replace(BARE_PHONE, marker)
+    .replace(STUDENT_NUMBER, marker);
 
 /**
  * Removes contact details from every free-text field. Applied before a plan becomes a public demo:
- * a best-effort backstop for the "no personal data" notice, not a substitute for it.
+ * a best-effort backstop for the "no personal data" notice, not a substitute for it. Names are not
+ * covered: they cannot be told apart from venues and society names.
  */
 export function redactPlan(content: PlanContent): PlanContent {
   const { facts } = content;
