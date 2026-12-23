@@ -30,6 +30,24 @@ describe("contact redaction", () => {
   });
 });
 
+describe("heuristic spend", () => {
+  const costs = (text: string) => findBudgetItems(text).filter((i) => i.kind === "expense").map((i) => i.amountGbp);
+
+  it("takes the upper end of a range", () => {
+    expect(costs("Venue £300-£900")).toEqual([900]);
+    expect(costs("Catering £1k to £1.5k")).toEqual([1500]);
+  });
+
+  it("does not add a stated total to its own line items", () => {
+    expect(costs("Budget of £2000: venue £800, catering £700")).toEqual([800, 700]);
+    expect(costs("Total budget £2000")).toEqual([2000]);
+  });
+
+  it("reads every amount joined by plus", () => {
+    expect(costs("Venue hire £300 plus catering £400 for 60 people")).toEqual([300, 400]);
+  });
+});
+
 describe("heuristic extraction", () => {
   it("finds dates in common UK formats and never returns an invalid date", () => {
     expect(findDate("on 2027-03-14", TODAY)).toBe("2027-03-14");
