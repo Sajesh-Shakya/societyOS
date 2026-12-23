@@ -39,7 +39,8 @@ For production:
 1. Apply `supabase/migrations/0100_merch_studio.sql`.
 2. Set `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `MERCH_ADMIN_PASSCODE`, `MERCH_SESSION_SECRET`, `MERCH_BASE_URL`.
 3. Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`; point a Stripe webhook for
-   `checkout.session.completed` at `/api/merch/webhooks/stripe`. Leave `MOCK_PAYMENTS` unset.
+   `checkout.session.completed` and `checkout.session.async_payment_succeeded` at `/api/merch/webhooks/stripe`
+   (the second covers delayed payment methods). Leave `MOCK_PAYMENTS` unset.
 
 ## Money
 
@@ -48,6 +49,8 @@ All amounts are integer pence (or cents for USD quotes).
 - **Buyer price** comes from the campaign's tiers and the paid unit count, computed on the server from database
   rows. The client never sends a price. Buyers who paid at a higher tier are owed the difference when the batch
   reaches a lower break; this is tracked as `price_break_rebates` and refunded manually in Stripe.
+- **Batch cap.** An unpaid checkout holds its units for 30 minutes (Stripe sessions expire at the same time), so
+  buyers who are mid-payment cannot push a batch past its cap.
 - **Ledger** (`merch_ledger_entries`, append-only) per campaign:
   `gross_collected - estimated_stripe_fees - price_break_rebates - supplier_quoted_cost - uk_import_vat_duty_reserve = platform_cut_net`.
 - **Import reserve** defaults: 0% customs duty (assumes Pakistan-origin goods with valid UK DCTS proof) and 20%
@@ -69,7 +72,8 @@ pre_dispatch_qc_uploaded → shipped → delivered`
 
 Forward only, one step at a time. Gates: a quote must be accepted; sample QC must be approved before the
 deposit; only an admin recording the deposit payout moves to `bulk_deposit_paid`; shipping needs approved
-pre-dispatch QC, a recorded balance, tracking and origin proof. Sample steps are skipped when sample-first is off.
+pre-dispatch QC, a recorded balance, tracking and origin proof. The deposit cannot be recorded below the MOQ, and
+the balance cannot be recorded until orders are closed (so the final amount is fixed). Sample steps are skipped when sample-first is off.
 
 ## Security
 
