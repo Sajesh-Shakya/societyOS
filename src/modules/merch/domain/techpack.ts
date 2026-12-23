@@ -1,8 +1,8 @@
 /** Tech pack content assembled once and rendered twice: PDF (pdf-lib) and the HTML print view. */
-import { CATALOGUE, resolveShape, type GarmentStyle } from "./catalogue";
-import { nearestPantone } from "./colour";
+import { CATALOGUE, designPanels, getLayout, resolveShape, type GarmentStyle } from "./catalogue";
+import { nearestPantone, stockColour } from "./colour";
 import { METHODS } from "./decoration";
-import { panelColour, type DesignConfig } from "./schema";
+import { panelColour, rosterUnits, type DesignConfig, type RosterRow } from "./schema";
 import { buildSizeChart, sizeLabel, sizesFor, type SizeChartRow } from "./sizing";
 
 export interface TechPackArtworkRef { filename: string; url: string; sha256: string; bytes: number; mime: string }
@@ -14,6 +14,9 @@ export interface TechPack {
   colours: { panel: string; kind: string; hex: string; pantone: string }[];
   bom: { item: string; spec: string }[];
   decorations: { zone: string; placement: string; what: string; method: string; sizeMm: string; maxMm: string; colour: string; artwork: TechPackArtworkRef | null }[];
+  /** Team sheet: one line per person, printed name and number only. */
+  roster: RosterRow[];
+  rosterNote: string;
   sizeColumns: string[];
   sizeChart: SizeChartRow[];
   checklist: string[];
@@ -33,16 +36,19 @@ export const EXPORT_CHECKLIST = [
 
 export function buildTechPack(config: DesignConfig, meta: { slug: string; version: number; createdAt: string }, artwork: Record<string, TechPackArtworkRef>): TechPack {
   const style = CATALOGUE[config.styleId];
-  const shape = resolveShape(style, config.variantId);
+  const shape = resolveShape(style, config.variantId, config.layoutId);
+  const layout = getLayout(style, config.layoutId);
   const variant = style.variants.find((v) => v.id === config.variantId)?.label ?? "";
-  const colours = style.panels.map((p) => {
+  const colours = designPanels(style, config.layoutId).map((p) => {
     const hex = panelColour(config, p.id);
-    return { panel: p.label, kind: p.kind, hex, pantone: `approx. Pantone ${nearestPantone(hex).name}` };
+    const stock = stockColour(hex);
+    return { panel: p.label, kind: p.kind, hex, pantone: `${stock ? `${stock.code} ${stock.name}, ` : ""}approx. Pantone ${nearestPantone(hex).name}` };
   });
   const bom: TechPack["bom"] = [
     { item: "Main fabric", spec: `${config.fabric.composition}${config.fabric.gsm ? `, ${config.fabric.gsm} GSM` : ""}` },
     ...colours.map((c) => ({ item: `${c.panel} colour`, spec: `${c.hex} (${c.pantone}), match to lab dip` })),
   ];
+  if (layout && layout.id !== "solid") bom.push({ item: "Panel layout", spec: `${layout.label}: cut-and-sew panels as drawn on the flat sketches (band positions in mm below HPS at size M)` });
   if (shape.kind === "top") {
     if (shape.opening !== "none") bom.push({ item: "Front closure", spec: shape.opening === "quarter" ? "Quarter zip, approx. 25 cm, metal or moulded puller" : variant === "Windbreaker" ? "Full-length zip" : "Full-length snap buttons / zip" });
     if (shape.neck === "hood") bom.push({ item: "Hood", spec: "Double-layer hood, flat drawcord with metal tips, eyelets" });
@@ -60,8 +66,9 @@ export function buildTechPack(config: DesignConfig, meta: { slug: string; versio
     const zone = style.zones.find((z) => z.id === d.zoneId)!;
     return {
       zone: zone.label,
-      placement: zone.placement,
-      what: d.kind === "text" ? `Text "${d.text}" (${d.font} font)` : "Logo (original file below)",
+      placement: `${zone.placement}${d.offsetXMm || d.offsetYMm ? `. Moved ${Math.abs(d.offsetXMm)} mm ${d.offsetXMm < 0 ? "left" : "right"} and ${Math.abs(d.offsetYMm)} mm ${d.offsetYMm < 0 ? "up" : "down"} from that position as viewed` : ""}`,
+      what: d.kind !== "text" ? "Logo (original file below)"
+        : d.personalise === "none" ? `Text "${d.text}" (${d.font} font)` : `Individual ${d.personalise} per garment, see team sheet (${d.font} font, sample "${d.text}")`,
       method: METHODS[d.method].label,
       sizeMm: `${d.widthMm} x ${d.heightMm} mm`,
       maxMm: `${zone.maxWidthMm} x ${zone.maxHeightMm} mm`,
@@ -85,6 +92,8 @@ export function buildTechPack(config: DesignConfig, meta: { slug: string; versio
     colours,
     bom,
     decorations,
+    roster: config.roster,
+    rosterNote: config.roster.length ? `${config.roster.length} lines, ${rosterUnits(config)} garments. Names and numbers exactly as typed, including capitals.` : "",
     sizeColumns: sizesFor(style).map((s) => sizeLabel(style, s)),
     sizeChart: buildSizeChart(style, config.sizeChart.overrides, config.variantId),
     checklist: EXPORT_CHECKLIST,

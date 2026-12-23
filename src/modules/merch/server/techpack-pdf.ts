@@ -115,7 +115,7 @@ export async function renderTechPackPdf(pack: TechPack, opts: { unit: "cm" | "in
   views.forEach((view, i) => {
     const bx = M + (i % 2) * (colW + 20);
     const top = y - Math.floor(i / 2) * (boxH + 40);
-    const flat = buildFlat(pack.style, pack.config.variantId, view);
+    const flat = buildFlat(pack.style, pack.config.variantId, view, pack.config.layoutId);
     const scale = Math.min(colW / flat.bounds.w, boxH / flat.bounds.h);
     const ox = bx + (colW - flat.bounds.w * scale) / 2 - flat.bounds.x * scale;
     const oy = top + flat.bounds.y * scale;
@@ -131,7 +131,7 @@ export async function renderTechPackPdf(pack: TechPack, opts: { unit: "cm" | "in
       const zy = oy - (fz.y + fz.h) * scale;
       page.drawRectangle({ x: zx, y: zy, width: fz.w * scale, height: fz.h * scale, borderColor: deco ? rgb(0.85, 0.1, 0.1) : MUTE, borderWidth: 0.5, borderDashArray: [2, 2] });
       if (deco) {
-        const dr = decorationRect(fz, deco.widthMm, deco.heightMm);
+        const dr = decorationRect(fz, deco);
         page.drawRectangle({ x: ox + dr.x * scale, y: oy - (dr.y + dr.h) * scale, width: dr.w * scale, height: dr.h * scale, color: rgb(0.85, 0.1, 0.1), opacity: 0.18, borderColor: rgb(0.85, 0.1, 0.1), borderWidth: 0.7 });
         text(`${deco.widthMm} x ${deco.heightMm}`, ox + dr.x * scale + 1, oy - (dr.y + dr.h) * scale - 7, 5.5, bold, rgb(0.7, 0.05, 0.05));
       }
@@ -156,6 +156,16 @@ export async function renderTechPackPdf(pack: TechPack, opts: { unit: "cm" | "in
     y -= 8;
   }
   para("Always produce from the original artwork files linked above, never from a screenshot of the 3D preview.", 8, MUTE);
+
+  if (pack.roster.length) {
+    newPage("Team sheet (names & numbers)");
+    para(pack.rosterNote, 8.5, MUTE);
+    table(
+      [{ label: "#", w: 30 }, { label: "NAME", w: 250 }, { label: "NUMBER", w: 80 }, { label: "SIZE", w: 70 }, { label: "QTY", w: A4[0] - M * 2 - 430 }],
+      pack.roster.map((r, i) => [String(i + 1), r.name, r.number, r.size, String(r.qty)]),
+      "Team sheet",
+    );
+  }
 
   // ---- Page 4: size chart + checklist
   newPage(`Size chart (${opts.unit}) & export checklist`);

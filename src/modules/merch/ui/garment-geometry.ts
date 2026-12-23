@@ -92,11 +92,15 @@ export interface TopModel {
   sleevePoint(side: 1 | -1, t: number, ang: number, lift?: number): THREE.Vector3;
   sleeveRadius(t: number): number;
   sleeve(side: 1 | -1, t0: number, t1: number, rows: number, lift?: number): THREE.BufferGeometry;
-  sleevePatch(side: 1 | -1, t0: number, t1: number, halfArc: number, lift: number): THREE.BufferGeometry;
+  /** Part of the body ring around angle tc (0 = wearer's left side seam, PI = right). */
+  arc(s0: number, s1: number, rows: number, tc: number, half: number, lift?: number): THREE.BufferGeometry;
+  /** centre shifts the patch round the arm, in radians toward the viewer's right. */
+  sleevePatch(side: 1 | -1, t0: number, t1: number, halfArc: number, lift: number, centre?: number): THREE.BufferGeometry;
   hoodPoint(t: number, v: number, lift?: number): THREE.Vector3;
   hoodOpen(v: number): number;
   hood(): THREE.BufferGeometry;
-  hoodPatch(widthM: number, heightM: number, lift: number): THREE.BufferGeometry;
+  /** dx, dy move the patch in metres: right as the viewer reads it, and down. */
+  hoodPatch(widthM: number, heightM: number, lift: number, dx?: number, dy?: number): THREE.BufferGeometry;
   hoodRim(): THREE.Vector3[];
   foldCollar(): THREE.BufferGeometry;
 }
@@ -164,6 +168,15 @@ export function buildTop(shape: TopShape): TopModel {
     }, 96, rows, true, (u, v) => [u * circ, lerp(s0, s1, v) * TEX_PER_M]);
   };
 
+  const arc = (s0: number, s1: number, rows: number, tc: number, half: number, lift = 0) =>
+    gridGeometry((u, v) => {
+      const t = tc + (u - 0.5) * 2 * half;
+      const s = lerp(s0, s1, v);
+      const r = ring(s);
+      const c = Math.cos(t);
+      return point(s, r.w * Math.sign(c) * Math.pow(Math.abs(c), 2 / r.n), Math.sin(t) >= 0 ? 1 : -1, lift);
+    }, 16, rows, false, (u, v) => [u * 6, lerp(s0, s1, v) * TEX_PER_M]);
+
   const patch: TopModel["patch"] = (side, map, lift, nu = 24, nv = 16, plainUv = false) =>
     gridGeometry((u, v) => {
       const [x, s] = map(side === 1 ? u : 1 - u, v);
@@ -211,8 +224,8 @@ export function buildTop(shape: TopShape): TopModel {
   };
   const sleeve = (side: 1 | -1, t0: number, t1: number, rows: number, lift = 0) =>
     gridGeometry((u, v) => sleevePoint(side, lerp(t0, t1, v), u * Math.PI * 2, lift), 40, rows, true, (u, v) => [u * 12, lerp(t0, t1, v) * TEX_PER_M]);
-  const sleevePatch = (side: 1 | -1, t0: number, t1: number, halfArc: number, lift: number) =>
-    gridGeometry((u, v) => sleevePoint(side, lerp(t1, t0, v), -side * (u - 0.5) * 2 * halfArc, lift), 12, 24);
+  const sleevePatch = (side: 1 | -1, t0: number, t1: number, halfArc: number, lift: number, centre = 0) =>
+    gridGeometry((u, v) => sleevePoint(side, lerp(t1, t0, v), -side * ((u - 0.5) * 2 * halfArc + centre), lift), 12, 24);
 
   // --- Hood ----------------------------------------------------------------------------------
   const PHI = 0.6 * Math.PI;
@@ -244,10 +257,10 @@ export function buildTop(shape: TopShape): TopModel {
     for (let i = 23; i >= 0; i--) { const v = (i / 24) * 0.84; pts.push(hoodPoint(-hoodOpen(v), v, 0.002)); }
     return pts;
   };
-  const hoodPatch = (widthM: number, heightM: number, lift: number) => {
+  const hoodPatch = (widthM: number, heightM: number, lift: number, dx = 0, dy = 0) => {
     const dt = widthM / 0.14, dv = heightM / (0.145 * PHI);
-    const v0 = 0.3;
-    return gridGeometry((u, v) => hoodPoint(Math.PI + (u - 0.5) * dt, v0 + v * dv, lift), 16, 12);
+    const v0 = 0.3 - dy / (0.145 * PHI);
+    return gridGeometry((u, v) => hoodPoint(Math.PI + (u - 0.5) * dt + dx / 0.14, v0 + v * dv, lift), 16, 12);
   };
 
   // Fold-down collar leaf (coach jacket): rolls outward from the top of the collar stand, open at the front.
@@ -270,7 +283,7 @@ export function buildTop(shape: TopShape): TopModel {
 
   return {
     W, D, L, hem, collarTop: neck.height, frontNeck: -neck.front, sleeveLen, cuff, short,
-    point, loft, patch, sleevePoint, sleeveRadius, sleeve, sleevePatch, hoodPoint, hoodOpen, hood, hoodPatch, hoodRim, foldCollar,
+    point, loft, arc, patch, sleevePoint, sleeveRadius, sleeve, sleevePatch, hoodPoint, hoodOpen, hood, hoodPatch, hoodRim, foldCollar,
   };
 }
 

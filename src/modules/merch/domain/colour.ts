@@ -1,5 +1,6 @@
 /** Curated palettes plus a nearest-Pantone approximation. Pantone values are screen approximations only. */
 export interface Palette { id: string; name: string; colours: { name: string; hex: string }[] }
+export interface StockColour { code: string; name: string; hex: string }
 
 export const PALETTES: Palette[] = [
   { id: "varsity", name: "Varsity classics", colours: [
@@ -17,7 +18,19 @@ export const PALETTES: Palette[] = [
     { name: "Sand", hex: "#DDCBA4" }, { name: "Burgundy", hex: "#651D32" }, { name: "Chocolate", hex: "#4F2C1D" },
     { name: "Blush", hex: "#F5B6CD" }, { name: "Heather grey", hex: "#75787B" }, { name: "Midnight", hex: "#041E42" },
   ] },
+  { id: "bright", name: "Brights & white", colours: [
+    { name: "White", hex: "#FFFFFF" }, { name: "Red", hex: "#DA291C" }, { name: "Lime", hex: "#97D700" },
+    { name: "Violet", hex: "#5C068C" }, { name: "Mid blue", hex: "#005EB8" },
+  ] },
 ];
+
+/** The palettes as one stock list. Codes are our own fabric references, quoted on the tech pack. */
+export const STOCK_COLOURS: StockColour[] = PALETTES.flatMap((p) => p.colours).map((c, i) => ({ code: `MS-${String(i + 1).padStart(2, "0")}`, ...c }));
+
+export function stockColour(hex: string): StockColour | null {
+  const h = normaliseHex(hex);
+  return STOCK_COLOURS.find((c) => c.hex === h) ?? null;
+}
 
 const PANTONE: [string, string][] = [
   ["Black C", "#2D2926"], ["Cool Gray 1 C", "#D9D9D6"], ["Cool Gray 5 C", "#B1B3B3"], ["Cool Gray 9 C", "#75787B"],

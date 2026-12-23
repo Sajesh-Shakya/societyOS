@@ -3,16 +3,19 @@
  * config changes, bump DESIGN_SCHEMA_VERSION and add a step to MIGRATIONS so old versions still load.
  */
 import { z } from "zod";
-import { CATALOGUE, PANEL_IDS, SIZES, STYLE_IDS, ZONE_IDS, getStyle, type PanelId } from "./catalogue";
+import { CATALOGUE, PANEL_IDS, SIZES, STYLE_IDS, ZONE_IDS, allPanels, defaultLayoutId, designPanels, getStyle, layoutsFor, type PanelId, type PlacementZone } from "./catalogue";
 import { HEX_RE } from "./colour";
 import { METHOD_IDS } from "./decoration";
 
-export const DESIGN_SCHEMA_VERSION = 2;
+export const DESIGN_SCHEMA_VERSION = 3;
 
 const hex = z.string().regex(HEX_RE, "Use a 6-digit hex colour like #13294B").transform((s) => s.toUpperCase());
 const shortText = (max: number) => z.string().trim().max(max);
 
 export const FONT_IDS = ["block", "varsity", "serif", "script"] as const;
+/** A personalised text decoration is a placeholder: each roster row's name or number replaces it. */
+export const PERSONALISE_IDS = ["none", "name", "number"] as const;
+export const ROSTER_MAX = 300;
 
 export const decorationSchema = z
   .object({
@@ -26,17 +29,31 @@ export const decorationSchema = z
     colour: hex.default("#FFFFFF"),
     widthMm: z.number().int().min(10).max(400),
     heightMm: z.number().int().min(10).max(400),
+    /** Position inside the zone, mm from the zone's default spot (x to the viewer's right, y downwards). */
+    offsetXMm: z.number().int().min(-400).max(400).default(0),
+    offsetYMm: z.number().int().min(-400).max(400).default(0),
+    personalise: z.enum(PERSONALISE_IDS).default("none"),
   })
   .superRefine((d, ctx) => {
     if (d.kind === "logo" && !d.artworkId) ctx.addIssue({ code: "custom", path: ["artworkId"], message: "Logo decorations need an uploaded original artwork file" });
+    if (d.kind === "logo" && d.personalise !== "none") ctx.addIssue({ code: "custom", path: ["personalise"], message: "Only text can be personalised" });
     if (d.kind === "text" && !d.text) ctx.addIssue({ code: "custom", path: ["text"], message: "Text decorations need text" });
   });
 export type Decoration = z.infer<typeof decorationSchema>;
+
+export const rosterRowSchema = z.object({
+  name: shortText(24).default(""),
+  number: shortText(4).default(""),
+  size: z.enum(SIZES),
+  qty: z.number().int().min(1).max(50).default(1),
+});
+export type RosterRow = z.infer<typeof rosterRowSchema>;
 
 export const designConfigSchema = z.object({
   schemaVersion: z.literal(DESIGN_SCHEMA_VERSION),
   styleId: z.enum(STYLE_IDS),
   variantId: z.string().max(40).nullable().default(null),
+  layoutId: z.string().max(40).default("solid"),
   name: shortText(80).min(1, "Give the design a name"),
   colours: z.partialRecord(z.enum(PANEL_IDS), hex),
   fabric: z.object({ gsm: z.number().int().min(0).max(800), composition: shortText(120).min(1) }),
@@ -52,6 +69,8 @@ export const designConfigSchema = z.object({
     /** measure key -> size -> value in cm. Only edited cells are stored. */
     overrides: z.record(z.string().max(40), z.partialRecord(z.enum(SIZES), z.number().min(1).max(200))).default({}),
   }),
+  /** Per-person names, numbers and sizes for a team order. Only what is printed on the garment. */
+  roster: z.array(rosterRowSchema).max(ROSTER_MAX).default([]),
 });
 export type DesignConfig = z.infer<typeof designConfigSchema>;
 
@@ -70,6 +89,11 @@ const MIGRATIONS: Record<number, (raw: Raw) => Raw> = {
     decorations: raw.decorations ?? [],
     sizeChart: {},
   }),
+  // v2 had one fixed panel layout per style, decorations fixed in their zone and no roster.
+  2: (raw) => {
+    const style = getStyle(String(raw.styleId));
+    return { ...raw, schemaVersion: 3, layoutId: style ? defaultLayoutId(style) : "solid", roster: [] };
+  },
 };
 
 export class DesignConfigError extends Error {
@@ -102,7 +126,9 @@ export function parseDesignConfig(raw: unknown): DesignConfig {
   const style = CATALOGUE[cfg.styleId];
   const issues: string[] = [];
   if (cfg.variantId && !style.variants.some((v) => v.id === cfg.variantId)) issues.push(`variantId: ${style.name} has no "${cfg.variantId}" variant`);
-  const panelIds = new Set<PanelId>(style.panels.map((p) => p.id));
+  if (layoutsFor(style).length ? !layoutsFor(style).some((l) => l.id === cfg.layoutId) : cfg.layoutId !== "solid") issues.push(`layoutId: ${style.name} has no "${cfg.layoutId}" layout`);
+  // Colours of panels the current layout hides are kept, so switching layouts back restores them.
+  const panelIds = new Set<PanelId>(allPanels(style).map((p) => p.id));
   for (const key of Object.keys(cfg.colours) as PanelId[]) if (!panelIds.has(key)) issues.push(`colours.${key}: ${style.name} has no such panel`);
   if (!style.gsmOptions.includes(cfg.fabric.gsm)) issues.push(`fabric.gsm: choose one of ${style.gsmOptions.join(", ")}`);
   const measureKeys = new Set(style.measures.map((m) => m.key));
@@ -114,7 +140,13 @@ export function parseDesignConfig(raw: unknown): DesignConfig {
     if (usedZones.has(d.zoneId)) issues.push(`decorations: only one decoration per zone (${z.label})`);
     usedZones.add(d.zoneId);
     if (d.widthMm > z.maxWidthMm || d.heightMm > z.maxHeightMm) issues.push(`decorations: ${z.label} is limited to ${z.maxWidthMm} x ${z.maxHeightMm} mm`);
+    else {
+      const o = clampOffset(z, d, d.offsetXMm, d.offsetYMm);
+      if (o.x !== d.offsetXMm || o.y !== d.offsetYMm) issues.push(`decorations: ${z.label} artwork is placed outside the zone`);
+    }
   }
+  const sizes = new Set<string>(style.shape.kind === "beanie" ? ["M"] : SIZES);
+  if (cfg.roster.some((r) => !sizes.has(r.size))) issues.push(`roster: ${style.name} is one size`);
   if (issues.length) throw new DesignConfigError("Invalid design", issues);
   return cfg;
 }
@@ -125,17 +157,49 @@ export function defaultDesignConfig(styleId: string): DesignConfig {
     schemaVersion: DESIGN_SCHEMA_VERSION,
     styleId: style.id,
     variantId: style.variants[0]?.id ?? null,
+    layoutId: defaultLayoutId(style),
     name: `Society ${style.name}`,
-    colours: Object.fromEntries(style.panels.map((p) => [p.id, p.defaultHex])),
+    colours: Object.fromEntries(designPanels(style, defaultLayoutId(style)).map((p) => [p.id, p.defaultHex])),
     fabric: { gsm: style.defaultGsm, composition: style.compositions[0] },
     trims: { neckLabel: "", careLabel: "", hangTag: "", notes: "" },
     decorations: [],
     sizeChart: { unit: "cm", overrides: {} },
+    roster: [],
   };
+}
+
+/** Zones where artwork hangs from the top edge; the rest centre it vertically. */
+export function topAligned(zoneId: string): boolean {
+  return zoneId === "centre-chest" || zoneId === "full-back" || zoneId.endsWith("sleeve");
+}
+
+/** Keeps a decoration of the given size fully inside its zone. */
+export function clampOffset(zone: PlacementZone, size: { widthMm: number; heightMm: number }, x: number, y: number): { x: number; y: number } {
+  const mx = Math.max(0, Math.floor((zone.maxWidthMm - size.widthMm) / 2));
+  const free = Math.max(0, zone.maxHeightMm - size.heightMm);
+  const [y0, y1] = topAligned(zone.id) ? [0, free] : [-Math.floor(free / 2), Math.floor(free / 2)];
+  const c = (v: number, lo: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, v))) || 0;
+  return { x: c(x, -mx, mx), y: c(y, y0, y1) };
+}
+
+/** The design as one roster member will receive it: personalised text swapped for their name or number. */
+export function personalisedConfig(cfg: DesignConfig, row: RosterRow | null | undefined): DesignConfig {
+  if (!row) return cfg;
+  return {
+    ...cfg,
+    decorations: cfg.decorations.map((d) => {
+      const text = d.personalise === "name" ? row.name : d.personalise === "number" ? row.number : "";
+      return text ? { ...d, text } : d;
+    }),
+  };
+}
+
+export function rosterUnits(cfg: DesignConfig): number {
+  return cfg.roster.reduce((n, r) => n + r.qty, 0);
 }
 
 /** Colour of a panel with the catalogue default as fallback. */
 export function panelColour(cfg: DesignConfig, panel: PanelId): string {
   const style = CATALOGUE[cfg.styleId];
-  return cfg.colours[panel] ?? style.panels.find((p) => p.id === panel)?.defaultHex ?? cfg.colours.body ?? style.panels[0].defaultHex;
+  return cfg.colours[panel] ?? allPanels(style).find((p) => p.id === panel)?.defaultHex ?? cfg.colours.body ?? style.panels[0].defaultHex;
 }

@@ -104,3 +104,14 @@ closed (so the quantity and amounts are final), and the deposit cannot be record
   migration, token hashing/expiry, CSV escaping.
 - `npm run test:e2e`: customise → save → tech pack PDF; mock checkout fills MOQ and updates the ledger; supplier
   quote and milestone updates. Runs at 1440px and 390px, saves screenshots, fails on any `console.error`.
+
+## Kit designer (hoodie, quarter zip, retro quarter zip)
+
+The first subset of styles has the full kit-designer flow. Other styles keep one layout but share the placement and team-sheet features.
+
+- **Panel layouts:** ten pre-drawn colour-block layouts per style (`LAYOUTS` in `domain/catalogue.ts`). A layout adds bands, a yoke or side panels; each is its own panel in Colours. One data definition drives the 2D flat, the 3D model and the tech pack.
+- **Stock colours:** the palette is a stock list with `MS-nn` codes (`STOCK_COLOURS` in `domain/colour.ts`). A custom hex is still allowed and is flagged as dyed to order.
+- **Placement:** logos and text can be dragged inside their print zone on the 3D model or the 2D flat, or moved with the align and nudge buttons. The offset is stored in mm and printed on the tech pack.
+- **Team sheet:** a text decoration can be set to each person's name or number. The roster (name, number, size, quantity) is typed in or uploaded as CSV, previews per person, and prints as its own tech-pack page. Store only what is printed on the garment: the roster is part of the design the factory sees.
+
+Design configs are now schema version 3; version 2 designs are upgraded on load.

@@ -4,7 +4,8 @@
  * Coordinates are millimetres at size M: x = 0 on the centre line, y = 0 at the high point shoulder, y grows downwards.
  * Paths only use absolute M/L/Q/C/Z commands so pdf-lib can draw them unchanged.
  */
-import { resolveShape, type BeanieShape, type GarmentStyle, type PanelId, type PlacementZone, type TopShape, type ZoneId } from "./catalogue";
+import { SLEEVE_BAND_OFFSET_MM, getLayout, resolveShape, type BeanieShape, type GarmentLayout, type GarmentStyle, type PanelId, type PlacementZone, type TopShape, type ZoneId } from "./catalogue";
+import { clampOffset, topAligned } from "./schema";
 
 export type FlatView = "front" | "back" | "left" | "right";
 
@@ -65,7 +66,7 @@ function topGeometry(s: TopShape) {
   return { w, nw, frontNeck, dir, S, A, T, B, hasCuff, hasHem, hemTop, short };
 }
 
-function topFrontBack(s: TopShape, view: "front" | "back"): FlatPart[] {
+function topFrontBack(s: TopShape, view: "front" | "back", layout: GarmentLayout | null): FlatPart[] {
   const g = topGeometry(s);
   const { w, nw, S, A, T, B, dir, hemTop } = g;
   const nd = view === "front" ? g.frontNeck : 20;
@@ -80,6 +81,27 @@ function topFrontBack(s: TopShape, view: "front" | "back"): FlatPart[] {
   }
 
   parts.push(fill("body", `M ${-nw},0 L ${-S[0]},${S[1]} L ${-w},${A[1]} L ${-w},${hemTop} L ${w},${hemTop} L ${w},${A[1]} L ${S[0]},${S[1]} L ${nw},0 ${neck}`));
+
+  const edge = (y: number) => (y >= A[1] ? w : S[0] + ((w - S[0]) * (y - S[1])) / (A[1] - S[1]));
+  for (const b of layout?.bands ?? []) {
+    if (b.on !== "sleeves") {
+      const y0 = Math.max(S[1] + 5, b.y0), y1 = Math.min(hemTop, b.y1);
+      const right: Pt[] = [[edge(y0), y0], ...(y0 < A[1] && y1 > A[1] ? [[w, A[1]] as Pt] : []), [edge(y1), y1]];
+      if (y1 > y0) parts.push(fill(b.panel, poly([...right, ...mirror(right).reverse()])));
+    }
+    if (b.on !== "body" && !g.short) {
+      const len = Math.hypot(T[0] - S[0], T[1] - S[1]);
+      const t0 = Math.max(0, b.y0 - SLEEVE_BAND_OFFSET_MM), t1 = Math.min(len, b.y1 - SLEEVE_BAND_OFFSET_MM);
+      const at = (t: number): [Pt, Pt] => [[S[0] + dir[0] * t, S[1] + dir[1] * t], [A[0] + ((B[0] - A[0]) * t) / len, A[1] + ((B[1] - A[1]) * t) / len]];
+      const [a0, b0] = at(t0), [a1, b1] = at(t1);
+      const q: Pt[] = [a0, a1, b1, b0];
+      if (t1 > t0) parts.push(fill(b.panel, poly(q)), fill(b.panel, poly(mirror(q))));
+    }
+  }
+  if (layout?.sides) {
+    const side: Pt[] = [[w - 44, A[1]], [w, A[1]], [w, hemTop], [w - 44, hemTop]];
+    parts.push(fill("side", poly(side)), fill("side", poly(mirror(side))));
+  }
 
   if (s.colourBlock) {
     const yokeY = 205;
@@ -138,7 +160,7 @@ function topFrontBack(s: TopShape, view: "front" | "back"): FlatPart[] {
   return parts;
 }
 
-function topSide(s: TopShape): FlatPart[] {
+function topSide(s: TopShape, layout: GarmentLayout | null): FlatPart[] {
   const g = topGeometry(s);
   const half = Math.round(s.chestMm * 0.3);
   const { hemTop } = g;
@@ -148,11 +170,21 @@ function topSide(s: TopShape): FlatPart[] {
     parts.push(fill("yoke", `M -60,20 L 60,20 Q ${half - 6},60 ${half - 2},205 L ${-half + 2},205 Q ${-half + 6},60 -60,20 Z`));
     parts.push(stroke("piping", line([-half + 2, 205], [half - 2, 205]), 7));
   }
+  for (const b of layout?.bands ?? []) {
+    const y0 = Math.max(180, b.y0), y1 = Math.min(hemTop, b.y1);
+    if (b.on !== "sleeves" && y1 > y0) parts.push(fill(b.panel, poly([[-half + 5, y0], [half - 5, y0], [half - 5, y1], [-half + 5, y1]])));
+  }
+  if (layout?.sides) parts.push(fill("side", poly([[-44, 250], [44, 250], [44, hemTop], [-44, hemTop]])));
   if (g.hasHem) parts.push(fill("rib", poly([[-half + 12, hemTop], [half - 12, hemTop], [half - 16, s.lengthMm], [-half + 16, s.lengthMm]])));
   const sleeveLen = s.sleeveMm - (g.hasCuff ? RIB : 0);
   const cw = g.short ? 92 : g.hasCuff ? 52 : 60;
   const top = 38;
   parts.push(fill("sleeves", poly([[-88, top], [88, top], [cw, top + sleeveLen], [-cw, top + sleeveLen]])));
+  for (const b of layout?.bands ?? []) {
+    const t0 = Math.max(0, b.y0 - SLEEVE_BAND_OFFSET_MM), t1 = Math.min(sleeveLen, b.y1 - SLEEVE_BAND_OFFSET_MM);
+    const hw = (t: number) => 88 + ((cw - 88) * t) / sleeveLen;
+    if (b.on !== "body" && !g.short && t1 > t0) parts.push(fill(b.panel, poly([[-hw(t0), top + t0], [hw(t0), top + t0], [hw(t1), top + t1], [-hw(t1), top + t1]])));
+  }
   if (g.hasCuff) parts.push(fill("rib", poly([[-cw, top + sleeveLen], [cw, top + sleeveLen], [cw - 3, top + sleeveLen + RIB], [-cw + 3, top + sleeveLen + RIB]])));
   if (s.neck === "hood") parts.push(fill("hood", "M -62,22 C -215,-30 -170,-225 -10,-205 C 95,-195 112,-55 62,22 Z"));
   else if (s.neck === "crew") parts.push(fill("collar", poly([[-62, 6], [62, 6], [62, 22], [-62, 22]])));
@@ -193,9 +225,10 @@ function zoneRect(style: GarmentStyle, z: PlacementZone, view: FlatView): Omit<F
   return at[z.id]?.[view] ?? null;
 }
 
-export function buildFlat(style: GarmentStyle, variantId: string | null | undefined, view: FlatView): Flat {
-  const shape = resolveShape(style, variantId);
-  const parts = shape.kind === "beanie" ? beanieParts(shape) : view === "front" || view === "back" ? topFrontBack(shape, view) : topSide(shape);
+export function buildFlat(style: GarmentStyle, variantId: string | null | undefined, view: FlatView, layoutId?: string | null): Flat {
+  const shape = resolveShape(style, variantId, layoutId);
+  const layout = getLayout(style, layoutId);
+  const parts = shape.kind === "beanie" ? beanieParts(shape) : view === "front" || view === "back" ? topFrontBack(shape, view, layout) : topSide(shape, layout);
   const zones: FlatZone[] = [];
   for (const z of style.zones) {
     const rect = zoneRect(style, z, view);
@@ -205,12 +238,12 @@ export function buildFlat(style: GarmentStyle, variantId: string | null | undefi
   return { view, parts, zones, bounds };
 }
 
-/** Where a decoration of the given size sits inside its zone: centred horizontally, top-aligned on large zones. */
-export function decorationRect(fz: FlatZone, widthMm: number, heightMm: number) {
-  const w = Math.min(widthMm, fz.w);
-  const h = Math.min(heightMm, fz.h);
-  const topAligned = fz.zone.id === "centre-chest" || fz.zone.id === "full-back" || fz.zone.id.endsWith("sleeve");
-  return { x: r(fz.x + (fz.w - w) / 2), y: r(topAligned ? fz.y : fz.y + (fz.h - h) / 2), w, h };
+/** Where a decoration sits inside its zone: centred (top-aligned on large zones), then moved by its offset. */
+export function decorationRect(fz: FlatZone, d: { widthMm: number; heightMm: number; offsetXMm?: number; offsetYMm?: number }) {
+  const w = Math.min(d.widthMm, fz.w);
+  const h = Math.min(d.heightMm, fz.h);
+  const o = clampOffset(fz.zone, { widthMm: w, heightMm: h }, d.offsetXMm ?? 0, d.offsetYMm ?? 0);
+  return { x: r(fz.x + (fz.w - w) / 2 + o.x), y: r((topAligned(fz.zone.id) ? fz.y : fz.y + (fz.h - h) / 2) + o.y), w, h };
 }
 
 export const FLAT_VIEW_LABEL: Record<FlatView, string> = { front: "Front", back: "Back", left: "Left side", right: "Right side" };

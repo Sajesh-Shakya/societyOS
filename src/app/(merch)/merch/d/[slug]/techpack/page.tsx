@@ -74,6 +74,19 @@ export default async function TechPackPrint({ params, searchParams }: { params: 
         )}
       </section>
 
+      {pack.roster.length > 0 && (
+        <section className="mt-4">
+          <h2 className="text-base font-bold">Team sheet (names & numbers)</h2>
+          <p className="mt-1 text-xs text-mute">{pack.rosterNote}</p>
+          <table className="mt-2 w-full border-collapse" data-testid="techpack-roster">
+            <thead><tr>{["#", "Name", "Number", "Size", "Qty"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+            <tbody>
+              {pack.roster.map((r, i) => <tr key={i}><td className={td}>{i + 1}</td><td className={td}>{r.name}</td><td className={td}>{r.number}</td><td className={td}>{r.size}</td><td className={td}>{r.qty}</td></tr>)}
+            </tbody>
+          </table>
+        </section>
+      )}
+
       <section className="mt-4 break-inside-avoid">
         <h2 className="text-base font-bold">Size chart ({unit})</h2>
         <div className="overflow-x-auto">

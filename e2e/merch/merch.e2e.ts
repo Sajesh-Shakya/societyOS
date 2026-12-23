@@ -27,6 +27,7 @@ test("customise a hoodie, save a version and export the tech pack", async ({ pag
 
   await page.goto("/merch/studio?style=hoodie");
   await page.getByLabel("Design name").fill("E2E Hockey Hoodie");
+  await page.getByRole("button", { name: /Hoops/ }).click();
   await page.getByRole("tab", { name: "Colours" }).click();
   await page.getByRole("button", { name: /^Scarlet/ }).click();
   await expect(page.getByTestId("pantone")).toContainText("186 C");
@@ -35,6 +36,16 @@ test("customise a hoodie, save a version and export the tech pack", async ({ pag
   await page.getByRole("button", { name: "Add text" }).click();
   await page.getByLabel(/^Text/).fill("ICHC 27");
   await page.getByLabel("Method").selectOption("chenille-patch");
+  await page.getByLabel("Personalisation").selectOption("name");
+  await page.getByRole("button", { name: "Bottom", exact: true }).click();
+  await page.getByRole("button", { name: "Nudge left 5 mm" }).click();
+  await expect(page.getByTestId("deco-offset")).toContainText("Moved 5 mm left, 300 mm down");
+  await page.getByRole("tab", { name: "Team sheet" }).click();
+  await expect(page.getByTestId("personalised-summary")).toContainText("name on full back");
+  await page.getByTestId("roster-file").setInputFiles({ name: "team.csv", mimeType: "text/csv", buffer: Buffer.from("Name,Number,Size,Qty\nOKAFOR,7,M,2\nLindqvist,10,XL,1\nNo Size,3,,1\n") });
+  await expect(page.getByTestId("roster-total")).toContainText("3 garments");
+  await page.getByRole("button", { name: "Add person" }).click();
+  await page.getByLabel("Name 3").fill("Reyes");
   await page.getByRole("tab", { name: "Sizes" }).click();
   await page.getByRole("button", { name: "in", exact: true }).click();
   await expect(page.getByLabel("Chest width (pit to pit) M")).toHaveValue("23.2");
@@ -57,6 +68,9 @@ test("customise a hoodie, save a version and export the tech pack", async ({ pag
   await expect(page.getByRole("heading", { name: "Bill of materials" })).toBeVisible();
   await expect(page.getByText("256 x 80 mm").first()).toBeVisible();
   await expect(page.getByText(/EU REX system is not used/)).toBeVisible();
+  await expect(page.getByText(/Hoops: cut-and-sew panels/)).toBeVisible();
+  await expect(page.getByTestId("techpack-roster")).toContainText("Lindqvist");
+  await expect(page.getByText(/Individual name per garment/)).toBeVisible();
   await shot(page, "03-techpack");
 
   await page.goto(`/merch/d/${slug}`);

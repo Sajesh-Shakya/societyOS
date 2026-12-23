@@ -6,7 +6,7 @@ import type { ViewId } from "../domain/catalogue";
 import type { FlatView } from "../domain/flats";
 import type { DesignConfig } from "../domain/schema";
 import { FlatSvg } from "./FlatSvg";
-import { cx, type ArtworkSources } from "./shared";
+import { cx, type ArtworkSources, type DragTarget } from "./shared";
 
 // three.js + R3F are fetched only in the browser, only when 3D is actually shown.
 const Garment3D = dynamic(() => import("./Garment3D"), {
@@ -41,10 +41,10 @@ const VIEWS: { id: ViewId; label: string }[] = [
 ];
 const flatViewFor = (v: ViewId): FlatView => (v === "collar" ? "back" : v);
 
-interface Props { config: DesignConfig; artwork: ArtworkSources; view: ViewId; onView: (v: ViewId) => void; activeZone?: string | null; className?: string }
+interface Props { config: DesignConfig; artwork: ArtworkSources; view: ViewId; onView: (v: ViewId) => void; activeZone?: string | null; className?: string; drag?: DragTarget | null }
 
 /** 3D preview with camera presets, and the 2D flat as an explicit toggle and automatic low-GPU fallback. */
-export function GarmentViewer({ config, artwork, view, onView, activeZone, className }: Props) {
+export function GarmentViewer({ config, artwork, view, onView, activeZone, className, drag = null }: Props) {
   const [mode, setMode] = useState<"3d" | "2d">("2d");
   const [gpu, setGpu] = useState<boolean | null>(null);
   useEffect(() => {
@@ -61,10 +61,10 @@ export function GarmentViewer({ config, artwork, view, onView, activeZone, class
       <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl border border-line bg-gradient-to-b from-white to-wash" data-viewer-mode={mode}>
         {mode === "3d" ? (
           <Boundary onError={fail}>
-            <Garment3D config={config} view={view} artwork={artwork} onLost={fail} />
+            <Garment3D config={config} view={view} artwork={artwork} onLost={fail} drag={drag} />
           </Boundary>
         ) : (
-          <FlatSvg config={config} view={flatViewFor(view)} artwork={artwork} activeZone={activeZone} className="h-full w-full p-3" />
+          <FlatSvg config={config} view={flatViewFor(view)} artwork={artwork} activeZone={activeZone} drag={drag} className="h-full w-full p-3" />
         )}
         <div className="absolute right-2 top-2 flex rounded-lg border border-line bg-white p-0.5 text-xs font-semibold shadow-sm">
           {(["3d", "2d"] as const).map((m) => (

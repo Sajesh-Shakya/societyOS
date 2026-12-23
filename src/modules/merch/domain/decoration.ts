@@ -22,14 +22,18 @@ export const METHODS: Record<MethodId, DecorationMethod> = {
   "chenille-patch": { id: "chenille-patch", label: "Chenille patch", note: "Varsity letter patch with felt backing, sewn on.", setupPence: 3000, unitPence: 320, perCm2Pence: 2.2 },
 };
 
-export interface DecorationCostInput { method: MethodId; widthMm: number; heightMm: number }
+/** Extra factory cost per garment for setting an individual name or number instead of a repeat. */
+export const PERSONALISE_UNIT_PENCE = 120;
+
+export interface DecorationCostInput { method: MethodId; widthMm: number; heightMm: number; personalise?: string }
 
 /** Indicative cost of one decoration per garment at a given order quantity, pence (setup amortised over qty). */
 export function decorationUnitCostPence(d: DecorationCostInput, qty: number): number {
   const m = METHODS[d.method];
   const areaCm2 = (d.widthMm * d.heightMm) / 100;
   const q = Math.max(1, Math.floor(qty));
-  return Math.round(m.unitPence + m.perCm2Pence * areaCm2 + m.setupPence / q);
+  const personal = d.personalise && d.personalise !== "none" ? PERSONALISE_UNIT_PENCE : 0;
+  return Math.round(m.unitPence + m.perCm2Pence * areaCm2 + m.setupPence / q + personal);
 }
 
 export function decorationsUnitCostPence(decorations: DecorationCostInput[], qty: number): number {

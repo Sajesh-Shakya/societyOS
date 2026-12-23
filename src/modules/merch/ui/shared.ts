@@ -1,4 +1,8 @@
+import type { PlacementZone } from "../domain/catalogue";
 import type { Decoration } from "../domain/schema";
+
+/** The print zone being edited; dragging inside it reports a new offset in mm. */
+export interface DragTarget { zone: PlacementZone; onMove: (offsetXMm: number, offsetYMm: number) => void }
 
 export const FONT_STACK: Record<Decoration["font"], string> = {
   block: "'Arial Black', Impact, 'Helvetica Neue', Arial, sans-serif",

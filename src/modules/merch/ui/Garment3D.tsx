@@ -6,13 +6,13 @@
  * Units are metres. The surfaces come from garment-geometry.ts, sized from the catalogue shape.
  */
 import { OrbitControls } from "@react-three/drei";
-import { Canvas, useThree } from "@react-three/fiber";
+import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { CATALOGUE, resolveShape, type BeanieShape, type PanelId, type TopShape, type ViewId } from "../domain/catalogue";
+import { CATALOGUE, SLEEVE_BAND_OFFSET_MM, getLayout, resolveShape, type BeanieShape, type PanelId, type TopShape, type ViewId } from "../domain/catalogue";
 import { buildBeanie, buildTop } from "./garment-geometry";
-import { panelColour, type Decoration, type DesignConfig } from "../domain/schema";
-import { FONT_STACK, type ArtworkSources } from "./shared";
+import { clampOffset, panelColour, topAligned, type Decoration, type DesignConfig } from "../domain/schema";
+import { FONT_STACK, type ArtworkSources, type DragTarget } from "./shared";
 
 const mm = (v: number) => v / 1000;
 const { lerp, smoothstep } = THREE.MathUtils;
@@ -113,10 +113,40 @@ function Print({ d, src, build }: { d: Decoration; src?: string; build: (lift: n
   useEffect(() => () => tex.dispose(), [tex]);
   const raised = RAISED.has(d.method);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const { geo } = useGeo(() => ({ geo: build(raised ? 0.0045 : 0.002) }), [d.widthMm, d.heightMm, raised, build]);
+  const { geo } = useGeo(() => ({ geo: build(raised ? 0.0045 : 0.002) }), [raised, build]);
   return (
     <mesh geometry={geo} renderOrder={2}>
       <meshStandardMaterial map={tex} transparent alphaTest={0.05} roughness={raised ? 0.75 : 0.95} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-4} />
+    </mesh>
+  );
+}
+
+/**
+ * Invisible sheet over the active print zone. Dragging on it moves the decoration: the hit point's
+ * UV is the position inside the zone, so the artwork follows the pointer across the curved surface.
+ */
+function ZoneDrag({ d, target, build }: { d: Decoration; target: DragTarget; build: (lift: number) => THREE.BufferGeometry }) {
+  const controls = useThree((s) => s.controls) as { enabled: boolean } | null;
+  const dragging = useRef(false);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const { geo } = useGeo(() => ({ geo: build(0.006) }), [build]);
+  const move = (e: ThreeEvent<PointerEvent>) => {
+    if (!dragging.current || !e.uv) return;
+    const { zone } = target;
+    const cx = e.uv.x * zone.maxWidthMm, cy = (1 - e.uv.y) * zone.maxHeightMm;
+    const o = clampOffset(zone, d, cx - zone.maxWidthMm / 2, topAligned(zone.id) ? cy - d.heightMm / 2 : cy - zone.maxHeightMm / 2);
+    if (o.x !== d.offsetXMm || o.y !== d.offsetYMm) target.onMove(o.x, o.y);
+  };
+  const end = (e: ThreeEvent<PointerEvent>) => {
+    dragging.current = false;
+    if (controls) controls.enabled = true;
+    (e.target as Element).releasePointerCapture?.(e.pointerId);
+  };
+  return (
+    <mesh geometry={geo} renderOrder={3}
+      onPointerDown={(e) => { e.stopPropagation(); dragging.current = true; if (controls) controls.enabled = false; (e.target as Element).setPointerCapture?.(e.pointerId); move(e); }}
+      onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
+      <meshBasicMaterial color="#ffffff" transparent opacity={0.14} depthWrite={false} side={THREE.DoubleSide} />
     </mesh>
   );
 }
@@ -125,7 +155,7 @@ function Metal({ colour }: { colour: string }) {
   return <meshStandardMaterial color={colour} roughness={0.35} metalness={0.75} />;
 }
 
-function Top({ shape, config, artwork, maps }: { shape: TopShape; config: DesignConfig; artwork: ArtworkSources; maps: Record<Weave, THREE.Texture> }) {
+function Top({ shape, config, artwork, maps, drag }: { shape: TopShape; config: DesignConfig; artwork: ArtworkSources; maps: Record<Weave, THREE.Texture>; drag?: DragTarget | null }) {
   const c = (p: PanelId) => panelColour(config, p);
   const shapeKey = JSON.stringify(shape);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -188,6 +218,26 @@ function Top({ shape, config, artwork, maps }: { shape: TopShape; config: Design
     };
   }, [m]);
 
+  const layout = getLayout(CATALOGUE[config.styleId], config.layoutId);
+  const bands = useGeo(() => {
+    const out: Record<string, THREE.BufferGeometry> = {};
+    const fabricEnd = m.sleeveLen - m.cuff;
+    (layout?.bands ?? []).forEach((b, i) => {
+      const lift = 0.0012 + i * 0.0003;
+      if (b.on !== "sleeves") out[`${i}:${b.panel}:body`] = m.loft(-b.y0 / 1000, Math.max(bodyEnd, -b.y1 / 1000), 4, lift);
+      const t0 = Math.max(0, (b.y0 - SLEEVE_BAND_OFFSET_MM) / 1000), t1 = Math.min(fabricEnd, (b.y1 - SLEEVE_BAND_OFFSET_MM) / 1000);
+      if (b.on !== "body" && !m.short && t1 > t0) {
+        out[`${i}:${b.panel}:l`] = m.sleeve(1, t0, t1, 4, lift);
+        out[`${i}:${b.panel}:r`] = m.sleeve(-1, t0, t1, 4, lift);
+      }
+    });
+    if (layout?.sides) {
+      out["s:side:l"] = m.arc(-0.215, bodyEnd, 24, 0, 0.36, 0.0012);
+      out["s:side:r"] = m.arc(-0.215, bodyEnd, 24, Math.PI, 0.36, 0.0012);
+    }
+    return out;
+  }, [m, layout]);
+
   const teeth = useMemo(() => {
     const t = greyTexture(8, (_x, y) => (y % 4 < 2 ? 235 : 70));
     t.repeat.set(1, (zipTop - zipBottom) / 0.012);
@@ -195,30 +245,39 @@ function Top({ shape, config, artwork, maps }: { shape: TopShape; config: Design
   }, [zipTop, zipBottom]);
   useEffect(() => () => teeth.dispose(), [teeth]);
 
-  const deco = (zone: string) => config.decorations.find((d) => d.zoneId === zone);
   const src = (d?: Decoration) => (d?.artworkId ? artwork[d.artworkId] : undefined);
-  const lc = deco("left-chest"), cc = deco("centre-chest"), fb = deco("full-back"), hc = deco("hood-collar");
-  const onBody = (side: 1 | -1, cx: number, top: (h: number) => number) => (d: Decoration) => (lift: number) => {
-    const w = mm(d.widthMm), h = mm(d.heightMm), t = top(h);
-    return m.patch(side, (u, v) => [cx + (u - 0.5) * w, lerp(t - h, t, v)], lift, 24, 16, true);
+  // A Box is a decoration or a whole zone: the same builders place both, so the drag sheet lines up with the print.
+  type Box = { widthMm: number; heightMm: number; offsetXMm?: number; offsetYMm?: number };
+  const onBody = (side: 1 | -1, cx: number, top: (h: number) => number) => (d: Box) => (lift: number) => {
+    const w = mm(d.widthMm), h = mm(d.heightMm), t = top(h) - mm(d.offsetYMm ?? 0), x = cx + side * mm(d.offsetXMm ?? 0);
+    return m.patch(side, (u, v) => [x + (u - 0.5) * w, lerp(t - h, t, v)], lift, 24, 16, true);
   };
-  const onSleeve = (side: 1 | -1) => (d: Decoration) => (lift: number) => {
+  const onSleeve = (side: 1 | -1, zoneH: number) => (d: Box) => (lift: number) => {
     const h = mm(d.heightMm);
-    const t0 = Math.max(0.01, Math.min(0.12, m.sleeveLen - m.cuff - h - 0.01));
-    return m.sleevePatch(side, t0, t0 + h, mm(d.widthMm) / 2 / m.sleeveRadius(t0 + h / 2), lift);
+    // Anchored on the zone height so moving or resizing the artwork never shifts the zone itself.
+    const t0 = Math.max(0.01, Math.min(0.12, m.sleeveLen - m.cuff - mm(zoneH) - 0.01)) + mm(d.offsetYMm ?? 0);
+    const r = m.sleeveRadius(t0 + h / 2);
+    return m.sleevePatch(side, t0, t0 + h, mm(d.widthMm) / 2 / r, lift, mm(d.offsetXMm ?? 0) / r);
   };
-  const builders = useMemo(() => ({
-    lc: lc && onBody(1, Math.min(0.095, m.W * 0.5), (h) => -0.19 + h / 2)(lc),
-    cc: cc && onBody(1, 0, () => m.frontNeck - 0.11)(cc),
-    fb: fb && onBody(-1, 0, () => -0.102 - (hood ? 0.03 : 0))(fb),
-    hc: hc && (hood ? (lift: number) => m.hoodPatch(mm(hc.widthMm), mm(hc.heightMm), lift) : onBody(-1, 0, () => -0.035)(hc)),
+  const zones = CATALOGUE[config.styleId].zones;
+  const zoneOf = (id: string) => zones.find((z) => z.id === id)!;
+  const place: Record<string, (d: Box) => (lift: number) => THREE.BufferGeometry> = {
+    "left-chest": onBody(1, Math.min(0.095, m.W * 0.5), (h) => -0.19 + h / 2),
+    "centre-chest": onBody(1, 0, () => m.frontNeck - 0.11),
+    "full-back": onBody(-1, 0, () => -0.102 - (hood ? 0.03 : 0)),
+    "hood-collar": (d) => hood
+      ? (lift: number) => m.hoodPatch(mm(d.widthMm), mm(d.heightMm), lift, mm(d.offsetXMm ?? 0), mm(d.offsetYMm ?? 0) - mm(zoneOf("hood-collar").maxHeightMm - d.heightMm) / 2)
+      : onBody(-1, 0, (h) => -0.035 - mm(zoneOf("hood-collar").maxHeightMm) / 2 + h / 2)(d),
+    "left-sleeve": onSleeve(1, zoneOf("left-sleeve").maxHeightMm),
+    "right-sleeve": onSleeve(-1, zoneOf("right-sleeve").maxHeightMm),
+  };
+  const prints = useMemo(() => config.decorations.flatMap((d) => (place[d.zoneId] ? [{ d, build: place[d.zoneId](d) }] : [])),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [m, lc, cc, fb, hc, hood]);
-  const sleeveBuilders = useMemo(() => ([1, -1] as const).map((side) => {
-    const d = config.decorations.find((x) => x.zoneId === (side === 1 ? "left-sleeve" : "right-sleeve"));
-    return d ? { d, build: onSleeve(side)(d) } : null;
+    [m, config.decorations, hood]);
+  const dragD = drag && config.decorations.find((d) => d.zoneId === drag.zone.id);
+  const dragBuild = useMemo(() => (drag && place[drag.zone.id] ? place[drag.zone.id]({ widthMm: drag.zone.maxWidthMm, heightMm: drag.zone.maxHeightMm }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [m, config.decorations]);
+    [m, drag?.zone.id, hood]);
 
   const zipHead = shape.opening !== "none" ? m.point(zipTop - 0.014, 0, 1, 0.007) : null;
   const zipStop = shape.opening === "quarter" ? m.point(zipBottom, 0, 1, 0.006) : null;
@@ -269,11 +328,9 @@ function Top({ shape, config, artwork, maps }: { shape: TopShape; config: Design
       {g.weltL && <mesh geometry={g.weltL}><Fabric colour={c("pocket")} maps={maps} weave={shell} /></mesh>}
       {g.weltR && <mesh geometry={g.weltR}><Fabric colour={c("pocket")} maps={maps} weave={shell} /></mesh>}
 
-      {lc && builders.lc && <Print d={lc} src={src(lc)} build={builders.lc} />}
-      {cc && builders.cc && <Print d={cc} src={src(cc)} build={builders.cc} />}
-      {fb && builders.fb && <Print d={fb} src={src(fb)} build={builders.fb} />}
-      {hc && builders.hc && <Print d={hc} src={src(hc)} build={builders.hc} />}
-      {sleeveBuilders.map((b, i) => b && <Print key={i} d={b.d} src={src(b.d)} build={b.build} />)}
+      {Object.entries(bands).map(([k, geo]) => <mesh key={k} geometry={geo}><Fabric colour={c(k.split(":")[1] as PanelId)} maps={maps} weave={shell} /></mesh>)}
+      {prints.map((p) => <Print key={p.d.id} d={p.d} src={src(p.d)} build={p.build} />)}
+      {drag && dragD && dragBuild && <ZoneDrag d={dragD} target={drag} build={dragBuild} />}
     </group>
   );
 }
@@ -286,8 +343,8 @@ function CuffPatch({ d, src, radius, centreY }: { d: Decoration; src?: string; r
   const arc = Math.min(Math.PI * 0.95, mm(d.widthMm) / radius);
   const r = radius + (RAISED.has(d.method) ? 0.004 : 0.002);
   return (
-    <mesh position={[0, centreY, 0]}>
-      <cylinderGeometry args={[r, r, mm(d.heightMm), 32, 1, true, -arc / 2, arc]} />
+    <mesh position={[0, centreY - mm(d.offsetYMm), 0]}>
+      <cylinderGeometry args={[r, r, mm(d.heightMm), 32, 1, true, -arc / 2 + mm(d.offsetXMm) / radius, arc]} />
       <meshStandardMaterial map={tex} transparent alphaTest={0.05} roughness={0.9} polygonOffset polygonOffsetFactor={-4} />
     </mesh>
   );
@@ -327,7 +384,7 @@ function CameraRig({ view }: { view: ViewId }) {
     controls.current?.update();
     invalidate();
   }, [view, camera, invalidate, aspect]);
-  return <OrbitControls ref={controls} enablePan={false} minDistance={0.8} maxDistance={3.6} minPolarAngle={0.5} maxPolarAngle={2.1} />;
+  return <OrbitControls ref={controls} makeDefault enablePan={false} minDistance={0.8} maxDistance={3.6} minPolarAngle={0.5} maxPolarAngle={2.1} />;
 }
 
 function Redraw({ signal }: { signal: unknown }) {
@@ -336,11 +393,11 @@ function Redraw({ signal }: { signal: unknown }) {
   return null;
 }
 
-export interface Garment3DProps { config: DesignConfig; view: ViewId; artwork: ArtworkSources; onLost?: () => void }
+export interface Garment3DProps { config: DesignConfig; view: ViewId; artwork: ArtworkSources; onLost?: () => void; drag?: DragTarget | null }
 
-function Scene({ config, view, artwork }: Garment3DProps) {
+function Scene({ config, view, artwork, drag }: Garment3DProps) {
   const maps = useFabricMaps();
-  const shape = resolveShape(CATALOGUE[config.styleId], config.variantId);
+  const shape = resolveShape(CATALOGUE[config.styleId], config.variantId, config.layoutId);
   return (
     <>
       <hemisphereLight args={["#ffffff", "#a9adb8", 0.95]} />
@@ -348,7 +405,7 @@ function Scene({ config, view, artwork }: Garment3DProps) {
       <directionalLight position={[-2.2, 0.8, 2]} intensity={0.45} />
       <directionalLight position={[-1.8, 2.4, -3]} intensity={1.7} />
       <directionalLight position={[2.2, 0.6, -2]} intensity={0.4} />
-      {shape.kind === "top" ? <Top shape={shape} config={config} artwork={artwork} maps={maps} /> : <Beanie shape={shape} config={config} artwork={artwork} maps={maps} />}
+      {shape.kind === "top" ? <Top shape={shape} config={config} artwork={artwork} maps={maps} drag={drag} /> : <Beanie shape={shape} config={config} artwork={artwork} maps={maps} />}
       <CameraRig view={view} />
       <Redraw signal={config} />
     </>

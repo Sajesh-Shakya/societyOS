@@ -9,7 +9,7 @@ export type Size = (typeof SIZES)[number];
 export const STYLE_IDS = ["jacket", "hoodie", "quarter-zip", "retro-quarter-zip", "t-shirt", "crewneck", "beanie"] as const;
 export type StyleId = (typeof STYLE_IDS)[number];
 
-export const PANEL_IDS = ["body", "sleeves", "yoke", "collar", "hood", "rib", "piping", "zip", "drawcord", "pocket", "cuff"] as const;
+export const PANEL_IDS = ["body", "sleeves", "yoke", "collar", "hood", "rib", "piping", "zip", "drawcord", "pocket", "cuff", "stripe", "stripe2", "side"] as const;
 export type PanelId = (typeof PANEL_IDS)[number];
 
 export const ZONE_IDS = ["left-chest", "centre-chest", "full-back", "left-sleeve", "right-sleeve", "hood-collar", "beanie-cuff"] as const;
@@ -308,10 +308,76 @@ export function getStyle(id: string): GarmentStyle | null {
 }
 
 /** Shape for a style with the chosen variant's overrides applied. */
-export function resolveShape(style: GarmentStyle, variantId?: string | null): GarmentShape {
+export function resolveShape(style: GarmentStyle, variantId?: string | null, layoutId?: string | null): GarmentShape {
   if (style.shape.kind !== "top") return style.shape;
   const variant = style.variants.find((v) => v.id === variantId) ?? style.variants[0];
-  return variant ? { ...style.shape, ...variant.shape } : style.shape;
+  const layout = getLayout(style, layoutId);
+  return { ...style.shape, ...variant?.shape, ...(layout ? { colourBlock: layout.yoke } : {}) };
+}
+
+/**
+ * Panel layouts: pre-drawn colour-block patterns a designer picks before recolouring each panel.
+ * Band positions are mm below the high point shoulder at size M; sleeve bands sit SLEEVE_BAND_OFFSET_MM
+ * higher along the sleeve so a hoop reads as one line across chest and arms.
+ */
+export interface LayoutBand { panel: PanelId; y0: number; y1: number; on: "body" | "sleeves" | "both" }
+export interface GarmentLayout {
+  id: string;
+  label: string;
+  yoke: boolean;
+  bands: LayoutBand[];
+  /** Contrast side panels from underarm to hem. */
+  sides: boolean;
+}
+export const SLEEVE_BAND_OFFSET_MM = 70;
+
+const band = (panel: PanelId, y0: number, y1: number, on: LayoutBand["on"] = "both"): LayoutBand => ({ panel, y0, y1, on });
+const LAYOUTS: GarmentLayout[] = [
+  { id: "solid", label: "Solid", yoke: false, bands: [], sides: false },
+  { id: "yoke", label: "Contrast yoke", yoke: true, bands: [], sides: false },
+  { id: "chest-band", label: "Chest band", yoke: false, bands: [band("stripe", 215, 305)], sides: false },
+  { id: "framed-band", label: "Framed band", yoke: false, bands: [band("stripe2", 203, 317), band("stripe", 215, 305)], sides: false },
+  { id: "hoops", label: "Hoops", yoke: false, bands: [band("stripe", 185, 235), band("stripe", 295, 345), band("stripe", 405, 455)], sides: false },
+  { id: "twin-stripe", label: "Twin stripe", yoke: false, bands: [band("stripe", 225, 250), band("stripe2", 265, 290)], sides: false },
+  { id: "yoke-band", label: "Yoke & band", yoke: true, bands: [band("stripe", 232, 272)], sides: false },
+  { id: "arm-bands", label: "Arm bands", yoke: false, bands: [band("stripe", 250, 285, "sleeves"), band("stripe", 305, 340, "sleeves")], sides: false },
+  { id: "side-panels", label: "Side panels", yoke: false, bands: [], sides: true },
+  { id: "side-band", label: "Side panels & band", yoke: false, bands: [band("stripe", 215, 275, "body")], sides: true },
+];
+const LAYOUT_STYLES: Partial<Record<StyleId, string>> = { hoodie: "solid", "quarter-zip": "solid", "retro-quarter-zip": "yoke" };
+const LAYOUT_PANELS: PanelSlot[] = [
+  { id: "yoke", label: "Yoke panel", kind: "fabric", defaultHex: "#F4F5F0" },
+  { id: "piping", label: "Piping", kind: "trim", defaultHex: "#FFB81C" },
+  { id: "stripe", label: "Band", kind: "fabric", defaultHex: "#F4F5F0" },
+  { id: "stripe2", label: "Second band", kind: "fabric", defaultHex: "#FFB81C" },
+  { id: "side", label: "Side panels", kind: "fabric", defaultHex: "#F4F5F0" },
+];
+
+export function layoutsFor(style: GarmentStyle): GarmentLayout[] {
+  return LAYOUT_STYLES[style.id] ? LAYOUTS : [];
+}
+export function defaultLayoutId(style: GarmentStyle): string {
+  return LAYOUT_STYLES[style.id] ?? "solid";
+}
+export function getLayout(style: GarmentStyle, layoutId?: string | null): GarmentLayout | null {
+  const all = layoutsFor(style);
+  return all.find((l) => l.id === layoutId) ?? all.find((l) => l.id === defaultLayoutId(style)) ?? null;
+}
+
+/** Every panel a style can ever have, across all its layouts. */
+export function allPanels(style: GarmentStyle): PanelSlot[] {
+  if (!layoutsFor(style).length) return style.panels;
+  return [...style.panels, ...LAYOUT_PANELS.filter((p) => !style.panels.some((x) => x.id === p.id))];
+}
+/** Panels the chosen layout actually shows, in picker order. */
+export function designPanels(style: GarmentStyle, layoutId?: string | null): PanelSlot[] {
+  const layout = getLayout(style, layoutId);
+  if (!layout) return style.panels;
+  const used = new Set<PanelId>(layout.bands.map((b) => b.panel));
+  if (layout.yoke) { used.add("yoke"); used.add("piping"); }
+  if (layout.sides) used.add("side");
+  const optional = new Set(LAYOUT_PANELS.map((p) => p.id));
+  return allPanels(style).filter((p) => !optional.has(p.id) || used.has(p.id));
 }
 
 export function isOneSize(style: GarmentStyle): boolean {
