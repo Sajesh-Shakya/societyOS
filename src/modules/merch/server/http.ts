@@ -17,11 +17,36 @@ export class HttpError extends Error {
 
 export const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
+/** Reads the body as a stream and stops at the cap, so an oversized request is never buffered whole. */
+export async function readCapped(req: Request, maxBytes: number): Promise<Uint8Array> {
+  if (Number(req.headers.get("content-length") ?? 0) > maxBytes) throw new HttpError(413, "Request too large");
+  const reader = req.body?.getReader();
+  if (!reader) return new Uint8Array();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw new HttpError(413, "Request too large");
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.byteLength;
+  }
+  return out;
+}
+
 export async function readJson(req: Request, maxBytes = 64_000): Promise<unknown> {
-  const text = await req.text();
-  if (text.length > maxBytes) throw new HttpError(413, "Request too large");
+  const bytes = await readCapped(req, maxBytes);
   try {
-    return JSON.parse(text);
+    return JSON.parse(new TextDecoder().decode(bytes));
   } catch {
     throw new HttpError(400, "Invalid JSON");
   }
