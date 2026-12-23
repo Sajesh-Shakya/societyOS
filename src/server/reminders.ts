@@ -66,16 +66,16 @@ export async function runReminders(today: string): Promise<ReminderRun> {
     if (due.length === 0) continue;
 
     // Claiming the rows first means two overlapping runs cannot both send.
-    const claims = due.map((d) => ({ event_id: row.id, requirement_id: d.requirement.id, stage: d.stage }));
+    const claims = due.map((d) => ({ event_id: row.id, requirement_id: d.requirement.id, stage: d.stage, due_date: d.requirement.dueDate }));
     const { data: claimed, error: claimError } = await db
       .from("reminder_log")
-      .upsert(claims, { onConflict: "event_id,requirement_id,stage", ignoreDuplicates: true })
-      .select("requirement_id, stage");
+      .upsert(claims, { onConflict: "event_id,requirement_id,stage,due_date", ignoreDuplicates: true })
+      .select("requirement_id, stage, due_date");
     if (claimError) {
       run.failed += 1;
       continue;
     }
-    const fresh = due.filter((d) => (claimed ?? []).some((c) => c.requirement_id === d.requirement.id && c.stage === d.stage));
+    const fresh = due.filter((d) => (claimed ?? []).some((c) => c.requirement_id === d.requirement.id && c.stage === d.stage && c.due_date === d.requirement.dueDate));
     if (fresh.length === 0) continue;
     run.events += 1;
 
@@ -104,7 +104,7 @@ export async function runReminders(today: string): Promise<ReminderRun> {
       // Nobody was told, so release the claim and let tomorrow's run try again.
       run.failed += 1;
       for (const c of fresh) {
-        await db.from("reminder_log").delete().eq("event_id", row.id).eq("requirement_id", c.requirement.id).eq("stage", c.stage);
+        await db.from("reminder_log").delete().eq("event_id", row.id).eq("requirement_id", c.requirement.id).eq("stage", c.stage).eq("due_date", c.requirement.dueDate!);
       }
     }
   }
