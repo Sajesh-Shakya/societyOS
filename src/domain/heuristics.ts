@@ -27,6 +27,16 @@ const FLAG_PATTERNS: Record<FactFlag, RegExp> = {
 };
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const NEGATED = /\b(no|not|never|without|isn't|won't|aren't|don't|ruled out|instead of|rather than)\b[^.!?\n]{0,24}$/i;
+
+/** True when the pattern occurs at least once without a negation just before it ("not off campus"). */
+function statedPositively(pattern: RegExp, text: string): boolean {
+  for (const m of text.matchAll(new RegExp(pattern.source, "gi"))) {
+    if (!NEGATED.test(text.slice(0, m.index))) return true;
+  }
+  return false;
+}
+
 const MONTH_RE = MONTHS.map((m) => `${m}|${m.slice(0, 3)}`).join("|");
 
 const iso = (y: number, m: number, d: number) =>
@@ -173,7 +183,7 @@ export function heuristicExtract(rawText: string, mode: InputMode, today: string
   const text = mode === "chat" ? stripSpeakers(rawText) : rawText;
   const budgetItems = findBudgetItems(text);
   const flags = Object.fromEntries(
-    (Object.entries(FLAG_PATTERNS) as Array<[FactFlag, RegExp]>).map(([flag, pattern]) => [flag, pattern.test(text)]),
+    (Object.entries(FLAG_PATTERNS) as Array<[FactFlag, RegExp]>).map(([flag, pattern]) => [flag, statedPositively(pattern, text)]),
   ) as Record<FactFlag, boolean>;
   // "Hired coach" is transport, and "usual room" is not a new booking.
   if (/free\b/i.test(text) && !budgetItems.some((i) => i.kind === "income")) flags.isTicketed = false;
