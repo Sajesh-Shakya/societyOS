@@ -362,6 +362,8 @@ function ProceduralScene({ config, artwork, drag }: Garment3DProps) {
 /** Styles with a .glb use the asset pipeline; the rest keep the code-drawn garment. */
 function Scene(props: Garment3DProps) {
   const asset = !!modelFor(props.config.styleId);
+  // Only tops take placement drags on the model; the beanie is placed with the buttons.
+  const placing = !!props.drag && resolveShape(CATALOGUE[props.config.styleId], props.config.variantId, props.config.layoutId).kind === "top";
   return (
     <>
       {asset ? (
@@ -370,7 +372,7 @@ function Scene(props: Garment3DProps) {
           <GarmentModel config={props.config} artwork={props.artwork} drag={props.drag} />
         </Suspense>
       ) : <ProceduralScene {...props} />}
-      <CameraRig view={props.view} presets={asset ? VIEW_PRESETS : PROCEDURAL_PRESETS} placing={!!props.drag} />
+      <CameraRig view={props.view} presets={asset ? VIEW_PRESETS : PROCEDURAL_PRESETS} placing={placing} />
       <Redraw signal={props.config} />
     </>
   );
