@@ -2,7 +2,7 @@
 import { CATALOGUE, designPanels, getLayout, resolveShape, type GarmentStyle } from "./catalogue";
 import { nearestPantone, stockColour } from "./colour";
 import { METHODS } from "./decoration";
-import { panelColour, rosterUnits, type DesignConfig, type RosterRow } from "./schema";
+import { panelColour, rosterGaps, rosterUnits, type DesignConfig, type RosterRow } from "./schema";
 import { buildSizeChart, sizeLabel, sizesFor, type SizeChartRow } from "./sizing";
 
 export interface TechPackArtworkRef { filename: string; url: string; sha256: string; bytes: number; mime: string }
@@ -93,7 +93,7 @@ export function buildTechPack(config: DesignConfig, meta: { slug: string; versio
     bom,
     decorations,
     roster: config.roster,
-    rosterNote: config.roster.length ? `${config.roster.length} lines, ${rosterUnits(config)} garments. Names and numbers exactly as typed, including capitals.` : "",
+    rosterNote: config.roster.length ? `${config.roster.length} lines, ${rosterUnits(config)} garments. Names and numbers exactly as typed, including capitals.${rosterGaps(config) ? ` WARNING: ${rosterGaps(config)} lines have a blank name or number for a personalised position. Confirm with the buyer before production; do not print the sample text.` : ""}` : "",
     sizeColumns: sizesFor(style).map((s) => sizeLabel(style, s)),
     sizeChart: buildSizeChart(style, config.sizeChart.overrides, config.variantId),
     checklist: EXPORT_CHECKLIST,

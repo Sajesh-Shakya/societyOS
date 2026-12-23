@@ -7,7 +7,7 @@ import { PALETTES, contrastInk, nearestPantone, normaliseHex, stockColour } from
 import { METHODS, METHOD_IDS, PERSONALISE_UNIT_PENCE } from "../domain/decoration";
 import { parseRoster } from "../domain/roster";
 import { formatGbp, suggestCampaignTiers } from "../domain/pricing";
-import { FONT_IDS, ROSTER_MAX, clampOffset, defaultDesignConfig, panelColour, personalisedConfig, rosterUnits, topAligned, type Decoration, type DesignConfig, type RosterRow } from "../domain/schema";
+import { FONT_IDS, ROSTER_MAX, clampOffset, defaultDesignConfig, panelColour, personalisedConfig, rosterGaps, rosterUnits, topAligned, type Decoration, type DesignConfig, type RosterRow } from "../domain/schema";
 import { buildSizeChart, cmToIn, inToCm, sizeLabel, sizesFor } from "../domain/sizing";
 import { FlatSvg } from "./FlatSvg";
 import { GarmentViewer } from "./GarmentViewer";
@@ -121,9 +121,9 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
   const setRoster = (roster: RosterRow[]) => update((c) => ({ ...c, roster: roster.slice(0, ROSTER_MAX) }));
   const patchRow = (i: number, patch: Partial<RosterRow>) => setRoster(config.roster.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const importRoster = async (file: File) => {
-    const { rows, skipped } = parseRoster(await file.text(), isOneSize(style));
+    const { rows, skipped } = parseRoster(await file.text(), isOneSize(style), ROSTER_MAX - config.roster.length);
     if (rows.length) setRoster([...config.roster, ...rows]);
-    setRosterNote(`${rows.length} ${rows.length === 1 ? "person" : "people"} added${skipped ? `, ${skipped} ${skipped === 1 ? "row" : "rows"} skipped (no recognised size)` : ""}.`);
+    setRosterNote(`${rows.length} ${rows.length === 1 ? "person" : "people"} added${skipped ? `, ${skipped} ${skipped === 1 ? "row" : "rows"} skipped (no recognised size, or over the ${ROSTER_MAX}-line limit)` : ""}.`);
   };
   const addPersonalised = (zoneId: ZoneId, personalise: "name" | "number") => {
     const z = style.zones.find((q) => q.id === zoneId);
@@ -433,9 +433,10 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                 <div className="mt-3 rounded-lg bg-wash p-3 text-sm">
                   <p>Nothing on this design is personalised yet, so everyone gets the same garment.</p>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {style.zones.some((z) => z.id === "full-back") && <button type="button" className={btnGhost} onClick={() => addPersonalised("full-back", "name")}>Add name on back</button>}
-                    {style.zones.some((z) => z.id === "right-sleeve") && <button type="button" className={btnGhost} onClick={() => addPersonalised("right-sleeve", "number")}>Add number on sleeve</button>}
+                    {style.zones.some((z) => z.id === "full-back") && !config.decorations.some((d) => d.zoneId === "full-back") && <button type="button" className={btnGhost} onClick={() => addPersonalised("full-back", "name")}>Add name on back</button>}
+                    {style.zones.some((z) => z.id === "right-sleeve") && !config.decorations.some((d) => d.zoneId === "right-sleeve") && <button type="button" className={btnGhost} onClick={() => addPersonalised("right-sleeve", "number")}>Add number on sleeve</button>}
                   </div>
+                  <p className="mt-2 text-xs text-mute">To personalise text already on the design, open it in Decoration and set Personalisation.</p>
                 </div>
               ) : (
                 <p className="mt-3 rounded-lg bg-wash px-3 py-2 text-sm" data-testid="personalised-summary">
@@ -472,6 +473,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
               </div>
               <p className="mt-2 text-xs text-mute">Columns: name, number, size, quantity. Export from Excel or Google Sheets as CSV. Click a row to preview that person&apos;s garment.</p>
               {rosterNote && <p className="mt-2 text-sm" role="status">{rosterNote}</p>}
+              {rosterGaps(config) > 0 && <p className="mt-2 text-sm text-stop" role="alert">{rosterGaps(config)} {rosterGaps(config) === 1 ? "line is" : "lines are"} missing a name or number that this design prints. Fill them in, or the factory is told to check with you.</p>}
               {config.roster.length > 0 && (
                 <p className="mt-2 text-sm" data-testid="roster-total">
                   <strong>{rosterUnits(config)} garments</strong>: {(isOneSize(style) ? (["M"] as const) : SIZES).map((s) => [s, config.roster.filter((r) => r.size === s).reduce((n, r) => n + r.qty, 0)] as const).filter(([, n]) => n > 0).map(([s, n]) => `${sizeLabel(style, s)} x ${n}`).join(", ")}

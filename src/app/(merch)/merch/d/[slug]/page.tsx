@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CATALOGUE } from "@/modules/merch/domain/catalogue";
+import { CATALOGUE, designPanels } from "@/modules/merch/domain/catalogue";
 import { nearestPantone } from "@/modules/merch/domain/colour";
 import { METHODS } from "@/modules/merch/domain/decoration";
 import { panelColour } from "@/modules/merch/domain/schema";
@@ -51,12 +51,12 @@ export default async function DesignPage({ params, searchParams }: { params: Pro
           <h2 className="text-base font-bold">Spec</h2>
           <dl className="mt-2 space-y-1.5 text-sm">
             <div className="flex justify-between gap-3"><dt className="text-mute">Fabric</dt><dd className="text-right">{config.fabric.composition}{config.fabric.gsm ? `, ${config.fabric.gsm} GSM` : ""}</dd></div>
-            {style.panels.map((p) => {
+            {designPanels(style, config.layoutId).map((p) => {
               const hex = panelColour(config, p.id);
               return <div key={p.id} className="flex items-center justify-between gap-3"><dt className="text-mute">{p.label}</dt><dd className="flex items-center gap-2"><span className="h-4 w-4 rounded border border-line" style={{ background: hex }} />{hex} · ~{nearestPantone(hex).name}</dd></div>;
             })}
             {config.decorations.map((d) => (
-              <div key={d.id} className="flex justify-between gap-3"><dt className="text-mute">{style.zones.find((z) => z.id === d.zoneId)?.label}</dt><dd className="text-right">{d.kind === "text" ? `"${d.text}"` : "Logo"} · {METHODS[d.method].label} · {d.widthMm} x {d.heightMm} mm</dd></div>
+              <div key={d.id} className="flex justify-between gap-3"><dt className="text-mute">{style.zones.find((z) => z.id === d.zoneId)?.label}</dt><dd className="text-right">{d.kind !== "text" ? "Logo" : d.personalise === "none" ? `"${d.text}"` : `Each person's ${d.personalise}`} · {METHODS[d.method].label} · {d.widthMm} x {d.heightMm} mm</dd></div>
             ))}
           </dl>
         </section>

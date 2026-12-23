@@ -249,10 +249,15 @@ describe("kit designer: layouts, placement and team sheet", () => {
     const { rows, skipped } = parseRoster("Name,Number,Size,Qty\r\n\"O'Neil, Sam\",7,m,2\r\nPatel,10,Large,\r\nNoSize,3,,1\r\n");
     expect(rows).toEqual([{ name: "O'Neil, Sam", number: "7", size: "M", qty: 2 }, { name: "Patel", number: "10", size: "L", qty: 1 }]);
     expect(skipped).toBe(1);
+    expect(parseRoster("Name,No,Size\nAli,9,S").rows).toEqual([{ name: "Ali", number: "9", size: "S", qty: 1 }]);
+    expect(parseRoster("A,1,XXS\nB,2,S\nC,3,M", false, 1)).toEqual({ rows: [{ name: "B", number: "2", size: "S", qty: 1 }], skipped: 2 });
     expect(parseRoster("Ali\t4\tXL").rows).toEqual([{ name: "Ali", number: "4", size: "XL", qty: 1 }]);
     const deco = { id: "a", zoneId: "full-back", kind: "text", method: "screen-print", text: "SURNAME", widthMm: 250, heightMm: 60, personalise: "name" };
     const cfg = parseDesignConfig({ ...defaultDesignConfig("hoodie"), decorations: [deco], roster: rows });
     expect(rosterUnits(cfg)).toBe(3);
+    const { rosterGaps } = await import("./schema");
+    expect(rosterGaps(cfg)).toBe(0);
+    expect(rosterGaps({ ...cfg, roster: [...cfg.roster, { name: "", number: "5", size: "S", qty: 1 }] })).toBe(1);
     expect(personalisedConfig(cfg, cfg.roster[1]).decorations[0].text).toBe("Patel");
     expect(personalisedConfig(cfg, null).decorations[0].text).toBe("SURNAME");
     expect(decorationUnitCostPence({ method: "dtf", widthMm: 100, heightMm: 100, personalise: "name" }, 20) - decorationUnitCostPence({ method: "dtf", widthMm: 100, heightMm: 100 }, 20)).toBe(120);

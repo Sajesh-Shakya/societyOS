@@ -194,6 +194,12 @@ export function personalisedConfig(cfg: DesignConfig, row: RosterRow | null | un
   };
 }
 
+/** Roster lines missing a name or number that a personalised decoration needs. */
+export function rosterGaps(cfg: DesignConfig): number {
+  const needs = new Set(cfg.decorations.map((d) => d.personalise));
+  return cfg.roster.filter((r) => (needs.has("name") && !r.name) || (needs.has("number") && !r.number)).length;
+}
+
 export function rosterUnits(cfg: DesignConfig): number {
   return cfg.roster.reduce((n, r) => n + r.qty, 0);
 }
