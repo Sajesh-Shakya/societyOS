@@ -34,9 +34,6 @@ const iso = (y: number, m: number, d: number) =>
 
 /** First date in the text. Year-less dates resolve to the next occurrence on or after `today`. */
 export function findDate(text: string, today: string): string | null {
-  const explicit = text.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
-  if (explicit && isIsoDate(explicit[0])) return explicit[0];
-
   const resolve = (day: number, month: number, year?: number): string | null => {
     if (year) {
       const candidate = iso(year, month, day);
@@ -49,25 +46,33 @@ export function findDate(text: string, today: string): string | null {
     }
     return null;
   };
+  const monthNumber = (word: string) => MONTHS.findIndex((m) => m.startsWith(word.toLowerCase().slice(0, 3))) + 1;
 
+  // Every format is tried and the date written first in the text wins, whatever its format.
+  const candidates: Array<{ index: number; date: string | null }> = [];
+  const explicit = text.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+  if (explicit) candidates.push({ index: explicit.index ?? 0, date: isIsoDate(explicit[0]) ? explicit[0] : null });
   const dayFirst = text.match(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?(?: of)? (${MONTH_RE})[a-z]*\\.?,?(?: (\\d{4}))?`, "i"));
   if (dayFirst) {
-    const month = MONTHS.findIndex((m) => m.startsWith(dayFirst[2].toLowerCase().slice(0, 3))) + 1;
-    const found = resolve(Number(dayFirst[1]), month, dayFirst[3] ? Number(dayFirst[3]) : undefined);
-    if (found) return found;
+    candidates.push({
+      index: dayFirst.index ?? 0,
+      date: resolve(Number(dayFirst[1]), monthNumber(dayFirst[2]), dayFirst[3] ? Number(dayFirst[3]) : undefined),
+    });
   }
   const monthFirst = text.match(new RegExp(`\\b(${MONTH_RE})[a-z]*\\.? (\\d{1,2})(?!\\d)(?:st|nd|rd|th)?,?(?: (\\d{4}))?`, "i"));
   if (monthFirst) {
-    const month = MONTHS.findIndex((m) => m.startsWith(monthFirst[1].toLowerCase().slice(0, 3))) + 1;
-    const found = resolve(Number(monthFirst[2]), month, monthFirst[3] ? Number(monthFirst[3]) : undefined);
-    if (found) return found;
+    candidates.push({
+      index: monthFirst.index ?? 0,
+      date: resolve(Number(monthFirst[2]), monthNumber(monthFirst[1]), monthFirst[3] ? Number(monthFirst[3]) : undefined),
+    });
   }
   const slash = text.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
   if (slash) {
     const year = slash[3] ? Number(slash[3].length === 2 ? `20${slash[3]}` : slash[3]) : undefined;
-    const found = resolve(Number(slash[1]), Number(slash[2]), year);
-    if (found) return found;
+    candidates.push({ index: slash.index ?? 0, date: resolve(Number(slash[1]), Number(slash[2]), year) });
   }
+  const first = candidates.filter((c) => c.date !== null).sort((x, y) => x.index - y.index)[0];
+  if (first) return first.date;
   if (/\btomorrow\b/i.test(text)) return addDays(today, 1);
   return null;
 }
