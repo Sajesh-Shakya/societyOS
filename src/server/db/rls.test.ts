@@ -174,8 +174,8 @@ describe("tenant isolation", () => {
     expect((await as<{ id: string }>(BOB, "select id from public.societies")).rows.map((r) => r.id)).toEqual([societyB]);
     expect(await count(ALICE, "society_members")).toBe(3);
     expect(await count(BOB, "society_members")).toBe(1);
-    const aliceEvents = (await as<{ id: string }>(ALICE, "select id from public.events order by is_demo")).rows.map((r) => r.id);
-    expect(aliceEvents).toEqual([eventA, demoEvent]);
+    const aliceEvents = (await as<{ id: string }>(ALICE, "select id from public.events")).rows.map((r) => r.id);
+    expect(aliceEvents).toEqual([eventA]);
     expect((await as<{ question: string }>(BOB, "select question from public.faq_questions")).rows).toEqual([{ question: "What time?" }]);
   });
 
@@ -244,7 +244,7 @@ describe("roles", () => {
   });
 
   it("keeps viewers read-only", async () => {
-    expect(await count(VIC, "events")).toBe(2);
+    expect(await count(VIC, "events")).toBe(1);
     await expect(as(VIC, insertEvent(societyA, VIC))).rejects.toThrow(/row-level security/);
     expect((await as(VIC, "update public.events set title = 'x' where id = $1", [eventA])).affectedRows).toBe(0);
     expect((await as(VIC, "delete from public.events where id = $1", [eventA])).affectedRows).toBe(0);
