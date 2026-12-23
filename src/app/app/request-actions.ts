@@ -2,10 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { evaluatePlan } from "@/domain/plan-eval";
+import { eventRequestTitle, suggestRequests } from "@/domain/processes/event-requests";
+import { getProcess } from "@/domain/processes/registry";
 import { RequestInputSchema } from "@/domain/processes/request";
 import { requireSession } from "@/server/db/session";
-import { createRequest, deleteRequest, getRequest, saveAnswers, updateRequest } from "@/server/store/requests";
-import { canEdit, getSociety } from "@/server/store/workspace";
+import { todayIso } from "@/server/env";
+import { createRequest, deleteRequest, getRequest, listRequests, saveAnswers, updateRequest } from "@/server/store/requests";
+import { canEdit, getEvent, getSociety } from "@/server/store/workspace";
 import type { FormState } from "./actions";
 
 const text = (form: FormData, key: string): string => {
@@ -90,4 +94,45 @@ export async function saveAnswersAction(societyId: string, requestId: string, fo
   revalidatePath(`/app/s/${society.id}/requests/${requestId}`);
   revalidatePath(`/app/s/${society.id}/requests/${requestId}/pack`);
   return { notice: "Saved. Nothing has been sent to the union." };
+}
+
+/**
+ * Starts tracking one of the union requests an event needs. The process must be one the event's own
+ * facts call for or offer, and the dates come from the plan, so nothing is taken from the browser.
+ */
+export async function trackEventRequestAction(societyId: string, eventId: string, processId: string): Promise<void> {
+  const back = `/app/s/${societyId}/events/${eventId}`;
+  const session = await requireSession(back);
+  const society = await getSociety(session, societyId);
+  if (!society) redirect("/app");
+  const event = canEdit(society.role) ? await getEvent(session, society.id, eventId) : null;
+  const evaluation = event ? evaluatePlan(event.content, event.checklist, todayIso()) : null;
+  if (!event || !evaluation) redirect(back);
+  const plan = suggestRequests(event.content.facts, evaluation);
+  const needed = plan.needed.find((n) => n.processId === processId);
+  const process = needed || plan.optional.some((o) => o.processId === processId) ? getProcess(processId) : undefined;
+  if (!process) redirect(back);
+
+  const existing = (await listRequests(session, society.id)).find((r) => r.eventId === event.id && r.processId === process.id);
+  if (existing) redirect(`/app/s/${society.id}/requests/${existing.id}`);
+
+  const parsed = RequestInputSchema.safeParse({
+    processId: process.id,
+    title: eventRequestTitle(process.title, event.content.facts.title),
+    neededBy: needed ? (needed.neededBy ?? "") : (event.content.facts.eventDate ?? ""),
+    variant: needed?.variant ?? "",
+    status: "preparing",
+    submittedOn: "",
+  });
+  // An event dated outside the years requests accept is tracked without a date rather than refused.
+  const input = parsed.success ? parsed.data : RequestInputSchema.parse({ processId: process.id, title: eventRequestTitle(process.title, event.content.facts.title), neededBy: "", status: "preparing", submittedOn: "" });
+  let id: string | null = null;
+  try {
+    id = await createRequest(session, society, input, event.id);
+  } catch {
+    redirect(back);
+  }
+  revalidatePath(`/app/s/${society.id}`);
+  revalidatePath(back);
+  redirect(id ? `/app/s/${society.id}/requests/${id}` : back);
 }

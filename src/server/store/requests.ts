@@ -16,12 +16,14 @@ export interface SavedRequest extends RequestInput {
   id: string;
   societyId: string;
   process: ProcessDefinition;
+  /** The society event this request is for, if any. */
+  eventId: string | null;
   /** The union form being prepared, when one has been started, with its cleaned answers. */
   form: FormDefinition | null;
   answers: Answers;
 }
 
-const COLUMNS = "id, society_id, process_id, title, needed_by, status, submitted_on, reference, notes, variant, form_id, answers";
+const COLUMNS = "id, society_id, process_id, title, needed_by, status, submitted_on, reference, notes, variant, form_id, answers, event_id";
 
 const fail = (what: string, code?: string): never => {
   throw new Error(`${what} (${code ?? "no row"})`);
@@ -50,6 +52,7 @@ export function toRequest(row: Record<string, unknown>): SavedRequest | null {
     id: row.id as string,
     societyId: row.society_id as string,
     process,
+    eventId: typeof row.event_id === "string" ? row.event_id : null,
     form,
     answers: form ? cleanAnswers(form, row.answers) : {},
   };
@@ -79,11 +82,12 @@ export async function getRequest({ db }: Session, societyId: string, requestId: 
 }
 
 /** Null when the process belongs to another union. */
-export async function createRequest({ db, user }: Session, society: Society, input: RequestInput): Promise<string | null> {
+export async function createRequest({ db, user }: Session, society: Society, input: RequestInput, eventId: string | null = null): Promise<string | null> {
   if (getProcess(input.processId)?.universityId !== society.universityId) return null;
+  if (eventId !== null && !isUuid(eventId)) return null;
   const { data, error } = await db
     .from("requests")
-    .insert({ ...columns(input), society_id: society.id, process_id: input.processId, created_by: user.id })
+    .insert({ ...columns(input), society_id: society.id, process_id: input.processId, created_by: user.id, ...(eventId ? { event_id: eventId } : {}) })
     .select("id")
     .single();
   if (error || !data) fail("Could not save request", error?.code);
