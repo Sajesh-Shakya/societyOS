@@ -53,7 +53,7 @@ The agent prepares, checks and tracks; a committee member always submits in the 
 | 1 | Process registry (32 Imperial processes), key dates, tracked requests with reminders | Built |
 | 2 | Committee Admin Form copilot: all 12 request types, missing-answer and rule checks, a copy sheet | Built |
 | 3 | Union requests worked out from an event's facts, tracked from the event page and linked to it | Built |
-| 4 | Finance copilot: payment route, evidence checks, pay-run timing | Planned |
+| 4 | Finance copilot: payment route, evidence checks, pay-run timing | Built: `/money` helper, `src/domain/finance`, money note on tracked requests |
 | 5 | People and the yearly cycle: summer checklist, coaches, drivers, handover pack | Planned |
 | 6 | Email intake and source freshness checks | Planned |
 
