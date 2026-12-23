@@ -38,7 +38,8 @@ export function handoverMarkdown({ societyName, todayIso, plan, openRequests, ev
   if (plan.datesMissing) out.push("The Union's dates for this year are not in Society OS yet. Check the Union's website.");
   for (const { keyDate: k, state } of plan.items) {
     const when = k.endDate ? `${formatLongDate(k.date)} to ${formatLongDate(k.endDate)}` : formatLongDate(k.date);
-    out.push(`- ${when}: ${mdCell(k.title)}. ${YEAR_STATE_LABEL[state]}.`);
+    const check = k.confidence === "policy-check" ? " The Union has not published an exact day: confirm it with the Union." : "";
+    out.push(`- ${when}: ${mdCell(k.title)}. ${YEAR_STATE_LABEL[state]}.${check}`);
   }
   out.push("", "## Every year, at any time", "");
   for (const a of plan.anyTime) out.push(`- [${a.done ? "x" : " "}] ${mdCell(a.process.title)}: ${mdCell(a.why)}`);

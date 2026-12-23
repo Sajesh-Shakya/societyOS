@@ -51,29 +51,58 @@ describe("yearPlan", () => {
     expect(state(yearPlan("imperial", "2026-10-14", []), "imperial.autumn-nominations-2026")).toBe("missed");
   });
 
-  it("matches a society's requests to the dates, and a finished one wins", () => {
+  it("matches each request to one deadline, and a finished one wins", () => {
     const tracked: TrackedSummary[] = [
       { id: "r1", processId: "imperial.coaches", status: "submitted", on: "2026-12-01" },
-      { id: "r2", processId: "imperial.coaches", status: "approved", on: "2026-09-01" },
+      { id: "r2", processId: "imperial.coaches", status: "approved", on: "2026-12-10" },
       { id: "r3", processId: "imperial.sponsorship", status: "preparing", on: "2027-03-01" },
       { id: "r4", processId: "imperial.grants", status: "rejected", on: "2026-11-01" },
     ];
     const plan = yearPlan("imperial", "2027-01-20", tracked);
-    const coach = plan.items.find((i) => i.keyDate.id === "imperial.coaches-term2-2027");
-    expect(coach).toMatchObject({ state: "done", requestId: "r2" });
+    expect(plan.items.find((i) => i.keyDate.id === "imperial.coaches-term2-2027")).toMatchObject({ state: "done", requestId: "r2" });
+    // Term 1 registration closed before either request existed.
+    expect(state(plan, "imperial.coaches-term1-2026")).toBe("missed");
     expect(plan.items.find((i) => i.keyDate.id === "imperial.sponsorship-end-2027")).toMatchObject({ state: "tracked", requestId: "r3" });
     // A rejected application does not cover the round.
     expect(state(plan, "imperial.grants-round1-2026")).toBe("missed");
     expect(yearAttention(plan).every((i) => i.requestId === null)).toBe(true);
   });
 
+  it("an approved round-one grant leaves the later rounds open", () => {
+    const plan = yearPlan("imperial", "2027-01-25", [{ id: "g1", processId: "imperial.grants", status: "approved", on: "2026-11-13" }]);
+    expect(plan.items.find((i) => i.keyDate.id === "imperial.grants-round1-2026")).toMatchObject({ state: "done", requestId: "g1" });
+    expect(plan.items.find((i) => i.keyDate.id === "imperial.grants-round2-2027")).toMatchObject({ state: "due-soon", requestId: null });
+    expect(state(plan, "imperial.adf-round3-2027")).toBe("upcoming");
+    expect(yearAttention(plan).map((i) => i.keyDate.id)).toContain("imperial.grants-round2-2027");
+    // The day after round one closes, a new request belongs to round two.
+    const next = yearPlan("imperial", "2027-01-25", [{ id: "g2", processId: "imperial.grants", status: "preparing", on: "2026-11-14" }]);
+    expect(state(next, "imperial.grants-round1-2026")).toBe("missed");
+    expect(next.items.find((i) => i.keyDate.id === "imperial.grants-round2-2027")).toMatchObject({ state: "tracked", requestId: "g2" });
+  });
+
+  it("covers an election's nominations and voting with one request", () => {
+    const plan = yearPlan("imperial", "2026-10-20", [{ id: "e", processId: "imperial.elections", status: "submitted", on: "2026-10-01" }]);
+    expect(plan.items.find((i) => i.keyDate.id === "imperial.autumn-nominations-2026")).toMatchObject({ state: "tracked", requestId: "e" });
+    expect(plan.items.find((i) => i.keyDate.id === "imperial.autumn-voting-2026")).toMatchObject({ state: "tracked", requestId: "e" });
+  });
+
   it("ignores a request from another committee year, on both sides of 1 August", () => {
-    const at = (on: string) => state(yearPlan("imperial", "2027-01-20", [{ id: "old", processId: "imperial.coaches", status: "approved", on }]), "imperial.coaches-term2-2027");
-    expect(at("2026-07-31")).toBe("missed");
+    const at = (on: string) => state(yearPlan("imperial", "2027-01-20", [{ id: "old", processId: "imperial.sponsorship", status: "approved", on }]), "imperial.sponsorship-end-2027");
+    expect(at("2026-07-31")).toBe("upcoming");
     expect(at("2026-08-01")).toBe("done");
     expect(at("2027-07-31")).toBe("done");
-    expect(at("2027-08-01")).toBe("missed");
-    expect(at("")).toBe("missed");
+    expect(at("2027-08-01")).toBe("upcoming");
+    expect(at("")).toBe("upcoming");
+  });
+
+  it("keeps a minibus approval for three years, and training for one", () => {
+    const done = (processId: string, on: string) =>
+      yearPlan("imperial", "2026-12-23", [{ id: "x", processId, status: "approved", on }]).anyTime.find((a) => a.process.id === processId)?.done;
+    expect(done("imperial.minibus-driver", "2024-08-01")).toBe(true);
+    expect(done("imperial.minibus-driver", "2024-07-31")).toBe(false);
+    expect(done("imperial.minibus-driver", "2025-11-02")).toBe(true);
+    expect(done("imperial.training", "2026-07-31")).toBe(false);
+    expect(done("imperial.training", "2026-08-01")).toBe(true);
   });
 
   it("lists the yearly jobs with no fixed date, each a real process", () => {
@@ -113,6 +142,11 @@ describe("handoverMarkdown", () => {
     expect(doc).toContain("Social, no date set");
     expect(doc).toContain("- [ ] Pass on logins for the group email and social accounts.");
     expect(doc).toContain("never write passwords");
+  });
+
+  it("keeps the warning on a date the Union has not pinned down", () => {
+    expect(doc).toMatch(/Incubator report due\. [^\n]*confirm it with the Union\./);
+    expect(doc).not.toMatch(/Handover complete\. [^\n]*confirm it with the Union/);
   });
 
   it("escapes names and titles so they cannot become markup or links", () => {

@@ -57,52 +57,66 @@ export interface YearPlan {
 
 export const YEAR_DUE_SOON_DAYS = 14;
 
-/** Jobs every committee repeats each year that have no single published date. */
-const ANY_TIME: ReadonlyArray<{ processId: string; why: string }> = [
-  { processId: "imperial.training", why: "Each new officer completes their training before they can use eActivities fully." },
-  { processId: "imperial.minibus-driver", why: "Drivers are approved each year before anyone books a minibus." },
-  { processId: "imperial.space-access", why: "Door and storage access is requested again for the new committee." },
+/** Jobs every committee has to keep in date that have no single published date. */
+const ANY_TIME: ReadonlyArray<{ processId: string; why: string; validYears: number }> = [
+  { processId: "imperial.training", why: "Each new officer completes their training before they can use eActivities fully.", validYears: 1 },
+  {
+    processId: "imperial.minibus-driver",
+    why: "A driver's approval lasts three years from their practical test. Check each driver is still in date before anyone books a minibus.",
+    validYears: 3,
+  },
+  { processId: "imperial.space-access", why: "Door and storage access is requested again for the new committee.", validYears: 1 },
 ];
 
 const DONE: readonly RequestStatus[] = ["approved", "closed"];
+const lastDay = (k: KeyDate): string => k.endDate ?? k.date;
+/** Dates the Union runs as one cycle, such as nominations then voting, are covered by one request. */
+const coverKey = (k: KeyDate): string => k.cycle ?? k.id;
+// A finished request counts first; otherwise the one still moving.
+const best = (all: readonly TrackedSummary[]): TrackedSummary | null => all.find((t) => DONE.includes(t.status)) ?? all[0] ?? null;
 
 /**
  * Pure: the committee year as a list of the Union's dates, each marked against what the society is
  * already tracking. Without `tracked` (the public page) a past date is just "passed": only a signed-in
  * society can be told it missed something.
+ *
+ * A request covers one deadline, not every deadline of its process: the first one that had not closed
+ * on the request's date, or the last one of the year. An approved round-one grant leaves round two open.
  */
 export function yearPlan(universityId: string, todayIso: string, tracked?: readonly TrackedSummary[]): YearPlan {
   const year = academicYear(todayIso);
   const soon = addDays(todayIso, YEAR_DUE_SOON_DAYS);
-  const find = (processId: string | undefined) => {
-    // Last year's approved request says nothing about this year: most of these are redone every year.
-    const all = (tracked ?? []).filter(
-      (t) => t.processId === processId && t.status !== "rejected" && t.on >= year.start && t.on <= year.end,
-    );
-    // A finished request counts first; otherwise the one still moving.
-    return all.find((t) => DONE.includes(t.status)) ?? all[0] ?? null;
-  };
-  const items = KEY_DATES.filter((k) => k.universityId === universityId && k.date >= year.start && k.date <= year.end)
-    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
-    .map((keyDate): YearItem => {
-      const request = find(keyDate.processId);
-      const last = keyDate.endDate ?? keyDate.date;
-      const state: YearItemState =
-        request && DONE.includes(request.status)
-          ? "done"
-          : request
-            ? "tracked"
-            : last < todayIso
-              ? tracked ? "missed" : "passed"
-              : keyDate.date <= soon
-                ? "due-soon"
-                : "upcoming";
-      return { keyDate, state, requestId: request?.id ?? null };
-    });
-  const anyTime = ANY_TIME.flatMap(({ processId, why }) => {
+  const live = (tracked ?? []).filter((t) => t.status !== "rejected");
+  const keyDates = KEY_DATES.filter((k) => k.universityId === universityId && k.date >= year.start && k.date <= year.end).sort(
+    (a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id),
+  );
+  const covering = new Map<string, TrackedSummary[]>();
+  // Last year's request says nothing about this year's deadlines.
+  for (const t of live.filter((r) => r.on >= year.start && r.on <= year.end)) {
+    const own = keyDates.filter((k) => k.processId === t.processId);
+    const target = own.find((k) => lastDay(k) >= t.on) ?? own.at(-1);
+    if (target) covering.set(coverKey(target), [...(covering.get(coverKey(target)) ?? []), t]);
+  }
+  const items = keyDates.map((keyDate): YearItem => {
+    const request = best(covering.get(coverKey(keyDate)) ?? []);
+    const state: YearItemState =
+      request && DONE.includes(request.status)
+        ? "done"
+        : request
+          ? "tracked"
+          : lastDay(keyDate) < todayIso
+            ? tracked ? "missed" : "passed"
+            : keyDate.date <= soon
+              ? "due-soon"
+              : "upcoming";
+    return { keyDate, state, requestId: request?.id ?? null };
+  });
+  const anyTime = ANY_TIME.flatMap(({ processId, why, validYears }) => {
     const process = getProcess(processId);
     if (!process || process.universityId !== universityId) return [];
-    const request = find(processId);
+    // Something that stays valid for several years still counts if it was done in an earlier one.
+    const from = `${Number(year.start.slice(0, 4)) - (validYears - 1)}${year.start.slice(4)}`;
+    const request = best(live.filter((t) => t.processId === processId && t.on >= from && t.on <= year.end));
     return [{ process, why, requestId: request?.id ?? null, done: Boolean(request && DONE.includes(request.status)) }];
   });
   return { year, items, anyTime, datesMissing: items.length === 0 };

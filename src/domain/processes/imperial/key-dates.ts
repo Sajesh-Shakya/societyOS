@@ -7,15 +7,15 @@ const d = (
   title: string,
   action: string,
   source: KeyDate["source"],
-  extra: Partial<Pick<KeyDate, "endDate" | "processId" | "confidence">> = {},
+  extra: Partial<Pick<KeyDate, "endDate" | "processId" | "confidence" | "cycle">> = {},
 ): KeyDate => ({ id: `imperial.${id}`, universityId: "imperial", date, title, action, source, confidence: "verified", ...extra });
 
 /** Dates the Union published for 2026/27. Review each summer when the new year's pages go up. */
 export const IMPERIAL_KEY_DATES: readonly KeyDate[] = [
   d("summer-admin-2026", "2026-08-16", "Constitution and core risk assessment due", "Submit both, or the group's finances stay locked.", SRC.constitutions, { processId: "imperial.summer-admin" }),
   d("coaches-term1-2026", "2026-09-06", "Coach registration closes for term 1", "Make sure every coach or instructor has sent their registration form.", SRC.coachRegister, { processId: "imperial.coaches" }),
-  d("autumn-nominations-2026", "2026-10-05", "Autumn election nominations", "Tell members which roles are vacant and how to stand.", SRC.autumnElections, { endDate: "2026-10-13", processId: "imperial.elections" }),
-  d("autumn-voting-2026", "2026-10-19", "Autumn election voting", "Remind members to vote. Results are announced on 23 October.", SRC.autumnElections, { endDate: "2026-10-22", processId: "imperial.elections" }),
+  d("autumn-nominations-2026", "2026-10-05", "Autumn election nominations", "Tell members which roles are vacant and how to stand.", SRC.autumnElections, { endDate: "2026-10-13", processId: "imperial.elections", cycle: "imperial.autumn-elections-2026" }),
+  d("autumn-voting-2026", "2026-10-19", "Autumn election voting", "Remind members to vote. Results are announced on 23 October.", SRC.autumnElections, { endDate: "2026-10-22", processId: "imperial.elections", cycle: "imperial.autumn-elections-2026" }),
   d("ssn-round1-2026", "2026-10-30", "Start Something New: round one closes", "Submit a new group application.", SRC.startSomethingNew, { processId: "imperial.new-group" }),
   d("grants-round1-2026", "2026-11-13", "Grants round one closes", "Submit ADF, Trips Fund and Harlington Fund applications. Outcomes by 4 December.", SRC.adf, { processId: "imperial.grants" }),
   d("coaches-term2-2027", "2027-01-08", "Coach registration closes for terms 2 and 3", "Register any coach starting after Christmas.", SRC.coachRegister, { processId: "imperial.coaches" }),
