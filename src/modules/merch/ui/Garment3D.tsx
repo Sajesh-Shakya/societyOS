@@ -8,13 +8,13 @@
 import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { CATALOGUE, getLayout, resolveShape, type BeanieShape, type PanelId, type TopShape, type ViewId } from "../domain/catalogue";
+import { CATALOGUE, getLayout, resolveShape, type BeanieShape, type PanelId, type PlacementZone, type TopShape, type ViewId } from "../domain/catalogue";
 import { modelFor } from "../domain/garment-model";
-import { decorationTexture } from "./decoration-texture";
+import { STITCHED, decorationExtentMm, decorationTexture, decorationTextureKey } from "./decoration-texture";
 import { buildBeanie, buildTop } from "./garment-geometry";
 import { CameraRig, GarmentModel, StudioLighting, VIEW_PRESETS, clearGarmentAssets } from "./GarmentModel";
-import { clampOffset, panelColour, topAligned, type Decoration, type DesignConfig } from "../domain/schema";
-import { type ArtworkSources, type DragTarget } from "./shared";
+import { offsetForCentre, panelColour, topAligned, type Decoration, type DesignConfig } from "../domain/schema";
+import { roamBox, type ArtworkSources, type DragTarget } from "./shared";
 
 const mm = (v: number) => v / 1000;
 const { lerp, smoothstep } = THREE.MathUtils;
@@ -73,21 +73,29 @@ const RAISED = new Set(["3d-puff", "puff-print", "chenille-patch"]);
 function Print({ d, src, build }: { d: Decoration; src?: string; build: (lift: number) => THREE.BufferGeometry }) {
   const invalidate = useThree((s) => s.invalidate);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const tex = useMemo(() => decorationTexture(d, src, invalidate), [d.kind, d.text, d.font, d.colour, d.widthMm, d.heightMm, src, invalidate]);
+  const tex = useMemo(() => decorationTexture(d, src, invalidate, !!d.rotationDeg), [decorationTextureKey(d), src, invalidate]);
   useEffect(() => () => tex.dispose(), [tex]);
   const raised = RAISED.has(d.method);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const { geo } = useGeo(() => ({ geo: build(raised ? 0.0055 : 0.003) }), [raised, build]);
   return (
     <mesh geometry={geo} renderOrder={2}>
-      <meshStandardMaterial map={tex} transparent alphaTest={0.05} roughness={raised ? 0.75 : 0.95} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-4} />
+      <meshStandardMaterial map={tex} bumpMap={STITCHED.has(d.method) ? tex : null} bumpScale={3} transparent alphaTest={0.05} roughness={STITCHED.has(d.method) ? 0.6 : raised ? 0.75 : 0.95} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-4} />
     </mesh>
   );
 }
 
+/** A rotated print is drawn on a square patch big enough for the turned artwork, centred where the artwork is. */
+function printBox(zone: PlacementZone, d: Decoration, hooded: boolean): Decoration {
+  if (!d.rotationDeg) return d;
+  const side = decorationExtentMm(d);
+  const hangs = topAligned(zone.id) || (zone.id === "hood-collar" && hooded);
+  return { ...d, widthMm: side, heightMm: side, offsetYMm: d.offsetYMm + (hangs ? (d.heightMm - side) / 2 : 0) };
+}
+
 /**
- * Invisible sheet over the active print zone. Dragging on it moves the decoration: the hit point's
- * UV is the position inside the zone, so the artwork follows the pointer across the curved surface.
+ * Pale sheet over the area the artwork can move in. Dragging on it moves the decoration: the hit point's
+ * UV is the position inside that area, so the artwork follows the pointer across the curved surface.
  */
 function ZoneDrag({ d, target, build }: { d: Decoration; target: DragTarget; build: (lift: number) => THREE.BufferGeometry }) {
   const controls = useThree((s) => s.controls) as { enabled: boolean } | null;
@@ -96,10 +104,9 @@ function ZoneDrag({ d, target, build }: { d: Decoration; target: DragTarget; bui
   const { geo } = useGeo(() => ({ geo: build(0.006) }), [build]);
   const move = (e: ThreeEvent<PointerEvent>) => {
     if (!dragging.current || !e.uv) return;
-    const { zone } = target;
-    const cx = e.uv.x * zone.maxWidthMm, cy = (1 - e.uv.y) * zone.maxHeightMm;
-    const o = clampOffset(zone, d, cx - zone.maxWidthMm / 2, topAligned(zone.id) ? cy - d.heightMm / 2 : cy - zone.maxHeightMm / 2);
-    if (o.x !== d.offsetXMm || o.y !== d.offsetYMm) target.onMove(o.x, o.y);
+    const { zone } = target, box = roamBox(zone);
+    const o = offsetForCentre(zone, d, box.x + e.uv.x * box.w - zone.maxWidthMm / 2, box.y + (1 - e.uv.y) * box.h);
+    if (o.x !== d.offsetXMm || o.y !== d.offsetYMm) target.onMove(o.x, o.y, d.id);
   };
   const end = (e: ThreeEvent<PointerEvent>) => {
     dragging.current = false;
@@ -234,11 +241,16 @@ function Top({ shape, config, artwork, maps, drag }: { shape: TopShape; config: 
     "left-sleeve": onSleeve(1, zoneOf("left-sleeve").maxHeightMm),
     "right-sleeve": onSleeve(-1, zoneOf("right-sleeve").maxHeightMm),
   };
-  const prints = useMemo(() => config.decorations.flatMap((d) => (place[d.zoneId] ? [{ d, build: place[d.zoneId](d) }] : [])),
+  const prints = useMemo(() => config.decorations.flatMap((d) => (place[d.zoneId] ? [{ d, build: place[d.zoneId](printBox(zoneOf(d.zoneId), d, hood)) }] : [])),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [m, config.decorations, hood]);
-  const dragD = drag && config.decorations.find((d) => d.zoneId === drag.zone.id);
-  const dragBuild = useMemo(() => (drag && place[drag.zone.id] ? place[drag.zone.id]({ widthMm: drag.zone.maxWidthMm, heightMm: drag.zone.maxHeightMm }) : null),
+  const dragD = drag && config.decorations.find((d) => d.id === drag.id);
+  const dragBuild = useMemo(() => {
+    if (!drag || !place[drag.zone.id]) return null;
+    const z = drag.zone, box = roamBox(z);
+    const hangs = topAligned(z.id) || (z.id === "hood-collar" && hood);
+    return place[z.id]({ widthMm: box.w, heightMm: box.h, offsetXMm: (z.roam.right - z.roam.left) / 2, offsetYMm: hangs ? -z.roam.up : (z.roam.down - z.roam.up) / 2 });
+  },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [m, drag?.zone.id, hood]);
 
@@ -302,14 +314,15 @@ function Top({ shape, config, artwork, maps, drag }: { shape: TopShape; config: 
 function CuffPatch({ d, src, radius, centreY }: { d: Decoration; src?: string; radius: number; centreY: number }) {
   const invalidate = useThree((s) => s.invalidate);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const tex = useMemo(() => decorationTexture(d, src, invalidate), [d.kind, d.text, d.font, d.colour, d.widthMm, d.heightMm, src, invalidate]);
+  const tex = useMemo(() => decorationTexture(d, src, invalidate, !!d.rotationDeg), [decorationTextureKey(d), src, invalidate]);
   useEffect(() => () => tex.dispose(), [tex]);
-  const arc = Math.min(Math.PI * 0.95, mm(d.widthMm) / radius);
+  const side = d.rotationDeg ? decorationExtentMm(d) : 0;
+  const arc = Math.min(Math.PI * 0.95, mm(side || d.widthMm) / radius);
   const r = radius + (RAISED.has(d.method) ? 0.004 : 0.002);
   return (
     <mesh position={[0, centreY - mm(d.offsetYMm), 0]}>
-      <cylinderGeometry args={[r, r, mm(d.heightMm), 32, 1, true, -arc / 2 + mm(d.offsetXMm) / radius, arc]} />
-      <meshStandardMaterial map={tex} transparent alphaTest={0.05} roughness={0.9} polygonOffset polygonOffsetFactor={-4} />
+      <cylinderGeometry args={[r, r, mm(side || d.heightMm), 32, 1, true, -arc / 2 + mm(d.offsetXMm) / radius, arc]} />
+      <meshStandardMaterial map={tex} bumpMap={STITCHED.has(d.method) ? tex : null} bumpScale={3} transparent alphaTest={0.05} roughness={STITCHED.has(d.method) ? 0.6 : 0.9} polygonOffset polygonOffsetFactor={-4} />
     </mesh>
   );
 }
@@ -320,13 +333,13 @@ function Beanie({ shape, config, artwork, maps }: { shape: BeanieShape; config: 
   const h = mm(shape.heightMm) * 0.86;
   const cuff = mm(shape.cuffMm);
   const g = useGeo(() => buildBeanie(r, h, cuff), [r, h, cuff]);
-  const d = config.decorations.find((x) => x.zoneId === "beanie-cuff");
+  const onCuff = config.decorations.filter((x) => x.zoneId === "beanie-cuff");
   const k = 2.6; // enlarge so the beanie fills the frame like the tops do
   return (
     <group scale={k} position={[0, -0.3, 0]}>
       <mesh geometry={g.crown}><Fabric colour={panelColour(config, "body")} maps={maps} weave="rib" /></mesh>
       <mesh geometry={g.cuff}><Fabric colour={panelColour(config, "cuff")} maps={maps} weave="rib" /></mesh>
-      {d && <CuffPatch d={d} src={d.artworkId ? artwork[d.artworkId] : undefined} radius={r + 0.009} centreY={cuff / 2} />}
+      {onCuff.map((d, i) => <CuffPatch key={d.id} d={d} src={d.artworkId ? artwork[d.artworkId] : undefined} radius={r + 0.009 + i * 0.0006} centreY={cuff / 2} />)}
     </group>
   );
 }

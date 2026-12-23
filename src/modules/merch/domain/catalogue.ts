@@ -32,7 +32,10 @@ export interface PlacementZone {
   maxHeightMm: number;
   /** Human placement instruction printed on the tech pack. */
   placement: string;
+  /** How far artwork may leave the standard print area and still sit on the same panel, mm as viewed. */
+  roam: Roam;
 }
+export interface Roam { left: number; right: number; up: number; down: number }
 
 export interface PriceTier {
   minQty: number;
@@ -101,8 +104,17 @@ export interface GarmentStyle {
   measures: MeasurePoint[];
 }
 
+const NO_ROAM: Roam = { left: 0, right: 0, up: 0, down: 0 };
+/** Kept clear of the neck, side seams, hem and front pocket, so moved artwork stays on printable fabric. */
+const ROAM: Partial<Record<ZoneId, Roam>> = {
+  "left-chest": { left: 245, right: 55, up: 50, down: 180 },
+  "centre-chest": { left: 60, right: 60, up: 100, down: 30 },
+  "full-back": { left: 50, right: 50, up: 30, down: 120 },
+  "left-sleeve": { left: 0, right: 0, up: 60, down: 120 },
+  "right-sleeve": { left: 0, right: 0, up: 60, down: 120 },
+};
 const zone = (id: ZoneId, label: string, view: ViewId, w: number, h: number, placement: string): PlacementZone => ({
-  id, label, view, maxWidthMm: w, maxHeightMm: h, placement,
+  id, label, view, maxWidthMm: w, maxHeightMm: h, placement, roam: ROAM[id] ?? NO_ROAM,
 });
 
 const TOP_ZONES = (hoodLabel: string, hoodW = 120, hoodH = 60): PlacementZone[] => [
@@ -248,7 +260,7 @@ export const CATALOGUE: Record<StyleId, GarmentStyle> = {
     gsmOptions: [160, 180, 220, 260],
     defaultGsm: 220,
     compositions: ["100% ringspun combed cotton single jersey", "100% organic cotton single jersey", "60% cotton / 40% polyester jersey"],
-    zones: TOP_ZONES("Back neck", 80, 40).map((z) => (z.id.endsWith("sleeve") ? { ...z, maxHeightMm: 90, placement: z.placement.replace("top edge 120 mm below shoulder seam", "bottom edge 25 mm above sleeve hem") } : z)),
+    zones: TOP_ZONES("Back neck", 80, 40).map((z) => (z.id.endsWith("sleeve") ? { ...z, maxHeightMm: 90, roam: NO_ROAM, placement: z.placement.replace("top edge 120 mm below shoulder seam", "bottom edge 25 mm above sleeve hem") } : z)),
     moq: { min: 20, default: 30, max: 50 },
     priceTiers: tiers([[20, 420, 1600], [30, 380, 1500], [50, 340, 1400]]),
     glb: { url: null, note: GLB_NOTE },

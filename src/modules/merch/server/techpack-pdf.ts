@@ -126,14 +126,14 @@ export async function renderTechPackPdf(pack: TechPack, opts: { unit: "cm" | "in
       else page.drawSvgPath(part.d, { x: ox, y: oy, scale, borderColor: colour, borderWidth: Math.max(0.5, (part.strokeWidth ?? 3) * scale) });
     }
     for (const fz of flat.zones) {
-      const deco = pack.config.decorations.find((d) => d.zoneId === fz.zone.id);
+      const decos = pack.config.decorations.filter((d) => d.zoneId === fz.zone.id);
       const zx = ox + fz.x * scale;
       const zy = oy - (fz.y + fz.h) * scale;
-      page.drawRectangle({ x: zx, y: zy, width: fz.w * scale, height: fz.h * scale, borderColor: deco ? rgb(0.85, 0.1, 0.1) : MUTE, borderWidth: 0.5, borderDashArray: [2, 2] });
-      if (deco) {
+      page.drawRectangle({ x: zx, y: zy, width: fz.w * scale, height: fz.h * scale, borderColor: decos.length ? rgb(0.85, 0.1, 0.1) : MUTE, borderWidth: 0.5, borderDashArray: [2, 2] });
+      for (const deco of decos) {
         const dr = decorationRect(fz, deco);
         page.drawRectangle({ x: ox + dr.x * scale, y: oy - (dr.y + dr.h) * scale, width: dr.w * scale, height: dr.h * scale, color: rgb(0.85, 0.1, 0.1), opacity: 0.18, borderColor: rgb(0.85, 0.1, 0.1), borderWidth: 0.7 });
-        text(`${deco.widthMm} x ${deco.heightMm}`, ox + dr.x * scale + 1, oy - (dr.y + dr.h) * scale - 7, 5.5, bold, rgb(0.7, 0.05, 0.05));
+        text(`${deco.widthMm} x ${deco.heightMm}${deco.rotationDeg ? ` @ ${deco.rotationDeg} deg` : ""}`, ox + dr.x * scale + 1, oy - (dr.y + dr.h) * scale - 7, 5.5, bold, rgb(0.7, 0.05, 0.05));
       }
     }
   });

@@ -40,6 +40,19 @@ test("customise a hoodie, save a version and export the tech pack", async ({ pag
   await page.getByRole("button", { name: "Bottom", exact: true }).click();
   await page.getByRole("button", { name: "Nudge left 5 mm" }).click();
   await expect(page.getByTestId("deco-offset")).toContainText("Moved 5 mm left, 300 mm down");
+  // A second text joins the first on the same placement, is edited on its own, and is removed without touching the first.
+  await page.getByRole("button", { name: "Add text" }).click();
+  await expect(page.getByTestId("deco-list").getByRole("button")).toHaveCount(2);
+  await page.getByLabel(/^Text/).fill("EST 1907");
+  await page.getByRole("button", { name: "Rotate to 90 degrees" }).click();
+  await expect(page.getByLabel(/^Rotation/)).toHaveValue("90");
+  await page.getByTestId("deco-list").getByRole("button", { name: /ICHC 27/ }).click();
+  await expect(page.getByLabel(/^Rotation/)).toHaveValue("0");
+  await expect(page.getByLabel("Method")).toHaveValue("chenille-patch");
+  await page.getByTestId("deco-list").getByRole("button", { name: /EST 1907/ }).click();
+  await page.getByRole("button", { name: "Remove this text" }).click();
+  await expect(page.getByTestId("deco-list").getByRole("button")).toHaveCount(1);
+  await expect(page.getByLabel(/^Text/)).toHaveValue("ICHC 27");
   await page.getByRole("tab", { name: "Team sheet" }).click();
   await expect(page.getByTestId("personalised-summary")).toContainText("name on full back");
   await page.getByTestId("roster-file").setInputFiles({ name: "team.csv", mimeType: "text/csv", buffer: Buffer.from("Name,Number,Size,Qty\nOKAFOR,7,M,2\nLindqvist,10,XL,1\nNo Size,3,,1\n") });

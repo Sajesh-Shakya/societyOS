@@ -1,8 +1,13 @@
 import type { PlacementZone } from "../domain/catalogue";
 import type { Decoration } from "../domain/schema";
 
-/** The print zone being edited; dragging inside it reports a new offset in mm. */
-export interface DragTarget { zone: PlacementZone; onMove: (offsetXMm: number, offsetYMm: number) => void }
+/** The decoration being edited and its print zone; dragging reports a new offset in mm, and pressing another decoration in the zone selects it. */
+export interface DragTarget { zone: PlacementZone; id: string; onMove: (offsetXMm: number, offsetYMm: number, id?: string) => void; onSelect?: (id: string) => void }
+
+/** The area a decoration's centre line can be dragged over: the zone's print area widened by its roam, in mm from the zone's top-left. */
+export function roamBox(zone: PlacementZone) {
+  return { x: -zone.roam.left, y: -zone.roam.up, w: zone.maxWidthMm + zone.roam.left + zone.roam.right, h: zone.maxHeightMm + zone.roam.up + zone.roam.down };
+}
 
 export const FONT_STACK: Record<Decoration["font"], string> = {
   block: "'Arial Black', Impact, 'Helvetica Neue', Arial, sans-serif",

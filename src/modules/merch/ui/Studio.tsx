@@ -7,7 +7,7 @@ import { PALETTES, contrastInk, nearestPantone, normaliseHex, stockColour } from
 import { METHODS, METHOD_IDS, PERSONALISE_UNIT_PENCE } from "../domain/decoration";
 import { parseRoster } from "../domain/roster";
 import { formatGbp, suggestCampaignTiers } from "../domain/pricing";
-import { FONT_IDS, ROSTER_MAX, clampOffset, defaultDesignConfig, panelColour, personalisedConfig, rosterGaps, rosterUnits, topAligned, type Decoration, type DesignConfig, type RosterRow } from "../domain/schema";
+import { DECORATIONS_MAX, FONT_IDS, ROSTER_MAX, clampOffset, defaultDesignConfig, panelColour, personalisedConfig, rosterGaps, rosterUnits, topAligned, type Decoration, type DesignConfig, type RosterRow } from "../domain/schema";
 import { buildSizeChart, cmToIn, inToCm, sizeLabel, sizesFor } from "../domain/sizing";
 import { FlatSvg } from "./FlatSvg";
 import { GarmentViewer } from "./GarmentViewer";
@@ -69,6 +69,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
   const [tab, setTab] = useState<Tab>("Style");
   const [view, setView] = useState<ViewId>("front");
   const [panel, setPanel] = useState<PanelId>("body");
+  const [decoId, setDecoId] = useState<string | null>(null);
   const [zone, setZone] = useState<ZoneId | null>(null);
   const [artwork, setArtwork] = useState<ArtworkSources>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -106,18 +107,21 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
   const setColour = (hex: string) => update((c) => ({ ...c, colours: { ...c.colours, [activePanel.id]: hex } }));
 
   const activeZone = style.zones.find((z) => z.id === zone) ?? style.zones[0];
-  const deco = config.decorations.find((d) => d.zoneId === activeZone.id);
-  const setDeco = (next: Decoration | null) => update((c) => ({
-    ...c,
-    decorations: [...c.decorations.filter((d) => d.zoneId !== activeZone.id), ...(next ? [withOffset(next, next.offsetXMm, next.offsetYMm)] : [])],
-  }));
+  const zoneDecos = config.decorations.filter((d) => d.zoneId === activeZone.id);
+  const deco = zoneDecos.find((d) => d.id === decoId) ?? zoneDecos[zoneDecos.length - 1];
+  const full = config.decorations.length >= DECORATIONS_MAX;
+  const addDeco = (d: Decoration) => {
+    update((c) => (c.decorations.length >= DECORATIONS_MAX ? c : { ...c, decorations: [...c.decorations, withOffset(d, d.offsetXMm, d.offsetYMm)] }));
+    setDecoId(d.id);
+  };
+  const removeDeco = (id: string) => update((c) => ({ ...c, decorations: c.decorations.filter((d) => d.id !== id) }));
   // Resizing can push artwork past the zone edge, so every change re-clamps the offset.
   const withOffset = (d: Decoration, x: number, y: number): Decoration => {
     const z = style.zones.find((q) => q.id === d.zoneId) ?? activeZone;
     const o = clampOffset(z, d, x, y);
     return { ...d, offsetXMm: o.x, offsetYMm: o.y };
   };
-  const moveDeco = (x: number, y: number) => update((c) => ({ ...c, decorations: c.decorations.map((d) => (d.zoneId === activeZone.id ? withOffset(d, x, y) : d)) }));
+  const moveDeco = (x: number, y: number, id = deco?.id) => update((c) => ({ ...c, decorations: c.decorations.map((d) => (d.id === id ? withOffset(d, x, y) : d)) }));
   const setRoster = (roster: RosterRow[]) => update((c) => ({ ...c, roster: roster.slice(0, ROSTER_MAX) }));
   const patchRow = (i: number, patch: Partial<RosterRow>) => setRoster(config.roster.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const importRoster = async (file: File) => {
@@ -131,15 +135,18 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
     if (!z) return;
     const d: Decoration = {
       id: `${zoneId}-${Date.now().toString(36)}`, zoneId, kind: "text", method: "screen-print", font: "block", colour: contrastInk(panelColour(config, zoneId.includes("sleeve") ? "sleeves" : "body")),
-      text: personalise === "name" ? "SURNAME" : "26", personalise, offsetXMm: 0, offsetYMm: 0,
+      text: personalise === "name" ? "SURNAME" : "26", personalise, offsetXMm: 0, offsetYMm: 0, rotationDeg: 0,
       widthMm: Math.round(z.maxWidthMm * 0.85), heightMm: Math.min(z.maxHeightMm, personalise === "name" ? 60 : 70),
     };
-    update((c) => ({ ...c, decorations: [...c.decorations.filter((x) => x.zoneId !== zoneId), d] }));
+    update((c) => ({ ...c, decorations: [...c.decorations.filter((x) => x.zoneId !== zoneId || x.personalise !== personalise), d].slice(-DECORATIONS_MAX) }));
   };
-  const patchDeco = (patch: Partial<Decoration>) => deco && setDeco({ ...deco, ...patch });
+  const patchDeco = (patch: Partial<Decoration>) => deco && update((c) => ({
+    ...c,
+    decorations: c.decorations.map((d) => (d.id === deco.id ? withOffset({ ...d, ...patch }, d.offsetXMm, d.offsetYMm) : d)),
+  }));
   const newDeco = (kind: "text" | "logo", extra: Partial<Decoration> = {}): Decoration => ({
-    id: `${activeZone.id}-${Date.now().toString(36)}`, zoneId: activeZone.id, kind, method: activeZone.id === "full-back" ? "screen-print" : "flat-embroidery",
-    font: "block", colour: contrastInk(panelColour(config, "body")), offsetXMm: 0, offsetYMm: 0, personalise: "none",
+    id: `${activeZone.id}-${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`, zoneId: activeZone.id, kind, method: activeZone.id === "full-back" ? "screen-print" : "flat-embroidery",
+    font: "block", colour: contrastInk(panelColour(config, "body")), offsetXMm: 0, offsetYMm: zoneDecos.length * 12, rotationDeg: 0, personalise: "none",
     widthMm: Math.round(activeZone.maxWidthMm * 0.8), heightMm: Math.round(Math.min(activeZone.maxHeightMm, kind === "text" ? activeZone.maxWidthMm * 0.25 : activeZone.maxHeightMm * 0.8)),
     ...extra,
   });
@@ -160,7 +167,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
       if (!res.ok || !data.id) throw new Error(data.error ?? "Upload failed");
       const src = await blobToDataUrl(file);
       setArtwork((a) => ({ ...a, [data.id!]: src }));
-      setDeco(deco ? { ...deco, kind: "logo", artworkId: data.id, text: undefined, personalise: "none" } : newDeco("logo", { artworkId: data.id }));
+      addDeco(newDeco("logo", { artworkId: data.id }));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Upload failed");
     } finally {
@@ -202,10 +209,21 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
   const stock = stockColour(activeHex);
   const personalised = config.decorations.filter((d) => d.personalise !== "none");
   const shown = useMemo(() => personalisedConfig(config, previewRow === null ? null : config.roster[previewRow]), [config, previewRow]);
-  const drag = useMemo(() => (tab === "Decoration" && deco ? { zone: activeZone, onMove: moveDeco } : null),
+  const drag = useMemo(() => (tab === "Decoration" && deco ? { zone: activeZone, id: deco.id, onMove: moveDeco, onSelect: setDecoId } : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [tab, activeZone, !!deco]);
+    [tab, activeZone, deco?.id]);
   const free = deco ? { x: Math.floor((activeZone.maxWidthMm - deco.widthMm) / 2), y: activeZone.maxHeightMm - deco.heightMm } : { x: 0, y: 0 };
+  const roams = Object.values(activeZone.roam).some(Boolean);
+  const addButtons = (
+    <div className="grid grid-cols-2 gap-2">
+      <button type="button" className={btnGhost} disabled={full} onClick={() => addDeco(newDeco("text", { text: activeZone.id.includes("sleeve") ? "26" : "SOCIETY" }))}>Add text</button>
+      <label className={cx(btnGhost, full ? "pointer-events-none opacity-50" : "cursor-pointer")}>
+        {busy === "upload" ? "Uploading…" : "Upload logo"}
+        <input type="file" className="sr-only" disabled={full} accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp" onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ""; }} />
+      </label>
+      <p className="col-span-2 text-xs text-mute">{full ? `A design holds up to ${DECORATIONS_MAX} logos and texts. Remove one to add another.` : "SVG, PNG, JPG or WebP up to 8 MB. The original file is kept untouched and sent to the factory."}</p>
+    </div>
+  );
   const yTop = topAligned(activeZone.id) ? 0 : -Math.floor(free.y / 2);
   const shareUrl = saved ? `/merch/d/${saved.slug}` : null;
 
@@ -341,16 +359,20 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
               <p className="mt-2 text-xs text-mute">Max {activeZone.maxWidthMm} x {activeZone.maxHeightMm} mm. {activeZone.placement}.</p>
 
               {!deco ? (
-                <div className="mt-4 grid grid-cols-2 gap-2">
-                  <button type="button" className={btnGhost} onClick={() => setDeco(newDeco("text", { text: activeZone.id.includes("sleeve") ? "26" : "SOCIETY" }))}>Add text</button>
-                  <label className={cx(btnGhost, "cursor-pointer")}>
-                    {busy === "upload" ? "Uploading…" : "Upload logo"}
-                    <input type="file" className="sr-only" accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp" onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ""; }} />
-                  </label>
-                  <p className="col-span-2 text-xs text-mute">SVG, PNG, JPG or WebP up to 8 MB. The original file is kept untouched and sent to the factory.</p>
-                </div>
+                <div className="mt-4">{addButtons}</div>
               ) : (
                 <div className="mt-4 space-y-3">
+                  <div>
+                    <span className={label}>On the {activeZone.label.toLowerCase()} ({zoneDecos.length})</span>
+                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Decorations in this placement" data-testid="deco-list">
+                      {zoneDecos.map((d, i) => (
+                        <button key={d.id} type="button" aria-pressed={d.id === deco.id} onClick={() => setDecoId(d.id)}
+                          className={cx("min-h-[40px] max-w-[11rem] truncate rounded-[3px] border px-3 text-xs font-semibold", d.id === deco.id ? "border-ink ring-1 ring-ink" : "border-line hover:bg-wash")}>
+                          {i + 1}. {d.kind === "text" ? d.text || "Text" : "Logo"}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   {deco.kind === "text" ? (
                     <>
                       <div>
@@ -408,6 +430,15 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                       }} />
                   </div>
                   <div>
+                    <label className={label} htmlFor="deco-rotation">Rotation ({deco.rotationDeg}°)</label>
+                    <div className="flex items-center gap-2">
+                      <input id="deco-rotation" type="range" min={-180} max={180} step={1} value={deco.rotationDeg} className="w-full" onChange={(e) => patchDeco({ rotationDeg: Number(e.target.value) })} />
+                      {[-90, 0, 90].map((a) => (
+                        <button key={a} type="button" aria-label={`Rotate to ${a} degrees`} className="min-h-[40px] min-w-[44px] rounded-[3px] border border-line text-xs font-semibold hover:bg-wash" onClick={() => patchDeco({ rotationDeg: a })}>{a}°</button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
                     <span className={label}>Position</span>
                     <div className="flex flex-wrap gap-1.5" data-testid="deco-position">
                       {([["Left", -free.x, null], ["Centre", 0, null], ["Right", free.x, null], ["Top", null, yTop], ["Middle", null, yTop + Math.floor(free.y / 2)], ["Bottom", null, yTop + free.y]] as const).map(([l, x, y]) => (
@@ -418,10 +449,14 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                       ))}
                     </div>
                     <p className="mt-1 text-xs text-mute" data-testid="deco-offset">
-                      Drag the artwork on the model, or use the buttons. {deco.offsetXMm || deco.offsetYMm ? `Moved ${Math.abs(deco.offsetXMm)} mm ${deco.offsetXMm < 0 ? "left" : "right"}, ${Math.abs(deco.offsetYMm)} mm ${deco.offsetYMm < 0 ? "up" : "down"} from the standard position.` : "At the standard position."}
+                      Drag the artwork on the model, or use the buttons.{roams ? ` It can leave the dashed print area and go anywhere on this ${activeZone.id.includes("sleeve") ? "sleeve" : activeZone.view === "back" ? "back panel" : "front panel"}, short of the seams. To put artwork on another panel, pick that placement above.` : ""} {deco.offsetXMm || deco.offsetYMm ? `Moved ${Math.abs(deco.offsetXMm)} mm ${deco.offsetXMm < 0 ? "left" : "right"}, ${Math.abs(deco.offsetYMm)} mm ${deco.offsetYMm < 0 ? "up" : "down"} from the standard position.` : "At the standard position."}
                     </p>
                   </div>
-                  <button type="button" className="min-h-11 text-sm font-semibold text-stop" onClick={() => setDeco(null)}>Remove from {activeZone.label.toLowerCase()}</button>
+                  <button type="button" className="min-h-11 text-sm font-semibold text-stop" onClick={() => removeDeco(deco.id)}>Remove {deco.kind === "text" ? "this text" : "this logo"}</button>
+                  <div className="border-t border-line pt-3">
+                    <span className={label}>Add another to the {activeZone.label.toLowerCase()}</span>
+                    {addButtons}
+                  </div>
                 </div>
               )}
             </div>

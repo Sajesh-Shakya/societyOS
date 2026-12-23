@@ -13,8 +13,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import * as THREE from "three";
 import { CATALOGUE, resolveShape, type PlacementZone, type ViewId, type ZoneId } from "../domain/catalogue";
 import { MESH_PANEL, MODEL_URL, PIPING_MM, YOKE_MM, garmentState, modelFor, type GarmentState, type MeshName } from "../domain/garment-model";
-import { clampOffset, topAligned, type Decoration, type DesignConfig } from "../domain/schema";
-import { decorationTexture } from "./decoration-texture";
+import { decorationCentre, offsetForCentre, topAligned, type Decoration, type DesignConfig } from "../domain/schema";
+import { STITCHED, decorationExtentMm, decorationTexture, decorationTextureKey } from "./decoration-texture";
 import type { ArtworkSources, DragTarget } from "./shared";
 
 /** Every model is shown at this scale, so switching garments never changes the framing. */
@@ -205,14 +205,15 @@ function PrintDecal({ d, src, frame, zone, geo, k, kx }: { d: Decoration; src?: 
   const invalidate = useThree((s) => s.invalidate);
   // Keyed on what changes the pixels, so moving the artwork does not rebuild its texture.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const tex = useMemo(() => decorationTexture(d, src, invalidate, true), [d.kind, d.text, d.font, d.colour, d.widthMm, d.heightMm, src, invalidate]);
+  const tex = useMemo(() => decorationTexture(d, src, invalidate, true), [decorationTextureKey(d), src, invalidate]);
   useEffect(() => () => tex.dispose(), [tex]);
   const [a, b] = decalCentre(frame, zone, d, k, kx);
   const p = useMemo(() => surfacePoint(geo, frame, a, b), [geo, frame, a, b]);
-  const size = Math.max(d.widthMm, d.heightMm);
+  const size = decorationExtentMm(d);
+  const stitched = STITCHED.has(d.method);
   return (
     <Decal position={[p.x, p.y, p.z]} rotation={FACING[frame.facing].rot} scale={[size * kx, size * k, depthFor(frame)]} depthTest polygonOffsetFactor={-6} renderOrder={2}>
-      <meshStandardMaterial map={tex} transparent alphaTest={0.05} roughness={RAISED.has(d.method) ? 0.7 : 0.9} metalness={0} polygonOffset polygonOffsetFactor={-6} polygonOffsetUnits={-40} />
+      <meshStandardMaterial map={tex} bumpMap={stitched ? tex : null} bumpScale={stitched ? 3 : 0} transparent alphaTest={0.05} roughness={stitched ? 0.6 : RAISED.has(d.method) ? 0.7 : 0.9} metalness={0} polygonOffset polygonOffsetFactor={-6} polygonOffsetUnits={-40} />
     </Decal>
   );
 }
@@ -334,36 +335,43 @@ export function GarmentModel({ config, artwork, drag }: { config: DesignConfig; 
   const zoneOf = (id: string) => style.zones.find((z) => z.id === id);
 
   const controls = useThree((s) => s.controls) as { enabled: boolean } | null;
-  const dragging = useRef(false);
+  // The decoration held by the pointer and where on it the press landed, so it does not jump to the pointer.
+  const held = useRef<{ id: string; dx: number; dy: number } | null>(null);
   const dragFrame = drag ? frames[drag.zone.id] : null;
-  const dragD = drag ? state.decals.find((d) => d.zoneId === drag.zone.id) : undefined;
   const pointerMm = (e: ThreeEvent<PointerEvent>, f: Frame): [number, number] => {
     const [a, b] = planeCoords(f, e.object.worldToLocal(e.point.clone()));
     return [(a - f.a) / metrics.kx, (f.top - b) / metrics.k];
   };
   const move = (e: ThreeEvent<PointerEvent>) => {
-    if (!dragging.current || !drag || !dragFrame || !dragD) return;
-    const { zone } = drag;
+    const h = held.current;
+    const d = h && state.decals.find((x) => x.id === h.id);
+    if (!h || !d || !drag || !dragFrame) return;
     const [x, y] = pointerMm(e, dragFrame);
-    const o = clampOffset(zone, dragD, x, topAligned(zone.id) ? y - dragD.heightMm / 2 : y - zone.maxHeightMm / 2);
-    if (o.x !== dragD.offsetXMm || o.y !== dragD.offsetYMm) drag.onMove(o.x, o.y);
+    const o = offsetForCentre(drag.zone, d, x - h.dx, y - h.dy);
+    if (o.x !== d.offsetXMm || o.y !== d.offsetYMm) drag.onMove(o.x, o.y, d.id);
   };
   const down = (e: ThreeEvent<PointerEvent>) => {
-    if (!drag || !dragFrame || !dragD) return;
+    if (!drag || !dragFrame) return;
     // The body mesh holds both front and back: ignore a press on the side facing away from the zone.
     if (e.face && e.face.normal.dot(new THREE.Vector3(...FACING[dragFrame.facing].dir)) > 0) return;
     const [x, y] = pointerMm(e, dragFrame);
-    // Only a press inside the print zone moves the artwork; anywhere else still orbits the camera.
-    if (Math.abs(x) > drag.zone.maxWidthMm / 2 || y < 0 || y > drag.zone.maxHeightMm) return;
+    // Only a press on artwork moves it (the one being edited first, then the topmost); anywhere else still orbits the camera.
+    const inZone = state.decals.filter((d) => d.zoneId === drag.zone.id);
+    const hit = [...inZone.filter((d) => d.id !== drag.id), ...inZone.filter((d) => d.id === drag.id)].reverse().find((d) => {
+      const c = decorationCentre(drag.zone, d), reach = d.rotationDeg ? decorationExtentMm(d) / 2 : 0;
+      return Math.abs(x - c.x) <= Math.max(reach, d.widthMm / 2) + 8 && Math.abs(y - c.y) <= Math.max(reach, d.heightMm / 2) + 8;
+    });
+    if (!hit) return;
     e.stopPropagation();
-    dragging.current = true;
+    const c = decorationCentre(drag.zone, hit);
+    held.current = { id: hit.id, dx: x - c.x, dy: y - c.y };
+    if (hit.id !== drag.id) drag.onSelect?.(hit.id);
     if (controls) controls.enabled = false;
     (e.target as Element).setPointerCapture?.(e.pointerId);
-    move(e);
   };
   const end = (e: ThreeEvent<PointerEvent>) => {
-    if (!dragging.current) return;
-    dragging.current = false;
+    if (!held.current) return;
+    held.current = null;
     if (controls) controls.enabled = true;
     (e.target as Element).releasePointerCapture?.(e.pointerId);
   };

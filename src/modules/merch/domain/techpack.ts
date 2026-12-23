@@ -66,7 +66,7 @@ export function buildTechPack(config: DesignConfig, meta: { slug: string; versio
     const zone = style.zones.find((z) => z.id === d.zoneId)!;
     return {
       zone: zone.label,
-      placement: `${zone.placement}${d.offsetXMm || d.offsetYMm ? `. Moved ${Math.abs(d.offsetXMm)} mm ${d.offsetXMm < 0 ? "left" : "right"} and ${Math.abs(d.offsetYMm)} mm ${d.offsetYMm < 0 ? "up" : "down"} from that position as viewed` : ""}`,
+      placement: `${zone.placement}${d.offsetXMm || d.offsetYMm ? `. Moved ${Math.abs(d.offsetXMm)} mm ${d.offsetXMm < 0 ? "left" : "right"} and ${Math.abs(d.offsetYMm)} mm ${d.offsetYMm < 0 ? "up" : "down"} from that position as viewed` : ""}${d.rotationDeg ? `. Rotated ${Math.abs(d.rotationDeg)} degrees ${d.rotationDeg > 0 ? "clockwise" : "anticlockwise"} as viewed` : ""}`,
       what: d.kind !== "text" ? "Logo (original file below)"
         : d.personalise === "none" ? `Text "${d.text}" (${d.font} font)` : `Individual ${d.personalise} per garment, ${config.roster.length ? "see team sheet" : "list to follow with the order, do not print the sample"} (${d.font} font, sample "${d.text}")`,
       method: METHODS[d.method].label,

@@ -16,6 +16,7 @@ export const FONT_IDS = ["block", "varsity", "serif", "script"] as const;
 /** A personalised text decoration is a placeholder: each roster row's name or number replaces it. */
 export const PERSONALISE_IDS = ["none", "name", "number"] as const;
 export const ROSTER_MAX = 300;
+export const DECORATIONS_MAX = 12;
 
 export const decorationSchema = z
   .object({
@@ -32,6 +33,8 @@ export const decorationSchema = z
     /** Position inside the zone, mm from the zone's default spot (x to the viewer's right, y downwards). */
     offsetXMm: z.number().int().min(-400).max(400).default(0),
     offsetYMm: z.number().int().min(-400).max(400).default(0),
+    /** Clockwise as viewed, about the artwork's centre. */
+    rotationDeg: z.number().int().min(-180).max(180).default(0),
     personalise: z.enum(PERSONALISE_IDS).default("none"),
   })
   .superRefine((d, ctx) => {
@@ -63,7 +66,7 @@ export const designConfigSchema = z.object({
     hangTag: shortText(200).default(""),
     notes: shortText(600).default(""),
   }),
-  decorations: z.array(decorationSchema).max(8),
+  decorations: z.array(decorationSchema).max(DECORATIONS_MAX),
   sizeChart: z.object({
     unit: z.enum(["cm", "in"]).default("cm"),
     /** measure key -> size -> value in cm. Only edited cells are stored. */
@@ -133,16 +136,14 @@ export function parseDesignConfig(raw: unknown): DesignConfig {
   if (!style.gsmOptions.includes(cfg.fabric.gsm)) issues.push(`fabric.gsm: choose one of ${style.gsmOptions.join(", ")}`);
   const measureKeys = new Set(style.measures.map((m) => m.key));
   for (const key of Object.keys(cfg.sizeChart.overrides)) if (!measureKeys.has(key)) issues.push(`sizeChart.${key}: unknown measurement`);
-  const usedZones = new Set<string>();
+  if (new Set(cfg.decorations.map((d) => d.id)).size !== cfg.decorations.length) issues.push("decorations: each decoration needs its own id");
   for (const d of cfg.decorations) {
     const z = style.zones.find((x) => x.id === d.zoneId);
     if (!z) { issues.push(`decorations: ${style.name} has no ${d.zoneId} zone`); continue; }
-    if (usedZones.has(d.zoneId)) issues.push(`decorations: only one decoration per zone (${z.label})`);
-    usedZones.add(d.zoneId);
     if (d.widthMm > z.maxWidthMm || d.heightMm > z.maxHeightMm) issues.push(`decorations: ${z.label} is limited to ${z.maxWidthMm} x ${z.maxHeightMm} mm`);
     else {
       const o = clampOffset(z, d, d.offsetXMm, d.offsetYMm);
-      if (o.x !== d.offsetXMm || o.y !== d.offsetYMm) issues.push(`decorations: ${z.label} artwork is placed outside the zone`);
+      if (o.x !== d.offsetXMm || o.y !== d.offsetYMm) issues.push(`decorations: ${z.label} artwork is placed off the panel`);
     }
   }
   const sizes = new Set<string>(style.shape.kind === "beanie" ? ["M"] : SIZES);
@@ -173,13 +174,22 @@ export function topAligned(zoneId: string): boolean {
   return zoneId === "centre-chest" || zoneId === "full-back" || zoneId.endsWith("sleeve");
 }
 
-/** Keeps a decoration of the given size fully inside its zone. */
+/** Keeps a decoration of the given size on its panel: inside the zone's print area widened by how far the zone lets artwork roam. */
 export function clampOffset(zone: PlacementZone, size: { widthMm: number; heightMm: number }, x: number, y: number): { x: number; y: number } {
   const mx = Math.max(0, Math.floor((zone.maxWidthMm - size.widthMm) / 2));
   const free = Math.max(0, zone.maxHeightMm - size.heightMm);
   const [y0, y1] = topAligned(zone.id) ? [0, free] : [-Math.floor(free / 2), Math.floor(free / 2)];
   const c = (v: number, lo: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, v))) || 0;
-  return { x: c(x, -mx, mx), y: c(y, y0, y1) };
+  return { x: c(x, -mx - zone.roam.left, mx + zone.roam.right), y: c(y, y0 - zone.roam.up, y1 + zone.roam.down) };
+}
+
+/** Centre of a decoration in its zone, mm right of the zone's centre line and below its top edge. */
+export function decorationCentre(zone: PlacementZone, d: { heightMm: number; offsetXMm?: number; offsetYMm?: number }): { x: number; y: number } {
+  return { x: d.offsetXMm ?? 0, y: (d.offsetYMm ?? 0) + (topAligned(zone.id) ? d.heightMm : zone.maxHeightMm) / 2 };
+}
+/** The clamped offset that puts a decoration's centre at a point given as in `decorationCentre`. */
+export function offsetForCentre(zone: PlacementZone, d: { widthMm: number; heightMm: number }, x: number, y: number): { x: number; y: number } {
+  return clampOffset(zone, d, x, y - (topAligned(zone.id) ? d.heightMm : zone.maxHeightMm) / 2);
 }
 
 /** The design as one roster member will receive it: personalised text swapped for their name or number. */
