@@ -365,7 +365,7 @@ describe("constraints", () => {
   it("rejects unknown or mismatched university and body ids", async () => {
     await expect(as(DAN, "select public.create_society('Soc', 'hogwarts', 'nope')")).rejects.toThrow(/societies_known_body/);
     await expect(as(DAN, "select public.create_society('Soc', 'imperial', 'guild')")).rejects.toThrow(/societies_known_body/);
-    await expect(as(ALICE, "update public.societies set body_id = 'zzz' where id = $1", [societyA])).rejects.toThrow(/societies_known_body/);
+    await expect(as(ALICE, "update public.societies set body_id = 'zzz' where id = $1", [societyA])).rejects.toThrow(/permission denied/);
     await expect(
       as(ALICE, `insert into public.events (society_id, university_id, body_id, title, academic_year, content, created_by)
                  values ($1, 'exeter', 'guild', 'x', '2026/27', '${CONTENT}', $2)`, [societyA, ALICE]),

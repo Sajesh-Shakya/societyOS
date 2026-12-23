@@ -90,6 +90,8 @@ function rules(f: EventFacts, spendGbp: number): RuleOutput {
     f.isLargePerformance && "Performance or show",
     f.isAdventureActivity && "Adventure sport",
     f.headcount >= IMPERIAL.largeEventHeadcount && `${IMPERIAL.largeEventHeadcount} or more attendees`,
+    // Supplier contracts are reviewed and signed through the Activity Proposal process.
+    f.hasContractOrSponsorship && "Contract to be signed by the Union",
   ].filter((r): r is string => Boolean(r));
 
   if (proposalReasons.length > 0) {

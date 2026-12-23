@@ -140,6 +140,7 @@ describe("Imperial College Union", () => {
       "hasExternalSpeaker",
       "isLargePerformance",
       "isAdventureActivity",
+      "hasContractOrSponsorship",
     ];
     it.each(triggers)("is triggered by %s alone", (flag) => {
       const proposal = req(imperial({ [flag]: true }), "imperial.activity-proposal")!;
@@ -317,6 +318,12 @@ describe("University of Exeter Students' Guild", () => {
     const facts = exeter({ isTicketed: true });
     expect(ids(facts)).not.toContain("exeter.ticketing-approval");
     expect(noticeIds(facts)).toContain("exeter.fixr-annual");
+  });
+
+  it("holds the FIXR listing when the annual risk assessment does not cover new hazards", () => {
+    const facts = exeter({ isTicketed: true, introducesNewHazards: true });
+    expect(noticeIds(facts)).toContain("exeter.fixr-new-hazards");
+    expect(noticeIds(facts)).not.toContain("exeter.fixr-annual");
   });
 
   describe("payment route (expenses over £100 go another way, strict)", () => {
