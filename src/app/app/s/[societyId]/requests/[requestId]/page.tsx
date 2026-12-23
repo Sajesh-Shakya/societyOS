@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { deleteRequestAction, updateRequestAction } from "@/app/app/request-actions";
 import { ProcessGuide, RequestStatePill } from "@/components/processes/ProcessParts";
 import { RequestForm } from "@/components/processes/RequestForm";
+import { checkAnswers } from "@/domain/forms/check";
+import { formsForProcess } from "@/domain/forms/registry";
 import { trackRequest } from "@/domain/processes/request";
 import { formatLongDate } from "@/domain/rules/presets";
 import { getRulebook } from "@/domain/rules/registry";
@@ -21,6 +23,9 @@ export default async function RequestPage({ params }: { params: Promise<{ societ
   const { process } = request;
   const tracking = trackRequest(process, request, todayIso(), getRulebook(society.universityId)?.calendar);
   const editor = canEdit(society.role);
+  const forms = formsForProcess(process.id);
+  const calendar = getRulebook(society.universityId)?.calendar;
+  const pack = request.form ? checkAnswers(request.form, request.answers, { today: todayIso(), calendar }) : null;
 
   return (
     <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12">
@@ -42,6 +47,28 @@ export default async function RequestPage({ params }: { params: Promise<{ societ
           {tracking.respondBy ? <div><dt className="text-mute">Answer expected by</dt><dd className="font-medium">{formatLongDate(tracking.respondBy)}</dd></div> : null}
         </dl>
       </section>
+
+      {forms.length > 0 ? (
+        <section aria-labelledby="pack-heading" className="card mt-6 p-4 sm:p-5">
+          <h2 id="pack-heading" className="font-serif text-xl font-medium">The union&apos;s form</h2>
+          <p className="mt-2 leading-relaxed">
+            {request.form && pack
+              ? pack.ready
+                ? `${request.form.title}: the answers are ready for a committee member to review and submit.`
+                : `${request.form.title}: ${pack.missing.length} required ${pack.missing.length === 1 ? "answer" : "answers"} missing${pack.problems.length ? `, ${pack.problems.length} to fix` : ""}.`
+              : "Prepare the answers here first, then copy them into the union's form."}
+          </p>
+          <ul className="mt-3 flex flex-wrap gap-3">
+            {forms.map((f) => (
+              <li key={f.id}>
+                <Link href={`/app/s/${society.id}/requests/${request.id}/pack?form=${encodeURIComponent(f.id)}`} className="btn-secondary">
+                  {request.form?.id === f.id ? `Continue: ${f.title}` : `Prepare: ${f.title}`}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <div className="mt-8 grid gap-10 lg:grid-cols-2">
         <section aria-labelledby="details-heading">

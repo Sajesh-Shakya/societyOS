@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { DeadlineCalculator } from "@/components/processes/DeadlineCalculator";
 import { ProcessGuide } from "@/components/processes/ProcessParts";
 import { NO_CLOSURES } from "@/domain/calendar/working-days";
+import { formsForProcess } from "@/domain/forms/registry";
 import { getProcess } from "@/domain/processes/registry";
 import { PROCESS_AREA_LABEL } from "@/domain/processes/types";
 import { getRulebook } from "@/domain/rules/registry";
@@ -22,6 +23,7 @@ export default async function ProcessPage({ params }: Props) {
   const process = getProcess(decodeURIComponent((await params).id));
   if (!process) notFound();
   const rulebook = getRulebook(process.universityId);
+  const forms = formsForProcess(process.id);
   return (
     <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12">
       <p className="text-sm">
@@ -38,6 +40,19 @@ export default async function ProcessPage({ params }: Props) {
             calendar={rulebook?.calendar ?? NO_CLOSURES}
             today={todayIso()}
           />
+          {forms.length > 0 ? (
+            <section aria-labelledby="forms-heading" className="card p-4 sm:p-5">
+              <h2 id="forms-heading" className="font-serif text-xl font-medium">Prepare the form</h2>
+              <p className="mt-2 text-sm leading-relaxed text-mute">See every question before you start and get a sheet to copy across.</p>
+              <ul className="mt-3 space-y-2">
+                {forms.map((f) => (
+                  <li key={f.id}>
+                    <Link href={`/forms/${f.id}`} className="text-accent underline decoration-accent/40 underline-offset-4 hover:decoration-accent">{f.title}</Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
           <p className="text-sm leading-relaxed text-mute">
             Society OS does not submit anything. Sign in to track this request for your society and get a reminder before it is due.
           </p>

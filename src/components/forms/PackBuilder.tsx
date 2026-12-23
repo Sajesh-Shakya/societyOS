@@ -28,7 +28,7 @@ function FieldInput({ field, value, problem, disabled, onChange }: {
   const notes = hint ? (
     <div id={hint} className="mt-1 space-y-1 text-sm">
       {field.help ? <p className="text-mute">{field.help}</p> : null}
-      {problem ? <p className="font-medium text-danger">{problem}</p> : null}
+      {problem ? <p className="font-medium text-stop">{problem}</p> : null}
     </div>
   ) : null;
 
@@ -141,7 +141,7 @@ export function PackBuilder({ form, initial, today, calendar, save, readOnly = f
             <button type="button" className="btn-primary" disabled={pending} onClick={() => startTransition(async () => setState(await save(cleanAnswers(form, answers))))}>
               {pending ? "Saving…" : "Save answers"}
             </button>
-            <p role="status" className={`text-sm ${state.error ? "font-medium text-danger" : "text-mute"}`}>{state.error ?? state.notice ?? ""}</p>
+            <p role="status" className={`text-sm ${state.error ? "font-medium text-stop" : "text-mute"}`}>{state.error ?? state.notice ?? ""}</p>
           </div>
         ) : null}
       </section>
