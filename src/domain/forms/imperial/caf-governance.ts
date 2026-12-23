@@ -10,7 +10,7 @@ export const CONSTITUTION = caf("constitution", "Constitution Submission", ["imp
   { id: "document", label: "Upload your agreed constitution, ensuring it is in the correct format and template provided.", kind: "upload", required: true, help: "A Word document in the Union's template.", showIf: { field: KIND, in: CONSTITUTION_KINDS } },
   { id: "members-told", label: "Please provide evidence you have made all members aware of the changes made:", kind: "upload", required: true, help: "Minutes from a general meeting, or the message sent to all members.", showIf: { field: KIND, in: ["Making Changes"] } },
   { id: "context", label: "Please provide any additional context or information you would like to share regarding your constitution.", kind: "longtext", required: true, maxLength: 2000, showIf: { field: KIND, in: CONSTITUTION_KINDS } },
-  { id: "signature", label: "Signature", kind: "confirm", required: true, enterOnForm: true, help: "Signed on the form, on behalf of the full committee.", showIf: { field: KIND, in: CONSTITUTION_KINDS } },
+  { id: "signature", label: "Signature", kind: "text", required: true, enterOnForm: true, help: "Signed on the form, on behalf of the full committee.", showIf: { field: KIND, in: CONSTITUTION_KINDS } },
 ]);
 
 const CO_OPT_REASONS = [
@@ -24,7 +24,7 @@ export const CO_OPTING = caf("co-opting", "Co-Opting", ["imperial.co-opting"], [
   { id: "reason", label: "Why are you co-opting?", kind: "multi", required: true, options: CO_OPT_REASONS, help: "Pick every reason that applies if you are co-opting several roles." },
   { id: "advert", label: "Please provide evidence of your email to all members advertising the available role(s)", kind: "upload", required: true },
   { id: "meeting-date", label: "What was the date of your committee meeting?", kind: "date", required: true },
-  { id: "attendees", label: "Who attended the committee meeting?", kind: "longtext", required: true, maxLength: 1500, help: "Full names and roles." },
+  { id: "attendees", label: "Who attended the committee meeting?", kind: "longtext", required: true, enterOnForm: true, help: "Full names and roles." },
   { id: "minutes", label: "Please provide the committee meeting notes.", kind: "upload", help: "Date and time, absentees, agenda, decisions, and every motion and vote on the co-option." },
   { id: "votes", label: "Please provide proof of all votes.", kind: "upload", required: true, help: "The vote must run on an online platform. Download the full results." },
   { id: "new-member", label: "Please provide us with the newly elected committee members details.", kind: "longtext", required: true, enterOnForm: true, help: "Format: Full Name, Position, CID, Mobile Number, Imperial Email Address." },
