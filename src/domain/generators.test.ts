@@ -92,6 +92,7 @@ describe("heuristic spend", () => {
     expect(costs("Venue £450 with catering £120 including drinks")).toEqual([450, 120]);
     expect(costs("Venue £450 including AV (£100)")).toEqual([450]);
     expect(findBudgetItems("Catering £20 (per person) with room hire £300")).toMatchObject([{ basis: "per_head", amountGbp: 20 }, { basis: "fixed", amountGbp: 300 }]);
+    expect(findBudgetItems("Room hire £300 (per person catering charge: £20)")).toMatchObject([{ basis: "fixed", amountGbp: 300 }, { basis: "per_head", amountGbp: 20 }]);
     expect(findBudgetItems("Catering £20 per person (tickets: £30)")).toMatchObject([{ kind: "expense", basis: "per_head", amountGbp: 20 }, { kind: "income", amountGbp: 30, isTicket: true }]);
     expect(findBudgetItems("£12 each for tickets: venue £300")).toMatchObject([{ kind: "income", amountGbp: 12, isTicket: true }, { kind: "expense", amountGbp: 300 }]);
   });

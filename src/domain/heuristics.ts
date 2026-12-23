@@ -139,7 +139,7 @@ const isStatedTotal = (context: string): boolean =>
 const EACH_AMOUNT = new RegExp(`${RANGE.source}|${AMOUNT.source}`, "gi");
 /** Where the words between two amounts stop describing the first and start describing the second. */
 const CONNECTOR = /[(:]|\bwith\b/i;
-const QUALIFIER = /^\s*\(?\s*(?:each|per \w+|pp|a head)\b\s*\)?/i;
+const QUALIFIER = /^\s*(?:\(\s*(?:each|per \w+|pp|a head)\s*\)|(?:each|per \w+|pp|a head)\b)/i;
 /** "Venue £450 including a £100 deposit": the second figure is part of the first. */
 const INCLUDED = /\b(?:includ(?:es|ing)|of which)\b/i;
 
