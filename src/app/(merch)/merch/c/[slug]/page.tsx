@@ -19,7 +19,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   if (!row || !loaded) notFound();
   const sp = await searchParams;
   const paid = await paidOrders(row.id);
-  const confirmed = !!sp.paid && paid.some((o) => o.id === sp.paid || o.ref === sp.paid);
+  const confirmed = !!sp.paid && paid.some((o) => o.id === sp.paid);
   const style = CATALOGUE[loaded.config.styleId];
   // Only the aggregate projection leaves the server: no buyer names, emails or personalisation.
   const c = toPublicCampaign(row, paid, loaded.config.styleId);
