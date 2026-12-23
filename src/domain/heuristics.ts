@@ -95,7 +95,7 @@ function labelFrom(fragment: string, fallback: string): string {
     .replace(/[^a-zA-Z0-9' -]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-  if (cleaned.length < 3) return fallback;
+  if (cleaned.length < 2) return fallback;
   const label = cleaned.split(" ").slice(0, 5).join(" ");
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
@@ -117,7 +117,7 @@ export function findBudgetItems(text: string): BudgetItem[] {
     items.push({
       kind: income ? "income" : "expense",
       basis: perHead ? "per_head" : "fixed",
-      label: isTicket ? "Ticket or member contribution" : labelFrom(fragment, income ? "Income" : "Cost"),
+      label: isTicket ? (/ticket/i.test(fragment) ? "Ticket sales" : "Member contribution") : labelFrom(fragment, income ? "Income" : "Cost"),
       amountGbp,
       isTicket,
     });
@@ -134,7 +134,8 @@ function findTitle(text: string, mode: InputMode): string {
   }
   const first = text.split(/[.\n]/)[0] ?? "";
   const cut = first.split(/\s+on\s+(?=\w+day\b|\d|{date})|,|\s+for\s+(?=\d)/i)[0].trim();
-  const title = (cut || first).replace(/\s+/g, " ").slice(0, 80).trim();
+  let title = (cut || first).replace(/\s+/g, " ").trim();
+  if (title.length > 60) title = title.slice(0, 60).replace(/\s+\S*$/, "");
   return title || "Untitled event";
 }
 

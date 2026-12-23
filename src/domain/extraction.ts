@@ -60,7 +60,8 @@ const keepValid = <T>(schema: z.ZodType<T>, items: unknown[], max: number): T[] 
 export function normaliseFacts(facts: EventFacts): EventFacts {
   const f = { ...facts };
   if (f.isInternational) f.isOffCampus = true;
-  if (f.usesExternalTicketing || f.ticketPriceGbp > 0) f.isTicketed = true;
+  // A member contribution is not a ticket sale, so a price alone never implies ticketing.
+  if (f.usesExternalTicketing) f.isTicketed = true;
   if (!f.isTicketed) f.usesExternalTicketing = false;
   f.estimatedSpendGbp = roundGbp(f.estimatedSpendGbp);
   f.ticketPriceGbp = roundGbp(f.ticketPriceGbp);
