@@ -103,6 +103,10 @@ export function findHeadcount(text: string): number | null {
 
 const AMOUNT = /£\s?(\d[\d,]*(?:\.\d{1,2})?)(k)?/i;
 const toNumber = (digits: string, k?: string) => Number(digits.replace(/,/g, "")) * (k ? 1000 : 1);
+/** "£300-£900", "£300 to £900": the upper end is the figure that decides whether approval is needed. */
+const RANGE = new RegExp(`${AMOUNT.source}\\s?(?:-|–|—|to)\\s?£?\\s?(\\d[\\d,]*(?:\\.\\d{1,2})?)(k)?`, "i");
+/** A stated overall figure, which the itemised lines already add up to. */
+const TOTAL = /\b(total|overall|altogether|budget)\b/i;
 
 const INCOME = /ticket|sell|sold|entry|sponsor|grant|subsid|contribution|income/i;
 /** Whoever pays is named just before "pay". Anyone other than the society itself is paying the society. */
@@ -130,19 +134,21 @@ function labelFrom(fragment: string, fallback: string): string {
 
 /** One budget line per "£ amount" fragment. Income is recognised by wording; everything else is a cost. */
 export function findBudgetItems(text: string): BudgetItem[] {
-  const fragments = text.split(/\.(?!\d)|[;\n]|,(?!\d{3})|\band\b(?=[^£]*£)/i);
-  const items: BudgetItem[] = [];
+  const fragments = text.split(/\.(?!\d)|[;\n]|:(?!\d)|,(?!\d{3})|\b(?:and|plus)\b(?=[^£]*£)/i);
+  const items: (BudgetItem & { isTotal: boolean })[] = [];
   let hasTicket = false;
   for (const fragment of fragments) {
     const match = fragment.match(AMOUNT);
     if (!match) continue;
-    const amountGbp = toNumber(match[1], match[2]);
+    const range = fragment.match(RANGE);
+    const amountGbp = range ? Math.max(toNumber(range[1], range[2] ?? range[4]), toNumber(range[3], range[4])) : toNumber(match[1], match[2]);
     if (!Number.isFinite(amountGbp) || amountGbp <= 0 || amountGbp > 1_000_000) continue;
     const income = isIncome(fragment);
     const perHead = PER_HEAD.test(fragment) || (income && /ticket|pay/i.test(fragment));
     const isTicket = income && perHead && !hasTicket;
     if (isTicket) hasTicket = true;
     items.push({
+      isTotal: !income && TOTAL.test(fragment),
       kind: income ? "income" : "expense",
       basis: perHead ? "per_head" : "fixed",
       label: isTicket ? (/ticket/i.test(fragment) ? "Ticket sales" : "Member contribution") : labelFrom(fragment, income ? "Income" : "Cost"),
@@ -150,7 +156,11 @@ export function findBudgetItems(text: string): BudgetItem[] {
       isTicket,
     });
   }
-  return items.slice(0, 20);
+  const itemised = items.some((item) => item.kind === "expense" && !item.isTotal);
+  return items
+    .filter((item) => !(itemised && item.isTotal))
+    .map(({ isTotal: _isTotal, ...item }) => item)
+    .slice(0, 20);
 }
 
 const EVENT_NOUN = /\b(ball|formal|social|trip|tour|fixture|tournament|talk|workshop|concert|show|dinner|quiz|hike|screening|bake sale|order|night|party|conference|competition)\b/i;

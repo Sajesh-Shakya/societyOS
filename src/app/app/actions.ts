@@ -55,7 +55,7 @@ export async function signIn(_prev: FormState, form: FormData): Promise<FormStat
   });
   if (error) console.error("sign-in email failed:", error.code ?? error.status);
   // Same reply either way, so the form does not reveal which addresses have accounts.
-  return { notice: `If ${parsed.data} can receive email, a sign-in link is on its way. It works once and expires in an hour.` };
+  return { notice: `If ${parsed.data} can receive email, a sign-in link is on its way. Open it in this browser. It works once and expires in an hour.` };
 }
 
 async function member(societyId: string, path: string): Promise<{ session: Session; society: Society }> {

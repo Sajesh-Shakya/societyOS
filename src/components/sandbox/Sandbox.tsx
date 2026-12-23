@@ -262,6 +262,11 @@ export function Sandbox({ today, society, saveEvent }: Props) {
               ) : null}
             </fieldset>
           ) : null}
+          {society && body.notice ? (
+            <p role="status" className="rounded-[3px] border border-warn/40 bg-warn-soft px-3 py-2 text-sm text-warn">
+              <strong>Check with the Athletic Union.</strong> {body.notice}
+            </p>
+          ) : null}
 
           <div>
             <div role="tablist" aria-label="Input type" className="mb-3 inline-flex rounded-[3px] border border-ink/35 bg-card p-0.5">
@@ -297,7 +302,7 @@ export function Sandbox({ today, society, saveEvent }: Props) {
             <div id="event-text-hint" className="mt-1 flex flex-wrap justify-between gap-x-4 text-sm text-mute">
               <span>
                 {society
-                  ? "Only your committee can see this event."
+                  ? "Only your committee can see this event. Still leave out phone numbers and student numbers."
                   : mode === "chat"
                     ? "Remove names and phone numbers first. Plans are public links."
                     : "Do not include names, student numbers or phone numbers."}

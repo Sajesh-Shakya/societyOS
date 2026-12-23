@@ -20,7 +20,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       </p>
       {error ? (
         <p role="alert" className="mt-5 rounded-[3px] border border-stop/40 bg-stop-soft px-3 py-2 text-sm font-medium text-stop">
-          That sign-in link has expired or was already used. Request a new one below.
+          That sign-in link did not work. Links expire after an hour, work once, and must be opened in the browser you requested them from. Request a new one below.
         </p>
       ) : null}
       {authConfigured() ? (

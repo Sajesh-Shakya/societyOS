@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { authConfigured, requireSession } from "@/server/db/session";
+import { authConfigured, getSession } from "@/server/db/session";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Workspace", robots: { index: false, follow: false } };
@@ -15,7 +15,10 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
       </div>
     );
   }
-  const { user } = await requireSession("/app");
+  // Signed-out visitors are redirected by the page itself, which knows the path to return to.
+  const session = await getSession();
+  if (!session) return children;
+  const { user } = session;
   return (
     <>
       <div className="no-print border-b border-line bg-wash">

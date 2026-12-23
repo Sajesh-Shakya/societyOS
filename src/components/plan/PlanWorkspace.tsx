@@ -109,7 +109,7 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
               ? "You have view access. Changes you make here are not saved."
               : saveState === "error"
                 ? saveError
-                : saveState === "saving"
+                : saveState === "saving" || saveState === "pending"
                   ? "Saving…"
                   : saveState === "saved"
                     ? "All changes saved."

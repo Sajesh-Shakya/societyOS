@@ -9,7 +9,7 @@ export type { Checklist };
 
 const savedSchema = z.object({ content: planContentSchema, checklist: z.record(z.string().max(80), checklistEntrySchema) });
 
-export type SaveState = "idle" | "saving" | "saved" | "error";
+export type SaveState = "idle" | "pending" | "saving" | "saved" | "error";
 
 /** Saved workspace events persist through the server; `save` is absent for viewers. */
 export interface RemoteStore {
@@ -51,16 +51,28 @@ export function usePlanState(planId: string, initial: PlanContent, remote?: Remo
     }
   }, [key, isRemote]);
 
-  // A change still waiting for its delay is sent when the page is left.
+  // A change still waiting for its delay is sent when the page is left. Closing or reloading the
+  // tab does not unmount, so the browser is asked to confirm while a save is outstanding.
   useEffect(() => () => pending.current?.flush(), []);
+  useEffect(() => {
+    if (saveState !== "saving" && saveState !== "pending") return;
+    const warn = (event: BeforeUnloadEvent) => {
+      pending.current?.flush();
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [saveState]);
 
   const persist = useCallback(
     (next: { content: PlanContent; checklist: Checklist }) => {
       if (isRemote) {
         if (!save) return;
-        if (pending.current) clearTimeout(pending.current.timer);
-        // A half-typed edit (an empty label) is held back until the row is valid again.
+        // A half-typed edit (an empty label) is held back until the row is valid again; the last
+        // valid change keeps its place in the queue.
         if (!savedSchema.safeParse(next).success) return;
+        if (pending.current) clearTimeout(pending.current.timer);
+        setSaveState("pending");
         const id = ++latest.current;
         const flush = () => {
           if (pending.current) clearTimeout(pending.current.timer);
