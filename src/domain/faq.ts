@@ -71,7 +71,7 @@ const TOPICS: Array<{ ask: RegExp; faq: RegExp }> = [
 ];
 
 /** Questions the generated FAQs never cover; a topic match here would answer a different question. */
-const OFF_PLAN = /\b(refunds?|cancel\w*|on sale|sales?|deadline|sign[- ]?ups?|buy|book(ing)?|transfer|resell|guests?|plus one|bring a friend|dress code|what time|start time)\b/i;
+const OFF_PLAN = /\b(refunds?|cancel\w*|on sale|sales?|deadline|sign[- ]?ups?|buy|book(ing)?|transfer|resell|bring (a |my )?guests?|plus one|bring a friend|dress code|what time|start time)\b/i;
 
 /**
  * Deterministic answer: a topic match first, then word overlap with an FAQ's own question.

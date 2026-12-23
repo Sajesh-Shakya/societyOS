@@ -197,6 +197,8 @@ describe("grounded FAQ", () => {
     const faqs = plan().faqItems;
     expect(answerFromFaqs("how much is it??", faqs)).toContain("£35");
     expect(answerFromFaqs("what date is this", faqs)).toContain("February");
+    expect(answerFromFaqs("Where is the guest lecture?", faqs)).toBe(answerFromFaqs("where is it", faqs));
+    expect(answerFromFaqs("where is it", faqs)).not.toBeNull();
     expect(answerFromFaqs("where are we going", faqs)).toContain("Nottingham");
     expect(answerFromFaqs("can I bring my dog", faqs)).toBeNull();
     expect(answerFromFaqs("what time does the coach leave", faqs)).toBeNull();
