@@ -78,5 +78,6 @@ docs/           PRD, ARCHITECTURE, IMPLEMENTATION-PLAN
 ## Ask a human before
 
 Touching a production database, spending money or buying a domain, sending real external email, running
-the multi-agent `cloudflare/security-audit-skill`, or resolving a genuine conflict between a union
+the multi-agent `cloudflare/security-audit-skill`, running the `impeccable` launcher (it downloads and
+executes a prebuilt binary), or resolving a genuine conflict between a union
 source and the rules encoded here.
