@@ -36,6 +36,8 @@ export function usePlanState(planId: string, initial: PlanContent) {
   const persist = useCallback(
     (next: { content: PlanContent; checklist: Checklist }) => {
       setHasLocalEdits(true);
+      // A half-typed edit (an empty label) is not saved, so it cannot invalidate the last good copy.
+      if (!savedSchema.safeParse(next).success) return;
       try {
         window.localStorage.setItem(key, JSON.stringify(next));
       } catch {

@@ -1,5 +1,6 @@
 "use client";
 
+import { setFlag } from "@/domain/plan-edit";
 import { FACT_FLAGS, FACT_FLAG_LABEL, type EventFacts } from "@/domain/event";
 import type { CriticalField } from "@/domain/extraction";
 
@@ -137,7 +138,7 @@ export function FactsForm({
                 type="checkbox"
                 className="h-5 w-5 shrink-0 accent-accent"
                 checked={facts[flag]}
-                onChange={(e) => set(flag, e.target.checked)}
+                onChange={(e) => onChange(setFlag(facts, flag, e.target.checked))}
               />
               <span className="text-[15px]">{FACT_FLAG_LABEL[flag]}</span>
             </label>
