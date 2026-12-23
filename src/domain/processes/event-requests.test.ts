@@ -164,6 +164,22 @@ describe("requestAfterEvent", () => {
   const after = (r: LinkedRequest, facts: EventFacts, checklist?: "todo" | "drafted" | "submitted" | "approved") =>
     requestAfterEvent(r, facts, plan(facts), checklist, TODAY);
 
+  it("approves a submitted request when its checklist row is ticked approved, and nothing else", () => {
+    const facts = imperial({ isOffCampus: true, eventDate: "2027-05-07" });
+    const submitted = request({ status: "submitted", submittedOn: "2027-03-01" });
+    // The status moves; the submitted date and the dates it was sent with are history and stay.
+    expect(after(submitted, facts, "approved")).toEqual({ status: "approved" });
+    expect(after(submitted, facts, "submitted")).toBeNull();
+    expect(after(submitted, facts, "todo")).toBeNull();
+    expect(after(submitted, facts)).toBeNull();
+    // A decision already recorded on the request is never overwritten from the checklist.
+    for (const status of ["approved", "rejected", "changes_requested", "closed"] as const) {
+      expect(after(request({ status, submittedOn: "2027-03-01" }), facts, "approved")).toBeNull();
+    }
+    // A request the event no longer needs is left alone.
+    expect(after(request({ processId: "imperial.room-booking", status: "submitted", submittedOn: "2027-03-01" }), imperial({ isOffCampus: true }), "approved")).toBeNull();
+  });
+
   it("changes nothing when the request already matches the event", () => {
     expect(after(request(), imperial({ isOffCampus: true }))).toBeNull();
   });
@@ -185,8 +201,8 @@ describe("requestAfterEvent", () => {
     expect(after(request(), imperial({ isOffCampus: true }), "drafted")).toBeNull();
   });
 
-  it("leaves a request alone once it has been submitted", () => {
-    for (const status of ["submitted", "changes_requested", "approved", "rejected", "closed"] as const) {
+  it("leaves a request alone once the Union has answered it", () => {
+    for (const status of ["changes_requested", "approved", "rejected", "closed"] as const) {
       expect(after(request({ status, submittedOn: "2027-01-02" }), imperial({ isOffCampus: true, eventDate: "2027-05-07" }), "approved")).toBeNull();
     }
   });

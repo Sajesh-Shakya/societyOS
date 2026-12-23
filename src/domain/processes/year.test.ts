@@ -161,6 +161,22 @@ describe("handoverMarkdown", () => {
     expect(doc).toContain("never write passwords");
   });
 
+  it("takes contact details out of titles a committee member typed", () => {
+    const typed = handoverMarkdown({
+      societyName: "Judo",
+      todayIso: "2027-06-01",
+      plan,
+      openRequests: [{ title: "Committee vacancy: fixture-officer@example.test, 07700 900123", processTitle: "Co-opting", reference: "88213123", tracking: { next: "Submit." } }],
+      events: [{ title: "Social, ask @sam.lee", date: null }],
+    });
+    expect(typed).not.toContain("example.test");
+    expect(typed).not.toContain("900123");
+    expect(typed).not.toContain("@sam.lee");
+    expect(typed).toContain("Committee vacancy: \\[removed\\]");
+    // A reference number is the Union's, and is kept whole.
+    expect(typed).toContain("reference 88213123");
+  });
+
   it("keeps the warning on a date the Union has not pinned down", () => {
     expect(doc).toMatch(/Incubator report due\. [^\n]*confirm it with the Union\./);
     expect(doc).not.toMatch(/Handover complete\. [^\n]*confirm it with the Union/);

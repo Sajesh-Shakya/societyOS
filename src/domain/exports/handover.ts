@@ -3,6 +3,7 @@ import type { RequestTracking } from "../processes/request";
 import type { YearPlan } from "../processes/year";
 import { YEAR_STATE_LABEL } from "../processes/year";
 import { formatLongDate } from "../rules/presets";
+import { redactContacts } from "../redact";
 import { mdCell } from "./markdown";
 
 export interface HandoverInput {
@@ -32,7 +33,7 @@ export function handoverMarkdown({ societyName, todayIso, plan, openRequests, ev
   ];
   if (openRequests.length === 0) out.push("Nothing is open.");
   for (const r of openRequests) {
-    out.push(`- **${mdCell(r.title)}** (${mdCell(r.processTitle)}${r.reference ? `, reference ${mdCell(r.reference)}` : ""}): ${mdCell(r.tracking.next)}`);
+    out.push(`- **${mdCell(redactContacts(r.title))}** (${mdCell(r.processTitle)}${r.reference ? `, reference ${mdCell(r.reference)}` : ""}): ${mdCell(r.tracking.next)}`);
   }
   out.push("", "## This year's Union dates", "");
   if (plan.datesMissing) out.push("The Union's dates for this year are not in Society OS yet. Check the Union's website.");
@@ -45,7 +46,7 @@ export function handoverMarkdown({ societyName, todayIso, plan, openRequests, ev
   for (const a of plan.anyTime) out.push(`- [${a.done ? "x" : " "}] ${mdCell(a.process.title)}: ${mdCell(a.why)}`);
   out.push("", "## Events on record", "");
   if (events.length === 0) out.push("No events are saved.");
-  for (const e of events) out.push(`- ${mdCell(e.title)}${e.date ? `, ${formatLongDate(e.date)}` : ", no date set"}`);
+  for (const e of events) out.push(`- ${mdCell(redactContacts(e.title))}${e.date ? `, ${formatLongDate(e.date)}` : ", no date set"}`);
   out.push("", "## To pass on in person", "", "Society OS does not hold these. Hand them over directly and never write passwords in this document.", "");
   for (const step of handover?.steps ?? []) out.push(`- [ ] ${mdCell(step)}`);
   out.push("");

@@ -98,8 +98,9 @@ export type RequestPatch = Partial<Pick<LinkedRequest, "neededBy" | "variant" | 
 
 /**
  * Pure: what a request linked to an event must change to after the event is saved, or null when it is
- * already in step. Only a request still being prepared follows the event: once it has been submitted
- * the dates are history. A checklist row marked submitted or approved moves the request with it.
+ * already in step. Only a request still being prepared follows the event's dates: once it has been
+ * submitted the dates are history. A checklist row marked submitted or approved moves the request with it,
+ * and a submitted request becomes approved when its row does.
  */
 export function requestAfterEvent(
   request: LinkedRequest,
@@ -108,8 +109,10 @@ export function requestAfterEvent(
   checklistStatus: ChecklistStatus | undefined,
   todayIso: string,
 ): RequestPatch | null {
-  if (request.status !== "preparing") return null;
   const needed = plan.needed.find((n) => n.processId === request.processId);
+  // A submitted request only follows the event one step further: the checklist row being ticked approved.
+  if (request.status === "submitted") return needed && checklistStatus === "approved" ? { status: "approved" } : null;
+  if (request.status !== "preparing") return null;
   const patch: RequestPatch = {};
   const neededBy = needed ? needed.neededBy : facts.eventDate;
   // An event with no date yet says nothing about when: a date set on the request by hand stays.
