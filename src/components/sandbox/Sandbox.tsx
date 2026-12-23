@@ -262,6 +262,11 @@ export function Sandbox({ today, society, saveEvent }: Props) {
               ) : null}
             </fieldset>
           ) : null}
+          {society && body.notice ? (
+            <p role="status" className="rounded-[3px] border border-warn/40 bg-warn-soft px-3 py-2 text-sm text-warn">
+              <strong>Check with the Athletic Union.</strong> {body.notice}
+            </p>
+          ) : null}
 
           <div>
             <div role="tablist" aria-label="Input type" className="mb-3 inline-flex rounded-[3px] border border-ink/35 bg-card p-0.5">
