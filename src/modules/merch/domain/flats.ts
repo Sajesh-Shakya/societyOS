@@ -92,14 +92,15 @@ function topFrontBack(s: TopShape, view: "front" | "back", layout: GarmentLayout
     if (b.on !== "body" && !g.short) {
       const len = Math.hypot(T[0] - S[0], T[1] - S[1]);
       const t0 = Math.max(0, b.y0 - SLEEVE_BAND_OFFSET_MM), t1 = Math.min(len, b.y1 - SLEEVE_BAND_OFFSET_MM);
-      // Square across the sleeve: the point on the underarm edge level with t along the sleeve axis.
+      // Square across the sleeve: the point level with t on the armhole seam (S to A) or the underarm edge (A to B).
       const along = (p: Pt) => (p[0] - S[0]) * dir[0] + (p[1] - S[1]) * dir[1];
-      const at = (t: number): [Pt, Pt] => {
-        const u = Math.min(1, Math.max(0, (t - along(A)) / (along(B) - along(A))));
-        return [[S[0] + dir[0] * t, S[1] + dir[1] * t], [A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u]];
+      const aA = along(A);
+      const under = (t: number): Pt => {
+        const [from, to, u] = t < aA ? [S, A, t / aA] : [A, B, Math.min(1, (t - aA) / (along(B) - aA))];
+        return [from[0] + (to[0] - from[0]) * u, from[1] + (to[1] - from[1]) * u];
       };
-      const [a0, b0] = at(t0), [a1, b1] = at(t1);
-      const q: Pt[] = [a0, a1, b1, b0];
+      const top = (t: number): Pt => [S[0] + dir[0] * t, S[1] + dir[1] * t];
+      const q: Pt[] = [top(t0), top(t1), under(t1), ...(t0 < aA && t1 > aA ? [A] : []), under(t0)];
       if (t1 > t0) parts.push(fill(b.panel, poly(q)), fill(b.panel, poly(mirror(q))));
     }
   }
