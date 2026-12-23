@@ -77,8 +77,9 @@ export function findDate(text: string, today: string): string | null {
     });
   }
   // Not "24/7" or "1/2 price".
-  const slash = text.match(/\b(?!24\/7\b)(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b(?!\s*(?:price|off|of|way|term)\b)/i);
-  if (slash) {
+  const slash = text.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4})\b|\b(?!\/)(?!\s*(?:price|off|of|way|term)\b))/i);
+  // "24/7" without a year is opening hours, not 24 July.
+  if (slash && !(slash[3] === undefined && slash[0] === "24/7")) {
     const year = slash[3] ? Number(slash[3].length === 2 ? `20${slash[3]}` : slash[3]) : undefined;
     candidates.push({ index: slash.index ?? 0, date: resolve(Number(slash[1]), Number(slash[2]), year) });
   }
