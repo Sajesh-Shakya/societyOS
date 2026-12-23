@@ -297,7 +297,7 @@ export function Sandbox({ today, society, saveEvent }: Props) {
             <div id="event-text-hint" className="mt-1 flex flex-wrap justify-between gap-x-4 text-sm text-mute">
               <span>
                 {society
-                  ? "Only your committee can see this event."
+                  ? "Only your committee can see this event. Still leave out phone numbers and student numbers."
                   : mode === "chat"
                     ? "Remove names and phone numbers first. Plans are public links."
                     : "Do not include names, student numbers or phone numbers."}
