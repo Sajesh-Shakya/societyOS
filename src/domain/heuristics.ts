@@ -27,7 +27,7 @@ const FLAG_PATTERNS: Record<FactFlag, RegExp> = {
 };
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
-const NEGATED = /\b(no|not|never|without|isn't|won't|aren't|don't|ruled out|instead of|rather than)\b[^.!?\n]{0,24}$/i;
+const NEGATED = /\b(no|not|never|without|isn't|won't|aren't|don't|ruled out|instead of|rather than)\b(?![^.!?\n]*(?:,|;|\bbut\b))[^.!?\n]{0,24}$/i;
 
 /** True when the pattern occurs at least once without a negation just before it ("not off campus"). */
 function statedPositively(pattern: RegExp, text: string): boolean {

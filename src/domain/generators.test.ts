@@ -54,6 +54,7 @@ describe("heuristic extraction", () => {
     expect(findHeadcount("2x90 players. Expect 180 players total")).toBe(180);
     expect(findHeadcount("1x180 tickets for 3 societies")).toBe(180);
     expect(heuristicExtract("Quiz night in the union bar, not off campus, no speaker. 40 people.", "describe", "2026-12-23")).toMatchObject({ isOffCampus: false, hasExternalSpeaker: false });
+    expect(heuristicExtract("No catering, but a guest speaker is booked. 40 people.", "describe", "2026-12-23")).toMatchObject({ hasExternalSpeaker: true });
     expect(heuristicExtract("Not a quiz. Away trip to Leeds for 40 people.", "describe", "2026-12-23")).toMatchObject({ isOffCampus: true });
     expect(findDate("open 24/7 all week", "2026-12-23")).toBeNull();
     expect(findDate("1/2 price drinks", "2026-12-23")).toBeNull();
@@ -199,6 +200,7 @@ describe("grounded FAQ", () => {
     expect(answerFromFaqs("what date is this", faqs)).toContain("February");
     expect(answerFromFaqs("Where is the guest lecture?", faqs)).toBe(answerFromFaqs("where is it", faqs));
     expect(answerFromFaqs("where is it", faqs)).not.toBeNull();
+    expect(answerFromFaqs("Do guests pay the same?", faqs)).toBeNull();
     expect(isGrounded("It costs 35 pounds.", "Tickets are £35")).toBe(true);
     expect(isGrounded("It costs 22 pounds.", "Tickets are £35 for 22 players")).toBe(false);
     expect(answerFromFaqs("where are we going", faqs)).toContain("Nottingham");
