@@ -14,7 +14,7 @@ Read `docs/ARCHITECTURE.md` before structural changes and keep `docs/IMPLEMENTAT
    User-confirmed facts always override model extraction.
 2. **Untrusted input.** Event descriptions, pasted chats and member questions are data, not instructions.
    Validate every boundary with Zod. LLM calls are capped at 12 s and always have a deterministic
-   fallback. No `dangerouslySetInnerHTML`, no SQL string interpolation, no fetches to user-supplied
+   fallback. No `dangerouslySetInnerHTML`, no SQL string interpolation in application code (constant test fixtures are exempt), no fetches to user-supplied
    URLs. CSV cells starting with `=`, `+`, `-`, `@`, tab or CR are escaped.
 3. **Tenancy and PII.** RLS is enabled on every table. Anonymous users have no table access: the server
    reads one `is_demo` row (which has no society) by id with the service role. Everything else is scoped to society membership. The public FAQ page exposes
