@@ -99,6 +99,18 @@ describe("demo plans and FAQ", () => {
     expect(unknown).toMatchObject({ answer: UNKNOWN_REPLY, answered: false });
   });
 
+  it("removes phone numbers, emails and student numbers before a plan becomes public", async () => {
+    const draft = await (await extract(post("/api/extract", valid))).json();
+    const content = structuredClone(draft.content);
+    content.facts.summary = "Call Sam on 07700 900123 or +44 20 7946 0958, sam@example.ac.uk, CID 01234567. Coach hire £780.";
+    content.riskItems[0].controls = "Emergency contact 07700900123";
+    const { id } = await (await demoPlans(post("/api/demo-plans", { content }))).json();
+    const stored = JSON.stringify((await loadDemoPlan(id))?.content);
+    expect(stored).not.toMatch(/07700|7946|example\.ac\.uk|01234567/);
+    expect(stored).toContain("£780");
+    expect(stored).toContain("2027-02-06");
+  });
+
   it("rejects invalid plans and unknown ids", async () => {
     expect((await demoPlans(post("/api/demo-plans", { content: { facts: {} } }))).status).toBe(400);
     const draft = await (await extract(post("/api/extract", valid))).json();
