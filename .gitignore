@@ -12,3 +12,5 @@ data/*.json
 .next/
 next-env.d.ts
 *.tsbuildinfo
+e2e/.results/
+e2e/.screenshots/
