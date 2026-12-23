@@ -148,8 +148,8 @@ describe("anonymous visitors", () => {
     },
   );
 
-  it("still read the legacy demo plans until those tables are dropped", async () => {
-    expect(await count("anon", "event_plans")).toBe(0);
+  it("no longer has the legacy demo tables", async () => {
+    await expect(count("anon", "event_plans")).rejects.toThrow(/does not exist/);
   });
 
   it("cannot write events, even demo ones", async () => {
