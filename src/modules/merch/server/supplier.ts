@@ -186,6 +186,8 @@ export async function recordPayout(campaign: CampaignRow, raw: unknown): Promise
   const due = await settlementDue(campaign);
   if (!due) throw new SupplierError("Accept a supplier quote first");
   const snap = await pipelineSnapshot(campaign);
+  // Payouts are computed from paid units, so the quantity must be frozen before any transfer is made or recorded.
+  if (campaign.status === "live") throw new SupplierError("Close orders before paying the factory, so the quantity and amount are final");
   if (input.stage === "deposit") {
     if (snap.ctx.depositRecorded) throw new SupplierError("The deposit is already recorded");
     const units = (await paidOrders(campaign.id)).reduce((n, o) => n + o.qty, 0);
@@ -195,8 +197,6 @@ export async function recordPayout(campaign: CampaignRow, raw: unknown): Promise
     if (!snap.ctx.depositRecorded) throw new SupplierError("Record the 50% deposit first");
     if (snap.ctx.balanceRecorded) throw new SupplierError("The balance is already recorded");
     if (!snap.ctx.preDispatchQcApproved) throw new SupplierError("Approve pre-dispatch QC before paying the balance");
-    // The balance is the final payment, so the unit count must be frozen first.
-    if (campaign.status === "live") throw new SupplierError("Close orders before paying the balance");
   }
   const amount = input.stage === "deposit" ? due.deposit : due.balance;
   const row: PayoutRow = {

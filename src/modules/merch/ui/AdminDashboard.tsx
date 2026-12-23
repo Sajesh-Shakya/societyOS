@@ -226,7 +226,9 @@ export function AdminDashboard({ campaigns, sandbox, storeMode }: { campaigns: A
                     <>
                       <p className="text-sm">Deposit {formatMinor(c.due.deposit, c.due.currency)} · balance before dispatch {formatMinor(c.due.balance, c.due.currency)}</p>
                       {c.payouts.map((p) => <p key={p.stage} className="text-sm text-go">{p.stage} paid: {p.amount} via {p.method}, ref {p.reference} ({p.paidOn})</p>)}
-                      {c.payouts.length < 2 && (
+                      {c.payouts.length < 2 && c.status === "live" && <p className="mt-1 text-sm font-semibold text-warn">Close orders first. Amounts are not final while orders are open, so do not transfer yet.</p>}
+                      {c.payouts.length === 0 && c.status !== "live" && c.units < c.moq && <p className="mt-1 text-sm font-semibold text-warn">Below the minimum of {c.moq}: refund buyers instead of paying a deposit.</p>}
+                      {c.payouts.length < 2 && c.status !== "live" && (c.payouts.length > 0 || c.units >= c.moq) && (
                         <form className="mt-2 grid grid-cols-2 gap-2" aria-label="Record payout" onSubmit={(e) => {
                           e.preventDefault();
                           const f = new FormData(e.currentTarget);

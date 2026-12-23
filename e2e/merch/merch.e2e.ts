@@ -170,6 +170,9 @@ test("group buy: mock checkout fills the MOQ, ledger updates, supplier milestone
   if (!(await row.getByTestId("ledger").isVisible())) await row.getByRole("button", { expanded: false }).first().click();
   await row.getByRole("button", { name: "Approve sample QC" }).click();
   await expect(row.getByText("SAMPLE QC APPROVED")).toBeVisible();
+  await expect(row.getByText("Close orders first.")).toBeVisible();
+  await row.getByRole("button", { name: "Close orders" }).click();
+  await expect(page.getByText("Campaign closed")).toBeVisible();
   const payout = row.getByRole("form", { name: "Record payout" });
   await payout.getByLabel("Payment date").fill(new Date().toISOString().slice(0, 10));
   await payout.getByLabel("Transfer reference").fill("WISE-E2E-1");

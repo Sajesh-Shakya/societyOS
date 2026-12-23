@@ -72,8 +72,8 @@ pre_dispatch_qc_uploaded → shipped → delivered`
 
 Forward only, one step at a time. Gates: a quote must be accepted; sample QC must be approved before the
 deposit; only an admin recording the deposit payout moves to `bulk_deposit_paid`; shipping needs approved
-pre-dispatch QC, a recorded balance, tracking and origin proof. The deposit cannot be recorded below the MOQ, and
-the balance cannot be recorded until orders are closed (so the final amount is fixed). Sample steps are skipped when sample-first is off.
+pre-dispatch QC, a recorded balance, tracking and origin proof. Supplier payouts can only be recorded after orders are
+closed (so the quantity and amounts are final), and the deposit cannot be recorded below the MOQ. Sample steps are skipped when sample-first is off.
 
 ## Security
 
