@@ -9,7 +9,9 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "test:rls": "vitest run src/server/db/rls.test.ts",
+    "verify": "npm run typecheck && npm run lint && npm test && MOCK_AI=1 npm run build"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
