@@ -12,7 +12,7 @@ export function DeadlineCalculator({
   calendar,
   today,
 }: {
-  process: Pick<ProcessDefinition, "lead" | "leadVariants" | "responseWorkingDays" | "system">;
+  process: Pick<ProcessDefinition, "lead" | "leadVariants" | "cutoffs" | "responseWorkingDays" | "system">;
   calendar: WorkingCalendar;
   today: string;
 }) {

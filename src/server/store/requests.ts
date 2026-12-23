@@ -128,3 +128,22 @@ export async function saveAnswers({ db }: Session, request: SavedRequest, formId
   if (error) fail("Could not save answers", error.code);
   return (data ?? []).length === 1;
 }
+
+/** The requests linked to one event. Queried directly, so a busy society's other requests never hide them. */
+export async function listEventRequests({ db }: Session, societyId: string, eventId: string): Promise<SavedRequest[]> {
+  if (!isUuid(societyId) || !isUuid(eventId)) return [];
+  const { data, error } = await db.from("requests").select(COLUMNS).eq("society_id", societyId).eq("event_id", eventId).order("created_at").limit(100);
+  if (error) fail("Could not list requests", error.code);
+  return (data ?? []).flatMap((row) => toRequest(row) ?? []);
+}
+
+/** Changes a linked request's dates or status to follow its event. Validated like any other edit. */
+export async function patchRequest(
+  session: Session,
+  request: SavedRequest,
+  patch: Partial<Pick<RequestInput, "neededBy" | "variant" | "status" | "submittedOn">>,
+): Promise<boolean> {
+  const { processId, title, neededBy, variant, status, submittedOn, reference, notes } = request;
+  const parsed = RequestInputSchema.safeParse({ processId, title, neededBy, variant, status, submittedOn, reference, notes, ...patch });
+  return parsed.success ? updateRequest(session, request.societyId, request.id, parsed.data) : false;
+}

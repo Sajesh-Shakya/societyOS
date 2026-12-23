@@ -71,8 +71,8 @@ export function submitByDate(lead: ProcessLead, neededBy: string, cal: WorkingCa
     : lastWorkingDay(subtractCalendarLead(neededBy, lead.calendar, cal), cal);
 }
 
-type Timed = Pick<ProcessDefinition, "lead" | "leadVariants" | "responseWorkingDays">;
-type Led = Pick<ProcessDefinition, "lead" | "leadVariants">;
+type Timed = Pick<ProcessDefinition, "lead" | "leadVariants" | "responseWorkingDays" | "cutoffs">;
+type Led = Pick<ProcessDefinition, "lead" | "leadVariants" | "cutoffs">;
 
 /**
  * The lead time a request counts back from. A chosen variant wins. Where the union publishes no lead
@@ -85,6 +85,13 @@ export function leadFor(process: Led, variant = ""): ProcessLead {
     process.lead ??
     { workingDays: 0 }
   );
+}
+
+/** Last day to submit for a needed-by date: the lead time, or a published cut-off when that is earlier. */
+export function submitByFor(process: Led, neededBy: string, variant = "", cal: WorkingCalendar = NO_CLOSURES): string {
+  const byLead = submitByDate(leadFor(process, variant), neededBy, cal);
+  const cutoff = process.cutoffs?.find((c) => neededBy >= c.from && neededBy <= c.to);
+  return cutoff && cutoff.dueBy < byLead ? cutoff.dueBy : byLead;
 }
 
 export type RequestState =
@@ -120,7 +127,7 @@ export function trackRequest(
   todayIso: string,
   cal: WorkingCalendar = NO_CLOSURES,
 ): RequestTracking {
-  const submitBy = request.neededBy ? submitByDate(leadFor(process, request.variant), request.neededBy, cal) : null;
+  const submitBy = request.neededBy ? submitByFor(process, request.neededBy, request.variant, cal) : null;
   const respondBy =
     request.submittedOn && process.responseWorkingDays !== undefined
       ? addWorkingDays(request.submittedOn, process.responseWorkingDays, cal)

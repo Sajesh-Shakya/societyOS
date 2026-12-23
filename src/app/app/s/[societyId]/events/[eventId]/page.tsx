@@ -10,7 +10,7 @@ import { trackRequest } from "@/domain/processes/request";
 import { getRulebook } from "@/domain/rules/registry";
 import { requireSession } from "@/server/db/session";
 import { todayIso } from "@/server/env";
-import { listRequests } from "@/server/store/requests";
+import { listEventRequests } from "@/server/store/requests";
 import { canEdit, getEvent, getSociety } from "@/server/store/workspace";
 import { siteUrl } from "@/site";
 
@@ -28,8 +28,8 @@ export default async function EventPage({ params }: { params: Promise<{ societyI
   const calendar = getRulebook(society.universityId)?.calendar;
   const tracked: Record<string, TrackedRequest> = {};
   if (plan.needed.length + plan.optional.length > 0) {
-    for (const r of await listRequests(session, society.id)) {
-      if (r.eventId === event.id) tracked[r.processId] = { id: r.id, state: trackRequest(r.process, r, today, calendar).state };
+    for (const r of await listEventRequests(session, society.id, event.id)) {
+      tracked[r.processId] = { id: r.id, state: trackRequest(r.process, r, today, calendar).state };
     }
   }
   return (
