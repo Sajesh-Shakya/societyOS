@@ -162,7 +162,8 @@ export async function renderTechPackPdf(pack: TechPack, opts: { unit: "cm" | "in
     para(pack.rosterNote, 8.5, MUTE);
     // Standard PDF fonts cannot print every letter: flag those lines instead of passing off a "?" as the spelling.
     const unprintable = (s: string) => pdfSafe(s) !== s.replace(/\s+/g, " ");
-    if (pack.roster.some((r) => unprintable(r.name))) para("Lines marked * contain letters this PDF cannot print (shown as ?). Take the exact spelling from the web tech pack, not from this page.", 8.5, rgb(0.7, 0.05, 0.05));
+    if (pack.roster.some((r) => unprintable(r.name))) para("Lines marked * contain letters this PDF cannot print (shown as ?). Take the exact spelling from the web tech pack, not from this page:", 8.5, rgb(0.7, 0.05, 0.05));
+    if (pack.roster.some((r) => unprintable(r.name))) para(`${opts.baseUrl}${pack.header.webPath}`, 8.5, rgb(0.1, 0.25, 0.75));
     table(
       [{ label: "#", w: 30 }, { label: "NAME", w: 250 }, { label: "NUMBER", w: 80 }, { label: "SIZE", w: 70 }, { label: "QTY", w: A4[0] - M * 2 - 430 }],
       pack.roster.map((r, i) => [`${i + 1}${unprintable(r.name) ? " *" : ""}`, r.name, r.number, r.size, String(r.qty)]),

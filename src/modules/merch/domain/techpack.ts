@@ -10,7 +10,7 @@ export interface TechPackArtworkRef { filename: string; url: string; sha256: str
 export interface TechPack {
   style: GarmentStyle;
   config: DesignConfig;
-  header: { styleRef: string; designName: string; styleName: string; variant: string; version: number; date: string; hsNote: string };
+  header: { /** Path of the web tech pack for this exact version. */ webPath: string; styleRef: string; designName: string; styleName: string; variant: string; version: number; date: string; hsNote: string };
   colours: { panel: string; kind: string; hex: string; pantone: string }[];
   bom: { item: string; spec: string }[];
   decorations: { zone: string; placement: string; what: string; method: string; sizeMm: string; maxMm: string; colour: string; artwork: TechPackArtworkRef | null }[];
@@ -68,7 +68,7 @@ export function buildTechPack(config: DesignConfig, meta: { slug: string; versio
       zone: zone.label,
       placement: `${zone.placement}${d.offsetXMm || d.offsetYMm ? `. Moved ${Math.abs(d.offsetXMm)} mm ${d.offsetXMm < 0 ? "left" : "right"} and ${Math.abs(d.offsetYMm)} mm ${d.offsetYMm < 0 ? "up" : "down"} from that position as viewed` : ""}`,
       what: d.kind !== "text" ? "Logo (original file below)"
-        : d.personalise === "none" ? `Text "${d.text}" (${d.font} font)` : `Individual ${d.personalise} per garment, see team sheet (${d.font} font, sample "${d.text}")`,
+        : d.personalise === "none" ? `Text "${d.text}" (${d.font} font)` : `Individual ${d.personalise} per garment, ${config.roster.length ? "see team sheet" : "list to follow with the order, do not print the sample"} (${d.font} font, sample "${d.text}")`,
       method: METHODS[d.method].label,
       sizeMm: `${d.widthMm} x ${d.heightMm} mm`,
       maxMm: `${zone.maxWidthMm} x ${zone.maxHeightMm} mm`,
@@ -81,6 +81,7 @@ export function buildTechPack(config: DesignConfig, meta: { slug: string; versio
     style,
     config,
     header: {
+      webPath: `/merch/d/${meta.slug}/techpack?v=${meta.version}`,
       styleRef: `MS-${style.id.toUpperCase()}-${meta.slug.toUpperCase()}`,
       designName: config.name,
       styleName: style.name,

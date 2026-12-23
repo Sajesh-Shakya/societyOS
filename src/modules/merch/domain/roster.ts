@@ -32,11 +32,12 @@ export function parseRoster(text: string, oneSize = false, room = ROSTER_MAX): R
   if (!lines.length) return { rows: [], skipped: 0 };
   const sep = lines[0].includes("\t") ? "\t" : lines[0].includes(";") && !lines[0].includes(",") ? ";" : ",";
   const first = splitLine(lines[0], sep).map((c) => c.toLowerCase());
-  const find = (...keys: string[]) => first.findIndex((c) => keys.some((k) => c.includes(k)));
-  const numberCol = () => { const i = find("number", "no.", "#"); return i >= 0 ? i : first.findIndex((c) => c === "no" || c === "num"); };
-  const hasHeader = (find("name", "size") >= 0 || numberCol() >= 0) && !first.some((c) => (SIZES as readonly string[]).includes(c.toUpperCase()));
+  // Whole-cell matches only, so a first person like "Ali,#7,Small" is never mistaken for a header.
+  const find = (re: RegExp) => first.findIndex((c) => re.test(c));
+  const NAME = /^(.* )?(sur|first |full |last |player |back )?names?$/, NUMBER = /^((shirt |squad |player |back )?(numbers?|no\.?|num)|#)$/, SIZE = /^(.* )?sizes?$/, QTY = /^(qty|quantity|quantities)$/;
+  const hasHeader = (find(NAME) >= 0 || find(SIZE) >= 0 || find(NUMBER) >= 0) && !first.some((c) => (SIZES as readonly string[]).includes(c.toUpperCase()));
   const col = hasHeader
-    ? { name: find("name"), number: numberCol(), size: find("size"), qty: find("qty", "quantity") }
+    ? { name: find(NAME), number: find(NUMBER), size: find(SIZE), qty: find(QTY) }
     : { name: 0, number: 1, size: 2, qty: 3 };
   const rows: RosterRow[] = [];
   let skipped = 0;

@@ -22,7 +22,7 @@ export async function supplierBundle(config: DesignConfig, design: { slug: strin
   const brief = buildBrief({
     designName: config.name, styleName: style.name, version: design.version, quantity: null, moq: opts.campaign?.moq ?? style.moq.default,
     sizeBreakdown: split || null, fabric: `${config.fabric.composition}${config.fabric.gsm ? `, ${config.fabric.gsm} GSM` : ""}`,
-    decorations: config.decorations.map((d) => `${style.zones.find((z) => z.id === d.zoneId)?.label}: ${d.kind !== "text" ? "logo" : d.personalise === "none" ? `"${d.text}"` : `individual ${d.personalise} per garment (team sheet in tech pack)`}, ${METHODS[d.method].label}, ${d.widthMm} x ${d.heightMm} mm`),
+    decorations: config.decorations.map((d) => `${style.zones.find((z) => z.id === d.zoneId)?.label}: ${d.kind !== "text" ? "logo" : d.personalise === "none" ? `"${d.text}"` : `individual ${d.personalise} per garment (${config.roster.length ? "team sheet in tech pack" : "list to follow with the order"})`}, ${METHODS[d.method].label}, ${d.widthMm} x ${d.heightMm} mm`),
     techPackUrl, csvUrl, artworkUrls, portalUrl, poReference: opts.campaign?.po_reference ?? null, buyerName: BRAND.merchantOfRecord,
   });
   const dispatched = await adapters().supplierDispatch.dispatch({
