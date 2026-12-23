@@ -18,7 +18,8 @@ export async function sizeBreakdownCsv(campaign: CampaignRow): Promise<string> {
   const sizes = style ? sizesFor(style) : [];
   const rows: unknown[][] = [["Campaign", campaign.title], ["PO reference", campaign.po_reference ?? ""], [], ["Size", "Quantity"]];
   for (const s of sizes) rows.push([style ? sizeLabel(style, s) : s, orders.filter((o) => o.size === s).reduce((n, o) => n + o.qty, 0)]);
-  rows.push(["TOTAL", orders.reduce((n, o) => n + o.qty, 0)], [], ["Order ref", "Size", "Quantity", "Sleeve initials", "Back name"]);
+  rows.push(["TOTAL", orders.reduce((n, o) => n + o.qty, 0)], [], ["Order ref", "Size", "Quantity", "Number / initials", "Name"]);
+  if (loaded?.config.roster.length) rows.splice(2, 0, ["Note", "These paid orders are the production quantities and personalisation. They replace the team sheet printed in the tech pack."]);
   for (const o of orders) rows.push([o.ref, style ? sizeLabel(style, o.size) : o.size, o.qty, o.sleeve_initials, o.back_name]);
   return toCsv(rows);
 }
@@ -50,7 +51,7 @@ export async function reconciliationCsv(): Promise<string> {
 
 /** Admin-only: who ordered what, for handing out garments and matching refunds. Never sent to the supplier. */
 export async function buyersCsv(campaign: CampaignRow): Promise<string> {
-  const rows: unknown[][] = [["Order ref", "Name", "Email", "Size", "Quantity", "Sleeve initials", "Back name", "Status", "Total GBP", "Paid on"]];
+  const rows: unknown[][] = [["Order ref", "Name", "Email", "Size", "Quantity", "Number / initials", "Name on garment", "Status", "Total GBP", "Paid on"]];
   for (const o of await db().find("merch_orders", { campaign_id: campaign.id })) {
     rows.push([o.ref, o.buyer_name, o.buyer_email, o.size, o.qty, o.sleeve_initials, o.back_name, o.status, gbp(o.total_pence), o.paid_at?.slice(0, 10) ?? ""]);
   }

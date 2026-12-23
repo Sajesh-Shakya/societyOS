@@ -2,6 +2,19 @@ import * as THREE from "three";
 import type { Decoration } from "../domain/schema";
 import { FONT_STACK } from "./shared";
 
+/** Decoded artwork by source, so a texture rebuilt for the same logo draws at once instead of flashing empty. */
+const images = new Map<string, HTMLImageElement>();
+function artworkImage(src: string): HTMLImageElement {
+  let img = images.get(src);
+  if (!img) {
+    img = new Image();
+    img.src = src;
+    images.set(src, img);
+    if (images.size > 24) images.delete(images.keys().next().value!);
+  }
+  return img;
+}
+
 /**
  * Draws a logo or text onto a transparent canvas texture. With `square` the canvas is 1024 x 1024 and the
  * artwork is letterboxed inside it (used by projected decals); otherwise the canvas matches the artwork's aspect.
@@ -32,14 +45,15 @@ export function decorationTexture(d: Decoration, src: string | undefined, onRead
     ctx.fillStyle = d.colour;
     ctx.fillText(d.text, cw / 2, ch / 2);
   } else if (src) {
-    const img = new Image();
-    img.onload = () => {
+    const img = artworkImage(src);
+    const draw = () => {
+      if (!img.width || !img.height) return;
       const s = Math.min(w / img.width, h / img.height);
       ctx.drawImage(img, (cw - img.width * s) / 2, (ch - img.height * s) / 2, img.width * s, img.height * s);
       tex.needsUpdate = true;
-      onReady();
     };
-    img.src = src;
+    if (img.complete) draw();
+    else img.addEventListener("load", () => { draw(); onReady(); }, { once: true });
   } else {
     ctx.strokeStyle = "#ffffff";
     ctx.lineWidth = square ? 10 : 6;

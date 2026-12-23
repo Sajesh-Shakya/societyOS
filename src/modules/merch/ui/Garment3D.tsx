@@ -12,7 +12,7 @@ import { CATALOGUE, getLayout, resolveShape, type BeanieShape, type PanelId, typ
 import { modelFor } from "../domain/garment-model";
 import { decorationTexture } from "./decoration-texture";
 import { buildBeanie, buildTop } from "./garment-geometry";
-import { CameraRig, GarmentModel, StudioLighting, VIEW_PRESETS } from "./GarmentModel";
+import { CameraRig, GarmentModel, StudioLighting, VIEW_PRESETS, clearGarmentAssets } from "./GarmentModel";
 import { clampOffset, panelColour, topAligned, type Decoration, type DesignConfig } from "../domain/schema";
 import { type ArtworkSources, type DragTarget } from "./shared";
 
@@ -72,7 +72,8 @@ const RAISED = new Set(["3d-puff", "puff-print", "chenille-patch"]);
 
 function Print({ d, src, build }: { d: Decoration; src?: string; build: (lift: number) => THREE.BufferGeometry }) {
   const invalidate = useThree((s) => s.invalidate);
-  const tex = useMemo(() => decorationTexture(d, src, invalidate), [d, src, invalidate]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const tex = useMemo(() => decorationTexture(d, src, invalidate), [d.kind, d.text, d.font, d.colour, d.widthMm, d.heightMm, src, invalidate]);
   useEffect(() => () => tex.dispose(), [tex]);
   const raised = RAISED.has(d.method);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -300,7 +301,8 @@ function Top({ shape, config, artwork, maps, drag }: { shape: TopShape; config: 
 /** Decoration wrapped round the beanie cuff. */
 function CuffPatch({ d, src, radius, centreY }: { d: Decoration; src?: string; radius: number; centreY: number }) {
   const invalidate = useThree((s) => s.invalidate);
-  const tex = useMemo(() => decorationTexture(d, src, invalidate), [d, src, invalidate]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const tex = useMemo(() => decorationTexture(d, src, invalidate), [d.kind, d.text, d.font, d.colour, d.widthMm, d.heightMm, src, invalidate]);
   useEffect(() => () => tex.dispose(), [tex]);
   const arc = Math.min(Math.PI * 0.95, mm(d.widthMm) / radius);
   const r = radius + (RAISED.has(d.method) ? 0.004 : 0.002);
@@ -342,7 +344,7 @@ function Redraw({ signal }: { signal: unknown }) {
   return null;
 }
 
-export interface Garment3DProps { config: DesignConfig; view: ViewId; artwork: ArtworkSources; onLost?: () => void; drag?: DragTarget | null }
+export interface Garment3DProps { config: DesignConfig; view: ViewId; artwork: ArtworkSources; onLost?: () => void; drag?: DragTarget | null; recentre?: number }
 
 function ProceduralScene({ config, artwork, drag }: Garment3DProps) {
   const maps = useFabricMaps();
@@ -372,11 +374,13 @@ function Scene(props: Garment3DProps) {
           <GarmentModel config={props.config} artwork={props.artwork} drag={props.drag} />
         </Suspense>
       ) : <ProceduralScene {...props} />}
-      <CameraRig view={props.view} presets={asset ? VIEW_PRESETS : PROCEDURAL_PRESETS} placing={placing} />
+      <CameraRig view={props.view} presets={asset ? VIEW_PRESETS : PROCEDURAL_PRESETS} placing={placing} recentre={props.recentre} />
       <Redraw signal={props.config} />
     </>
   );
 }
+
+export { clearGarmentAssets };
 
 export default function Garment3D(props: Garment3DProps) {
   // Unmounting the canvas (switching to the 2D flat) also loses the context; only a loss while shown is a failure.

@@ -42,16 +42,22 @@ export function OrderForm({ campaign, oneSize, sandbox }: { campaign: PublicCamp
           </div>
         </div>
       )}
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className={label} htmlFor="o-initials">Sleeve initials (optional)</label>
-          <input id="o-initials" className={cx(input, "uppercase")} maxLength={3} value={form.sleeveInitials} onChange={set("sleeveInitials")} placeholder="ABC" />
+      {(campaign.personalise.name || campaign.personalise.number) && (
+        <div className="grid grid-cols-2 gap-3">
+          {campaign.personalise.name && (
+            <div>
+              <label className={label} htmlFor="o-back">Name to print ({campaign.personalise.name.toLowerCase()})</label>
+              <input id="o-back" className={cx(input, "uppercase")} required maxLength={14} value={form.backName} onChange={set("backName")} placeholder="SHAKYA" />
+            </div>
+          )}
+          {campaign.personalise.number && (
+            <div>
+              <label className={label} htmlFor="o-initials">Number to print ({campaign.personalise.number.toLowerCase()})</label>
+              <input id="o-initials" className={cx(input, "uppercase")} required maxLength={4} value={form.sleeveInitials} onChange={set("sleeveInitials")} placeholder="26" />
+            </div>
+          )}
         </div>
-        <div>
-          <label className={label} htmlFor="o-back">Back name (optional)</label>
-          <input id="o-back" className={cx(input, "uppercase")} maxLength={14} value={form.backName} onChange={set("backName")} placeholder="SHAKYA" />
-        </div>
-      </div>
+      )}
       <div>
         <label className={label} htmlFor="o-name">Your name</label>
         <input id="o-name" className={input} required minLength={2} maxLength={80} autoComplete="name" value={form.buyerName} onChange={set("buyerName")} />

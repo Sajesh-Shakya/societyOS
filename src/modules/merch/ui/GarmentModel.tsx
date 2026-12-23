@@ -6,13 +6,13 @@
  * projects logos and text as decals onto the mesh their print zone belongs to.
  * Model space: +z is the front, +x is the wearer's left, the high point shoulder is y = 0.5 and the hem y = -0.5.
  */
-import { ContactShadows, Decal, Environment, OrbitControls, useGLTF, useTexture } from "@react-three/drei";
+import { ContactShadows, Decal, Environment, OrbitControls, useEnvironment, useGLTF, useTexture } from "@react-three/drei";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { easing } from "maath";
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { CATALOGUE, resolveShape, type PlacementZone, type ViewId, type ZoneId } from "../domain/catalogue";
-import { MESH_PANEL, PIPING_MM, YOKE_MM, garmentState, modelFor, type GarmentState, type MeshName } from "../domain/garment-model";
+import { MESH_PANEL, MODEL_URL, PIPING_MM, YOKE_MM, garmentState, modelFor, type GarmentState, type MeshName } from "../domain/garment-model";
 import { clampOffset, topAligned, type Decoration, type DesignConfig } from "../domain/schema";
 import { decorationTexture } from "./decoration-texture";
 import type { ArtworkSources, DragTarget } from "./shared";
@@ -22,6 +22,15 @@ const FIT = 0.8;
 const LIFT = 0.03;
 const TEX = 1024;
 const RAISED = new Set(["3d-puff", "puff-print", "chenille-patch"]);
+
+const ENV_URL = "/textures/studio_small_03_1k.hdr";
+const GRAIN_URL = "/textures/cotton_normal.jpg";
+/** Forgets failed (and loaded) model files, so the next 3D attempt fetches them again. */
+export function clearGarmentAssets() {
+  Object.values(MODEL_URL).forEach((url) => useGLTF.clear(url));
+  useTexture.clear(GRAIN_URL);
+  useEnvironment.clear({ files: ENV_URL });
+}
 
 type Preset = { position: [number, number, number]; target: [number, number, number] };
 /**
@@ -37,13 +46,17 @@ export const VIEW_PRESETS: Record<ViewId, Preset> = {
 };
 
 /** Orbit camera that eases to the chosen view over about half a second, on an arc around the garment. */
-export function CameraRig({ view, presets = VIEW_PRESETS, placing = false }: { view: ViewId; presets?: Record<ViewId, Preset>; placing?: boolean }) {
+export function CameraRig({ view, presets = VIEW_PRESETS, placing = false, recentre = 0 }: { view: ViewId; presets?: Record<ViewId, Preset>; placing?: boolean; /** Bumped when a view button is pressed, so pressing the current view returns to it. */ recentre?: number }) {
   const invalidate = useThree((s) => s.invalidate);
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
   const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null);
   const goal = useRef<{ orbit: THREE.Spherical; target: THREE.Vector3; snap: boolean } | null>(null);
   const first = useRef(true);
-  useEffect(() => {
+  const orbited = useRef(false);
+  const aspectRef = useRef(aspect);
+  aspectRef.current = aspect;
+  const frame = useCallback(() => {
+    const aspect = aspectRef.current;
     const p = presets[view];
     // Pull back on portrait canvases so the sleeves stay in frame on phones.
     const k = view === "front" || view === "back" ? Math.max(1, 1.15 / aspect) : 1;
@@ -52,8 +65,17 @@ export function CameraRig({ view, presets = VIEW_PRESETS, placing = false }: { v
     orbit.radius *= k;
     goal.current = { orbit, target, snap: first.current };
     first.current = false;
+    orbited.current = false;
     invalidate();
-  }, [view, presets, aspect, invalidate]);
+  }, [view, presets, invalidate]);
+  useEffect(() => frame(), [frame, recentre]);
+  // A resize refits the preset only while the user has not orbited away from it.
+  const fitted = useRef(aspect);
+  useEffect(() => {
+    if (fitted.current === aspect) return;
+    fitted.current = aspect;
+    if (!orbited.current) frame();
+  }, [aspect, frame]);
   const dom = useThree((s) => s.gl.domElement);
   // OrbitControls turns touch scrolling off on the element it listens to; keep vertical page scroll on phones.
   useEffect(() => {
@@ -80,14 +102,14 @@ export function CameraRig({ view, presets = VIEW_PRESETS, placing = false }: { v
     c.update();
     st.invalidate();
   });
-  return <OrbitControls ref={controls} makeDefault enablePan={false} minDistance={0.8} maxDistance={3.6} minPolarAngle={0.5} maxPolarAngle={2.1} onStart={() => { goal.current = null; }} />;
+  return <OrbitControls ref={controls} makeDefault enablePan={false} minDistance={0.8} maxDistance={3.6} minPolarAngle={0.5} maxPolarAngle={2.1} onStart={() => { goal.current = null; orbited.current = true; }} />;
 }
 
 /** Soft studio wrap light, one overhead key with soft shadows, and a contact shadow under the garment. */
 export function StudioLighting({ floorY = -0.5 * FIT + LIFT - 0.03 }: { floorY?: number }) {
   return (
     <>
-      <Environment files="/textures/studio_small_03_1k.hdr" environmentIntensity={0.22} environmentRotation={[0, Math.PI / 2, 0]} />
+      <Environment files={ENV_URL} environmentIntensity={0.22} environmentRotation={[0, Math.PI / 2, 0]} />
       <directionalLight position={[0.8, 3, 1.8]} intensity={0.75} castShadow shadow-mapSize={[1024, 1024]} shadow-radius={6} shadow-bias={-0.0005} shadow-normalBias={0.03}>
         <orthographicCamera attach="shadow-camera" args={[-1, 1, 1, -1, 0.1, 8]} />
       </directionalLight>
@@ -181,7 +203,9 @@ function depthFor(f: Frame): number {
 
 function PrintDecal({ d, src, frame, zone, geo, k, kx }: { d: Decoration; src?: string; frame: Frame; zone: PlacementZone; geo: THREE.BufferGeometry; k: number; kx: number }) {
   const invalidate = useThree((s) => s.invalidate);
-  const tex = useMemo(() => decorationTexture(d, src, invalidate, true), [d, src, invalidate]);
+  // Keyed on what changes the pixels, so moving the artwork does not rebuild its texture.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const tex = useMemo(() => decorationTexture(d, src, invalidate, true), [d.kind, d.text, d.font, d.colour, d.widthMm, d.heightMm, src, invalidate]);
   useEffect(() => () => tex.dispose(), [tex]);
   const [a, b] = decalCentre(frame, zone, d, k, kx);
   const p = useMemo(() => surfacePoint(geo, frame, a, b), [geo, frame, a, b]);
@@ -261,8 +285,12 @@ export function GarmentModel({ config, artwork, drag }: { config: DesignConfig; 
   const spec = modelFor(config.styleId)!;
   const style = CATALOGUE[config.styleId];
   const gltf = useGLTF(spec.url);
-  const grain = useTexture("/textures/cotton_normal.jpg");
+  const grain = useTexture(GRAIN_URL);
   const state = useMemo(() => garmentState(config), [config]);
+  // Same object until a band, yoke or side colour changes, so unrelated edits do not repaint the layout textures.
+  const stripesKey = JSON.stringify(state.stripesConfig);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const stripes = useMemo(() => state.stripesConfig, [stripesKey]);
   const shape = useMemo(() => resolveShape(style, config.variantId), [style, config.variantId]);
 
   const { parts, recut, geos, metrics, centre } = useMemo(() => {
@@ -299,8 +327,8 @@ export function GarmentModel({ config, artwork, drag }: { config: DesignConfig; 
     grain.needsUpdate = true;
   }, [grain]);
 
-  const bodyMap = useLayoutTexture(state.zoneColors.body, "body", state.stripesConfig, metrics);
-  const sleeveMap = useLayoutTexture(state.zoneColors.sleeve_left, "sleeves", state.stripesConfig, metrics);
+  const bodyMap = useLayoutTexture(state.zoneColors.body, "body", stripes, metrics);
+  const sleeveMap = useLayoutTexture(state.zoneColors.sleeve_left, "sleeves", stripes, metrics);
 
   const frames = useMemo(() => Object.fromEntries(style.zones.map((z) => [z.id, zoneFrame(z, geos, metrics, shape.kind === "top" && shape.sleeveMm < 400)])) as Partial<Record<ZoneId, Frame | null>>, [style, geos, metrics, shape]);
   const zoneOf = (id: string) => style.zones.find((z) => z.id === id);
