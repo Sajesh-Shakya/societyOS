@@ -323,7 +323,6 @@ revoke all on public.profiles, public.societies, public.society_members, public.
 grant all on all tables in schema public to service_role;
 grant usage, select on all sequences in schema public to service_role;
 
-grant select on public.events to anon;
 grant select on public.profiles, public.societies, public.society_members, public.society_invites,
   public.faq_questions to authenticated;
 grant update (display_name) on public.profiles to authenticated;
@@ -375,8 +374,8 @@ create policy "owners create invites" on public.society_invites for insert to au
 create policy "owners revoke invites" on public.society_invites for delete to authenticated
   using (private.has_role(society_id, '{owner}'));
 
-create policy "anyone reads demo events" on public.events for select to anon, authenticated
-  using (is_demo);
+-- Demo events have no client policy: the server reads one by id with the service role, so the
+-- publishable key cannot list them.
 create policy "members read events" on public.events for select to authenticated
   using (society_id is not null and private.is_member(society_id));
 create policy "editors create events" on public.events for insert to authenticated

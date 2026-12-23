@@ -113,11 +113,11 @@ describe("schema hygiene", () => {
     expect(rows).toEqual([]);
   });
 
-  it("has no policy that grants anon anything except reading demo events", async () => {
+  it("has no policy that grants anon anything", async () => {
     const { rows } = await db.query<{ tablename: string; cmd: string; qual: string }>(
       "select tablename, cmd, qual from pg_policies where schemaname = 'public' and 'anon' = any (roles)",
     );
-    expect(rows).toEqual([{ tablename: "events", cmd: "SELECT", qual: "is_demo" }]);
+    expect(rows).toEqual([]);
   });
 
   it("pins search_path on every function it defines", async () => {
@@ -135,9 +135,10 @@ describe("schema hygiene", () => {
 });
 
 describe("anonymous visitors", () => {
-  it("see demo events only", async () => {
-    const { rows } = await as<{ id: string }>("anon", "select id from public.events");
-    expect(rows.map((r) => r.id)).toEqual([demoEvent]);
+  it("cannot list demo events: the server serves one by id", async () => {
+    await expect(count("anon", "events")).rejects.toThrow(/permission denied/);
+    const { rows } = await as<{ id: string }>("service", "select id from public.events where id = $1", [demoEvent]);
+    expect(rows).toHaveLength(1);
   });
 
   it.each(["profiles", "societies", "society_members", "society_invites", "faq_questions", "reminder_log", "email_outbox", "rate_limits", "ai_telemetry"])(
@@ -178,11 +179,11 @@ describe("tenant isolation", () => {
     expect((await as<{ question: string }>(BOB, "select question from public.faq_questions")).rows).toEqual([{ question: "What time?" }]);
   });
 
-  it("shows a user with no society nothing but demos and their own profile", async () => {
+  it("shows a user with no society nothing but their own profile", async () => {
     expect(await count(DAN, "societies")).toBe(0);
     expect(await count(DAN, "society_members")).toBe(0);
     expect(await count(DAN, "faq_questions")).toBe(0);
-    expect((await as<{ id: string }>(DAN, "select id from public.events")).rows.map((r) => r.id)).toEqual([demoEvent]);
+    expect(await count(DAN, "events")).toBe(0);
     expect((await as<{ id: string }>(DAN, "select id from public.profiles")).rows.map((r) => r.id)).toEqual([DAN]);
   });
 
