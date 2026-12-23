@@ -1,4 +1,4 @@
-import { isCovered, subtractWorkingDays } from "../calendar/working-days";
+import { isCovered, isIsoDate, subtractCalendarLead, subtractWorkingDays } from "../calendar/working-days";
 import type { ChecklistStatus, EventFacts } from "../event";
 import { roundGbp } from "../money";
 import { getRulebook } from "./registry";
@@ -23,25 +23,30 @@ export function evaluate(facts: EventFacts, ctx: EvaluateContext): Evaluation {
     throw new UnknownRulebookError(facts.universityId, facts.bodyId);
   }
 
-  const spendGbp = roundGbp(ctx.spendGbp ?? facts.estimatedSpendGbp);
+  // Fail loudly: NaN compares false against every threshold and would read as "nothing required".
+  if (!isIsoDate(ctx.today)) throw new RangeError("evaluate: `today` must be an ISO date (YYYY-MM-DD)");
+  const rawSpend = ctx.spendGbp ?? facts.estimatedSpendGbp;
+  if (!Number.isFinite(rawSpend) || rawSpend < 0) throw new RangeError("evaluate: spend must be a finite, non-negative number");
+  const spendGbp = roundGbp(rawSpend);
   const output = rulebook.rules(facts, spendGbp);
   const notices: Notice[] = [...output.notices];
 
-  const requirements: Requirement[] = output.requirements.map((r) => ({
-    ...r,
-    dueDate:
-      facts.eventDate && r.leadWorkingDays !== null
-        ? subtractWorkingDays(facts.eventDate, r.leadWorkingDays, rulebook.calendar)
-        : null,
-  }));
+  const { eventDate } = facts;
+  const requirements: Requirement[] = output.requirements.map((r) => {
+    let dueDate: string | null = null;
+    if (eventDate && r.leadCalendar) dueDate = subtractCalendarLead(eventDate, r.leadCalendar, rulebook.calendar);
+    else if (eventDate && r.leadWorkingDays !== null) dueDate = subtractWorkingDays(eventDate, r.leadWorkingDays, rulebook.calendar);
+    if (dueDate && r.dueBy && r.dueBy < dueDate) dueDate = r.dueBy;
+    return { ...r, dueDate };
+  });
 
-  const hasLeadTimes = requirements.some((r) => r.leadWorkingDays !== null);
+  const hasLeadTimes = requirements.some((r) => r.leadWorkingDays !== null || r.leadCalendar);
   if (!facts.eventDate && hasLeadTimes) {
     notices.unshift({
       id: "core.no-date",
       tone: "warning",
       title: "Add an event date to see deadlines",
-      body: "Lead times are counted back from the event date in working days.",
+      body: "Lead times are counted back from the event date.",
       confidence: "verified",
       source: null,
     });
