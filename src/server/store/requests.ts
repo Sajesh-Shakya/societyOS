@@ -137,13 +137,26 @@ export async function listEventRequests({ db }: Session, societyId: string, even
   return (data ?? []).flatMap((row) => toRequest(row) ?? []);
 }
 
-/** Changes a linked request's dates or status to follow its event. Validated like any other edit. */
+/**
+ * Changes a linked request's dates or status to follow its event. Only the changed columns are
+ * written, and only while the request is still being prepared, so an edit someone saved in the
+ * meantime is never undone. The merged result is validated like any other edit.
+ */
 export async function patchRequest(
-  session: Session,
+  { db }: Session,
   request: SavedRequest,
   patch: Partial<Pick<RequestInput, "neededBy" | "variant" | "status" | "submittedOn">>,
 ): Promise<boolean> {
   const { processId, title, neededBy, variant, status, submittedOn, reference, notes } = request;
   const parsed = RequestInputSchema.safeParse({ processId, title, neededBy, variant, status, submittedOn, reference, notes, ...patch });
-  return parsed.success ? updateRequest(session, request.societyId, request.id, parsed.data) : false;
+  if (!parsed.success) return false;
+  const all = columns(parsed.data);
+  const changed: Partial<typeof all> = {};
+  if ("neededBy" in patch) changed.needed_by = all.needed_by;
+  if ("variant" in patch) changed.variant = all.variant;
+  if ("status" in patch) changed.status = all.status;
+  if ("submittedOn" in patch) changed.submitted_on = all.submitted_on;
+  const { data, error } = await db.from("requests").update(changed).eq("id", request.id).eq("society_id", request.societyId).eq("status", "preparing").select("id");
+  if (error) fail("Could not save request", error.code);
+  return (data ?? []).length === 1;
 }
