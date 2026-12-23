@@ -1,29 +1,81 @@
+import type { CalendarLead } from "../../calendar/working-days";
 import type { EventFacts } from "../../event";
 import type { Notice, PaymentRoute, Rulebook, RuleOutput, Source } from "../types";
 
 /** Configurable defaults. Change here, bump `version`, and the boundary tests tell you what moved. */
 export const IMPERIAL = {
-  activityProposalLeadDays: 15,
+  /** Published submission timeframes for an Activity Proposal. The longest that applies wins. */
+  proposalLead: {
+    other: { count: 3, unit: "weeks" },
+    externalSpeaker: { count: 6, unit: "weeks" },
+    ukTrip: { count: 1, unit: "months" },
+    internationalTrip: { count: 2, unit: "months" },
+    largeEvent: { count: 2, unit: "months" },
+  },
+  /** Inclusive: 100 attendees is a large event. */
+  largeEventHeadcount: 100,
+  /** Dated cut-offs the Union publishes each year. Review every summer. */
+  proposalCutoffs: [{ from: "2026-12-19", to: "2027-01-31", dueBy: "2026-11-13", label: "winter break and January activities" }],
   /** Inclusive: £500.00 triggers. */
   eventBudgetThresholdGbp: 500,
-  eventBudgetBufferDays: 10,
+  /** Above this the Activities Team joins the approval chain. */
+  eventBudgetStaffApprovalAboveGbp: 1000,
+  /** Each approver may take up to this long. */
+  eventBudgetDaysPerApprover: 10,
   /** Inclusive: £200.00 triggers. */
   purchaseOrderThresholdGbp: 200,
   roomBookingLeadDays: 5,
-} as const;
+} as const satisfies Record<string, unknown> & { proposalLead: Record<string, CalendarLead> };
 
 const EVENTS_TRIPS: Source = {
   title: "ICU: Events & trips",
   url: "https://www.imperialcollegeunion.org/activities/events-trips",
 };
-const COMMITTEE_PAPER: Source = {
-  title: "ICU committee paper 7810",
-  url: "https://eactivities.union.ic.ac.uk/upfiles/committeemeetingpaper/7810",
+const SPEAKERS: Source = {
+  title: "ICU knowledge base: Speaker events process",
+  url: "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000532647-speaker-events-process",
+};
+const EVENT_BUDGETS: Source = {
+  title: "ICU knowledge base: Event budgets (& FAQ)",
+  url: "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000590033-event-budgets-faq-",
+};
+const CLAIMS: Source = {
+  title: "eActivities training: Claims",
+  url: "https://eactivities.union.ic.ac.uk/training/articles/365",
+};
+const PURCHASE_ORDERS: Source = {
+  title: "eActivities training: Purchase Orders",
+  url: "https://eactivities.union.ic.ac.uk/training/articles/363",
+};
+const ROOM_BOOKING: Source = {
+  title: "ICU knowledge base: How to submit a room booking request",
+  url: "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000532135-how-to-submit-a-room-booking-request",
+};
+const SUPPLIERS: Source = {
+  title: "ICU knowledge base: Working with suppliers",
+  url: "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000591320-working-with-suppliers",
 };
 const SUMS_TICKETS: Source = {
-  title: "ICU: How to sell tickets for your event",
+  title: "ICU knowledge base: Selling tickets for your event",
   url: "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000549731-how-to-selling-tickets-for-your-event",
 };
+
+const leadDays = (l: CalendarLead): number => l.count * (l.unit === "weeks" ? 7 : 30);
+const leadText = (l: CalendarLead): string => `${l.count} ${l.count === 1 ? l.unit.slice(0, -1) : l.unit}`;
+
+/** The published timeframe for this activity: the longest category that applies. */
+export function proposalLead(f: EventFacts): { lead: CalendarLead; category: string; source: Source } {
+  const L = IMPERIAL.proposalLead;
+  type Tier = { lead: CalendarLead; category: string; source: Source };
+  const candidates: Array<Tier | false> = [
+    f.isInternational && { lead: L.internationalTrip, category: "international trip", source: EVENTS_TRIPS },
+    f.headcount >= IMPERIAL.largeEventHeadcount && { lead: L.largeEvent, category: "large event (100+ attendees)", source: EVENTS_TRIPS },
+    f.hasExternalSpeaker && { lead: L.externalSpeaker, category: "external speaker event", source: SPEAKERS },
+    f.isOvernight && { lead: L.ukTrip, category: "UK trip", source: EVENTS_TRIPS },
+    { lead: L.other, category: "other activity", source: EVENTS_TRIPS },
+  ];
+  return candidates.filter((c): c is Tier => c !== false).reduce((max, c) => (leadDays(c.lead) > leadDays(max.lead) ? c : max));
+}
 
 function rules(f: EventFacts, spendGbp: number): RuleOutput {
   const requirements: RuleOutput["requirements"] = [];
@@ -35,29 +87,37 @@ function rules(f: EventFacts, spendGbp: number): RuleOutput {
     f.isOvernight && "Overnight stay",
     f.isInternational && "International travel",
     f.hasExternalSpeaker && "External speaker",
+    f.isLargePerformance && "Performance or show",
     f.isAdventureActivity && "Adventure sport",
+    f.headcount >= IMPERIAL.largeEventHeadcount && `${IMPERIAL.largeEventHeadcount} or more attendees`,
   ].filter((r): r is string => Boolean(r));
 
   if (proposalReasons.length > 0) {
+    const { lead, category, source } = proposalLead(f);
+    const cutoff = IMPERIAL.proposalCutoffs.find((c) => f.eventDate !== null && f.eventDate >= c.from && f.eventDate <= c.to);
     requirements.push({
       id: "imperial.activity-proposal",
       title: "Activity Proposal and Risk Assessment",
       action:
-        "Submit an Activity Proposal with an event risk assessment. This activity is outside your Core Risk Assessment.",
-      system: "eActivities",
+        `Submit an Activity Proposal with a risk assessment at least ${leadText(lead)} before the event (the Union's timeframe for: ${category}). ` +
+        (cutoff ? `Proposals for ${cutoff.label} have a fixed cut-off. ` : "") +
+        "Do not advertise, book or pay for anything until it is approved.",
+      system: "Activity Proposal form",
       because: proposalReasons,
-      leadWorkingDays: IMPERIAL.activityProposalLeadDays,
+      leadWorkingDays: null,
+      leadCalendar: lead,
+      ...(cutoff ? { dueBy: cutoff.dueBy } : {}),
       confidence: "verified",
-      source: COMMITTEE_PAPER,
+      source,
       defaultOwner: f.isOffCampus || f.isOvernight || f.isInternational ? "trip_officer" : "chair",
     });
-    if (f.isOvernight || f.isInternational) {
+    if (f.isOffCampus && !f.isOvernight && lead === IMPERIAL.proposalLead.other) {
       notices.push({
-        id: "imperial.early-consultation",
-        tone: "warning",
-        title: "Talk to the Union early",
-        body: "Overnight and international trips need early consultation with the Union. Treat 15 working days as the minimum, not the target.",
-        confidence: "verified",
+        id: "imperial.trip-check",
+        tone: "info",
+        title: "Is this a trip?",
+        body: "The Union asks for 1 month's notice for any trip within the UK, and 3 weeks for other off-campus activities. If members travel together, treat it as a trip.",
+        confidence: "policy-check",
         source: EVENTS_TRIPS,
       });
     }
@@ -76,10 +136,12 @@ function rules(f: EventFacts, spendGbp: number): RuleOutput {
       action: "Submit an Event Budget and wait for approval before committing any money.",
       system: "eActivities",
       because: budgetReasons,
-      leadWorkingDays: IMPERIAL.eventBudgetBufferDays,
+      // Chair or treasurer signs off first (in your hands); each approver after that may take 10 working days.
+      leadWorkingDays:
+        IMPERIAL.eventBudgetDaysPerApprover * (spendGbp > IMPERIAL.eventBudgetStaffApprovalAboveGbp ? 2 : 1),
       leadConfidence: "policy-check",
       confidence: "verified",
-      source: EVENTS_TRIPS,
+      source: EVENT_BUDGETS,
       defaultOwner: "treasurer",
     });
   }
@@ -109,12 +171,12 @@ function rules(f: EventFacts, spendGbp: number): RuleOutput {
     requirements.push({
       id: "imperial.room-booking",
       title: "Room booking",
-      action: "Request the room. Ad-hoc bookings are not guaranteed at short notice.",
-      system: "Union room bookings",
+      action: "Request the room. Ad-hoc booking requests must be in at least 5 working days ahead.",
+      system: "eActivities room bookings",
       because: ["Needs a campus room booking"],
       leadWorkingDays: IMPERIAL.roomBookingLeadDays,
-      confidence: "policy-check",
-      source: null,
+      confidence: "verified",
+      source: ROOM_BOOKING,
       defaultOwner: "secretary",
     });
   }
@@ -138,9 +200,9 @@ function rules(f: EventFacts, spendGbp: number): RuleOutput {
       id: "imperial.contracts",
       tone: "warning",
       title: "Do not sign supplier contracts yourself",
-      body: "Students should not sign contracts on behalf of the Union. Send the contract to the Union to review and sign.",
-      confidence: "policy-check",
-      source: null,
+      body: "Do not sign contracts on behalf of your group or the Union. Upload the contract with your Activity Proposal so Union staff review and sign it.",
+      confidence: "verified",
+      source: SUPPLIERS,
     });
   }
 
@@ -161,7 +223,7 @@ function paymentRoute(f: EventFacts, spendGbp: number): PaymentRoute {
         .join(" and ")
         .concat(". Pay through the Union so no committee member is out of pocket."),
       warnings: ["Avoid personal expense claims for this amount."],
-      source: EVENTS_TRIPS,
+      source: PURCHASE_ORDERS,
     };
   }
   return {
@@ -169,7 +231,7 @@ function paymentRoute(f: EventFacts, spendGbp: number): PaymentRoute {
     label: "Expense claim",
     rationale: `Spend is under £${IMPERIAL.purchaseOrderThresholdGbp} with no supplier invoice, so a member can pay and claim it back.`,
     warnings: ["Each claim needs proof of purchase and a mobile-banking screenshot of the transaction."],
-    source: EVENTS_TRIPS,
+    source: CLAIMS,
   };
 }
 
@@ -178,7 +240,7 @@ export const imperialRulebook: Rulebook = {
   name: "Imperial College Union",
   university: "Imperial College London",
   shortName: "Imperial",
-  version: "2026.1",
+  version: "2026.2",
   academicYear: "2026/27",
   bodies: [{ id: "icu", name: "Imperial College Union", shortName: "ICU" }],
   calendar: {

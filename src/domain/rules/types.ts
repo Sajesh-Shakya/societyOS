@@ -1,4 +1,4 @@
-import type { DateRange, WorkingCalendar } from "../calendar/working-days";
+import type { CalendarLead, DateRange, WorkingCalendar } from "../calendar/working-days";
 import type { ChecklistStatus, EventFacts, OwnerRole } from "../event";
 
 /** `verified` cites a union source. `policy-check` is a configurable default to confirm with the union. */
@@ -22,6 +22,10 @@ export interface Requirement {
   /** Facts that triggered it, for "why am I seeing this". */
   because: string[];
   leadWorkingDays: number | null;
+  /** Set instead of `leadWorkingDays` when the union publishes the lead time in weeks or months. */
+  leadCalendar?: CalendarLead;
+  /** A dated cut-off the union publishes for this event date; wins when it is earlier than the lead time. */
+  dueBy?: string;
   /** Last day to submit, or null when there is no event date or no lead time. */
   dueDate: string | null;
   /** Set when the lead time is a recommended buffer rather than a published rule. */

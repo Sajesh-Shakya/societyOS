@@ -93,11 +93,14 @@ describe("Imperial College Union", () => {
       expect(ids(imperial({ sellsMerch: true }), 0)).toContain("imperial.event-budget");
     });
 
-    it("has a 10 working day buffer marked as a policy check", () => {
+    it("allows 10 working days per approver after the group's own sign-off, as a policy check", () => {
       const budget = req(imperial(), "imperial.event-budget", 500)!;
-      expect(budget.leadWorkingDays).toBe(IMPERIAL.eventBudgetBufferDays);
+      expect(budget.leadWorkingDays).toBe(10);
       expect(budget.leadConfidence).toBe("policy-check");
       expect(budget.dueDate).toBe("2027-02-26");
+      expect(req(imperial(), "imperial.event-budget", 1000)!.leadWorkingDays).toBe(10);
+      // Over £1,000 the Activities Team also approves.
+      expect(req(imperial(), "imperial.event-budget", 1000.01)).toMatchObject({ leadWorkingDays: 20, dueDate: "2027-02-12" });
     });
   });
 
@@ -135,23 +138,62 @@ describe("Imperial College Union", () => {
       "isOvernight",
       "isInternational",
       "hasExternalSpeaker",
+      "isLargePerformance",
       "isAdventureActivity",
     ];
     it.each(triggers)("is triggered by %s alone", (flag) => {
       const proposal = req(imperial({ [flag]: true }), "imperial.activity-proposal")!;
-      expect(proposal.leadWorkingDays).toBe(15);
-      expect(proposal.dueDate).toBe("2027-02-19");
       expect(proposal.confidence).toBe("verified");
+      expect(proposal.source?.url).toMatch(/^https:\/\/(www\.imperialcollegeunion\.org|imperialcollegeunion\.freshdesk\.com)\//);
     });
 
     it.each(FACT_FLAGS.filter((f) => !triggers.includes(f)))("is not triggered by %s alone", (flag) => {
       expect(ids(imperial({ [flag]: true }))).not.toContain("imperial.activity-proposal");
     });
 
-    it("flags early consultation only for overnight or international trips", () => {
-      expect(noticeIds(imperial({ isOvernight: true }))).toContain("imperial.early-consultation");
-      expect(noticeIds(imperial({ isInternational: true }))).toContain("imperial.early-consultation");
-      expect(noticeIds(imperial({ isOffCampus: true }))).not.toContain("imperial.early-consultation");
+    // Event Fri 12 March 2027. Timeframes are the Union's published ones, in calendar weeks and months.
+    it.each<[string, Partial<EventFacts>, { count: number; unit: string }, string]>([
+      ["other activity: 3 weeks", { isOffCampus: true }, { count: 3, unit: "weeks" }, "2027-02-19"],
+      ["external speaker: 6 weeks", { hasExternalSpeaker: true }, { count: 6, unit: "weeks" }, "2027-01-29"],
+      ["UK trip: 1 month", { isOvernight: true }, { count: 1, unit: "months" }, "2027-02-12"],
+      ["international trip: 2 months", { isInternational: true }, { count: 2, unit: "months" }, "2027-01-12"],
+      ["large event: 2 months", { headcount: 100 }, { count: 2, unit: "months" }, "2027-01-12"],
+      ["speaker on a UK trip: the longer 6 weeks", { hasExternalSpeaker: true, isOvernight: true }, { count: 6, unit: "weeks" }, "2027-01-29"],
+      ["speaker to 100 people: the longer 2 months", { hasExternalSpeaker: true, headcount: 100 }, { count: 2, unit: "months" }, "2027-01-12"],
+    ])("%s", (_name, over, lead, due) => {
+      const proposal = req(imperial(over), "imperial.activity-proposal")!;
+      expect(proposal.leadCalendar).toEqual(lead);
+      expect(proposal.leadWorkingDays).toBeNull();
+      expect(proposal.dueDate).toBe(due);
+    });
+
+    it("treats 100 attendees as a large event and 99 as not", () => {
+      expect(ids(imperial({ headcount: 99 }))).not.toContain("imperial.activity-proposal");
+      expect(ids(imperial({ headcount: 100 }))).toContain("imperial.activity-proposal");
+    });
+
+    it("moves a due date that lands on a weekend back to the Friday", () => {
+      // Sat 13 March less 3 weeks is Sat 20 February.
+      expect(req(imperial({ isOffCampus: true, eventDate: "2027-03-13" }), "imperial.activity-proposal")!.dueDate).toBe("2027-02-19");
+    });
+
+    it("clamps a month lead to the end of a shorter month", () => {
+      expect(req(imperial({ isOvernight: true, eventDate: "2027-03-31" }), "imperial.activity-proposal")!.dueDate).toBe("2027-02-26");
+    });
+
+    it("uses the published 13 November cut-off for winter break and January activities", () => {
+      for (const eventDate of ["2026-12-19", "2027-01-11", "2027-01-31"]) {
+        expect(req(imperial({ isOffCampus: true, eventDate }), "imperial.activity-proposal")!.dueDate).toBe("2026-11-13");
+      }
+      expect(req(imperial({ isOffCampus: true, eventDate: "2026-12-18" }), "imperial.activity-proposal")!.dueDate).toBe("2026-11-27");
+      expect(req(imperial({ isOffCampus: true, eventDate: "2027-02-01" }), "imperial.activity-proposal")!.dueDate).toBe("2027-01-11");
+      // The cut-off never makes a deadline later.
+      expect(req(imperial({ isInternational: true, eventDate: "2026-12-19" }), "imperial.activity-proposal")!.dueDate).toBe("2026-10-19");
+    });
+
+    it("asks whether a plain off-campus activity is really a trip", () => {
+      expect(noticeIds(imperial({ isOffCampus: true }))).toContain("imperial.trip-check");
+      expect(noticeIds(imperial({ isOffCampus: true, isOvernight: true }))).not.toContain("imperial.trip-check");
     });
   });
 
@@ -162,20 +204,30 @@ describe("Imperial College Union", () => {
     expect(external.notices.find((n) => n.id === "imperial.external-ticketing")?.tone).toBe("warning");
   });
 
-  it("labels room booking, coach checks and the contract warning as policy checks", () => {
+  it("cites a source for room booking and contracts, and labels coach checks as a policy check", () => {
     const room = req(imperial({ needsRoomBooking: true }), "imperial.room-booking")!;
-    expect(room).toMatchObject({ confidence: "policy-check", leadWorkingDays: 5, dueDate: "2027-03-05" });
+    expect(room).toMatchObject({ confidence: "verified", leadWorkingDays: 5, dueDate: "2027-03-05" });
+    expect(room.source).not.toBeNull();
     const coach = req(imperial({ hasExternalCoach: true }), "imperial.external-coach")!;
     expect(coach).toMatchObject({ confidence: "policy-check", dueDate: null });
     const result = evaluate(imperial({ hasContractOrSponsorship: true }), { today: TODAY });
-    expect(result.notices.find((n) => n.id === "imperial.contracts")?.confidence).toBe("policy-check");
+    expect(result.notices.find((n) => n.id === "imperial.contracts")).toMatchObject({ confidence: "verified" });
   });
 
-  it("skips the winter closure when counting back", () => {
-    // Event Mon 11 Jan 2027: 4-8 Jan (5), closure, 21-23 Dec (8), 14-18 Dec (13), 11 and 10 Dec (15).
-    const proposal = req(imperial({ isOffCampus: true, eventDate: "2027-01-11" }), "imperial.activity-proposal")!;
-    expect(proposal.dueDate).toBe("2026-12-10");
-    expect(subtractWorkingDays("2027-01-11", 15)).toBe("2026-12-16"); // without closures
+  it("never marks a requirement verified without a source", () => {
+    const all = Object.fromEntries(FACT_FLAGS.map((f) => [f, true]));
+    for (const facts of [imperial({ ...all, headcount: 200 }), exeter({ ...all, headcount: 200 }), exeter(all, "au")]) {
+      const result = evaluate(facts, { today: TODAY, spendGbp: 5000 });
+      for (const item of [...result.requirements, ...result.notices.filter((n) => !n.id.startsWith("core."))]) {
+        if (item.confidence === "verified") expect(item.source, item.id).not.toBeNull();
+      }
+    }
+  });
+
+  it("skips the winter closure when counting back working days", () => {
+    // Event Wed 6 Jan 2027: 5 and 4 Jan (2), then the closure, then 23, 22 and 21 Dec (5).
+    expect(req(imperial({ needsRoomBooking: true, eventDate: "2027-01-06" }), "imperial.room-booking")!.dueDate).toBe("2026-12-21");
+    expect(subtractWorkingDays("2027-01-06", 5)).toBe("2026-12-29"); // without closures
   });
 });
 
@@ -254,11 +306,34 @@ describe("University of Exeter Students' Guild", () => {
     });
   });
 
-  it("holds FIXR listing until the Activities Team approves", () => {
-    const facts = exeter({ isTicketed: true });
+  it("holds FIXR listing until the Activities Team approves an event that needs its own risk assessment", () => {
+    const facts = exeter({ isTicketed: true, hasExternalSpeaker: true });
     expect(ids(facts)).toContain("exeter.ticketing-approval");
     expect(evaluate(facts, { today: TODAY }).notices.find((n) => n.id === "exeter.fixr")?.tone).toBe("warning");
     expect(ids(exeter())).not.toContain("exeter.ticketing-approval");
+  });
+
+  it("lets an event covered by the annual risk assessment go straight on FIXR", () => {
+    const facts = exeter({ isTicketed: true });
+    expect(ids(facts)).not.toContain("exeter.ticketing-approval");
+    expect(noticeIds(facts)).toContain("exeter.fixr-annual");
+  });
+
+  describe("payment route (expenses over £100 go another way, strict)", () => {
+    it.each([
+      [100, "exeter.expense-claim"],
+      [100.01, "exeter.direct-payment"],
+    ])("£%s -> %s", (spend, route) => {
+      expect(evaluate(exeter(), { today: TODAY, spendGbp: spend }).payment.id).toBe(route);
+    });
+
+    it("routes any supplier invoice to direct payment", () => {
+      expect(evaluate(exeter({ hasSupplierInvoice: true }), { today: TODAY, spendGbp: 20 }).payment.id).toBe("exeter.direct-payment");
+    });
+
+    it("cites no Guild source for Athletic Union clubs", () => {
+      expect(evaluate(exeter({}, "au"), { today: TODAY, spendGbp: 500 }).payment.source).toBeNull();
+    });
   });
 
   it("requires Guild consultation before contracts or sponsorship", () => {

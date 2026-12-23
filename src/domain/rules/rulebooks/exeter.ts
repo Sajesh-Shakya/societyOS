@@ -9,6 +9,8 @@ export const EXETER = {
   largeEventHeadcount: 150,
   /** Strict: £500.00 does not trigger, £500.01 does. */
   eventBudgetThresholdGbp: 500,
+  /** Strict: the Guild recommends another payment method for expenses over £100. */
+  expenseClaimAdvisedMaxGbp: 100,
 } as const;
 
 export const EXETER_GUILD = "guild";
@@ -26,9 +28,21 @@ const PRIVACY: Source = {
   title: "Guild: Student privacy statement",
   url: "https://www.exeterguild.com/policies/student-privacy-statement",
 };
-const CONSTITUTION: Source = {
-  title: "Guild society constitution 26/27",
-  url: "https://my.exeterguild.com/groups/8BVR4/file/M2PKM/mun-society-constitution-26-27",
+const DEADLINES: Source = {
+  title: "Guild: Event submission deadlines",
+  url: "https://my.exeterguild.com/articles/23",
+};
+const SPONSORSHIP: Source = {
+  title: "Guild: Guide to sponsorship",
+  url: "https://my.exeterguild.com/articles/50",
+};
+const EXPENSES: Source = {
+  title: "Guild: Expense reimbursement process",
+  url: "https://my.exeterguild.com/articles/226",
+};
+const INVOICES: Source = {
+  title: "Guild: Paying a company, organisation or individual",
+  url: "https://my.exeterguild.com/articles/53",
 };
 const AU_CLUBS: Source = {
   title: "University of Exeter: Athletic Union clubs",
@@ -128,7 +142,7 @@ function rules(f: EventFacts, spendGbp: number): RuleOutput {
         title: "Keep the emergency contact roster out of Society OS",
         body: "The roster holds personal data. Upload it only to the Guild portal; do not paste it here.",
         confidence: "verified",
-        source: null,
+        source: PRIVACY,
       });
     }
   } else if (f.introducesNewHazards) {
@@ -177,55 +191,78 @@ function rules(f: EventFacts, spendGbp: number): RuleOutput {
     });
   }
 
-  if (f.isTicketed) {
+  if (f.isTicketed && tier) {
     requirements.push({
       id: "exeter.ticketing-approval",
       title: "Activities Team approval before ticket sales",
-      action: "Wait for Activities Team approval, then list the event on FIXR.",
+      action: "Wait for the Activities Team to approve the event, then list it on FIXR.",
       system: "FIXR",
-      because: ["Sells tickets"],
+      because: ["Sells tickets", "An Individual Event Risk Assessment is needed"],
       leadWorkingDays: null,
       confidence: verified,
-      source: null,
+      source: ARTICLE_222,
       defaultOwner: "treasurer",
     });
     notices.push({
       id: "exeter.fixr",
       tone: "warning",
       title: "Do not publish on FIXR yet",
-      body: "FIXR lets you publish instantly, but tickets must not go on sale until the Activities Team has approved the event.",
+      body: "FIXR lets you publish instantly, but this event must not be listed until the Activities Team has approved it.",
       confidence: verified,
-      source: null,
+      source: ARTICLE_222,
+    });
+  } else if (f.isTicketed) {
+    notices.push({
+      id: "exeter.fixr-annual",
+      tone: "info",
+      title: "List on FIXR once your annual risk assessment is approved",
+      body: "Events covered by an approved annual risk assessment can be advertised on your society's FIXR without a separate submission.",
+      confidence: verified,
+      source: DEADLINES,
     });
   }
 
   if (f.hasContractOrSponsorship) {
     requirements.push({
       id: "exeter.contracts",
-      title: "Consult the Guild before signing",
+      title: "Send contracts to the Guild to sign",
       action:
-        "Send contracts and sponsorship or venue agreements to the Guild before anyone signs. They are legally binding.",
+        "Email contracts and sponsorship agreements to activities@exeterguild.com. A society cannot sign on the Guild's behalf; Guild staff sign for you.",
       system: "Students' Guild",
       because: ["Contract or sponsorship to sign"],
       leadWorkingDays: null,
       confidence: verified,
-      source: CONSTITUTION,
+      source: SPONSORSHIP,
       defaultOwner: "chair",
     });
   }
 
+  const direct = spendGbp > EXETER.expenseClaimAdvisedMaxGbp || f.hasSupplierInvoice;
   return {
     requirements,
     notices,
-    payment: {
-      id: "exeter.society-account",
-      label: isAu ? "Athletic Union club account" : "Guild society account",
-      rationale: isAu
-        ? "Pay from your club account using the AU finance process. Confirm the route with the AU office."
-        : "Pay from your society account using the Guild finance process. Confirm the route for large supplier payments with the Guild.",
-      warnings: f.hasSupplierInvoice ? ["Ask suppliers to invoice the society, not an individual member."] : [],
-      source: null,
-    },
+    payment: direct
+      ? {
+          id: "exeter.direct-payment",
+          label: isAu ? "Athletic Union club account" : "Invoice, purchase order or Guild credit card",
+          rationale: isAu
+            ? "Pay from your club account using the AU finance process. Confirm the route with the AU office."
+            : `The Guild recommends paying suppliers directly for anything over £${EXETER.expenseClaimAdvisedMaxGbp}, so no student is out of pocket. Invoices take 3 to 5 working days to review and are paid on Wednesdays.`,
+          warnings: [
+            "The event must be approved before an invoice is paid or a purchase order raised.",
+            ...(f.hasSupplierInvoice ? ["Ask suppliers to invoice the society, not an individual member."] : []),
+          ],
+          source: isAu ? null : INVOICES,
+        }
+      : {
+          id: "exeter.expense-claim",
+          label: isAu ? "Athletic Union club account" : "Expense claim",
+          rationale: isAu
+            ? "Pay from your club account using the AU finance process. Confirm the route with the AU office."
+            : `Spend is £${EXETER.expenseClaimAdvisedMaxGbp} or less with no supplier invoice, so a member can pay and claim it back.`,
+          warnings: ["Each claim needs the receipt; digital receipts also need a bank screenshot as proof of purchase."],
+          source: isAu ? null : EXPENSES,
+        },
   };
 }
 
@@ -234,7 +271,7 @@ export const exeterRulebook: Rulebook = {
   name: "University of Exeter Students' Guild",
   university: "University of Exeter",
   shortName: "Exeter",
-  version: "2026.1",
+  version: "2026.2",
   academicYear: "2026/27",
   bodies: [
     { id: EXETER_GUILD, name: "Students' Guild society", shortName: "Guild" },
