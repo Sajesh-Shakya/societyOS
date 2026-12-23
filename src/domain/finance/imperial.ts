@@ -24,6 +24,8 @@ export const IMPERIAL_FINANCE = {
   onHoldCancelDays: 30,
   /** Pay run: approved by Wednesday 12:00, paid Thursday, clears the Monday after. */
   payRun: { cutoffWeekday: 3, cutoffMinutes: 12 * 60 },
+  /** Union credit card payments are made in person at this weekly drop-in. */
+  cardDropIn: { weekday: 1, hours: "2pm to 4pm" },
   invoiceChaseDays: 30,
   invoiceEscalateDays: 60,
   invoiceAddress: "Imperial College Union, Beit Quadrangle, Prince Consort Road, London SW7 2BB",
@@ -245,21 +247,47 @@ export interface MoneyNote {
 
 /**
  * Pure: the money-specific line for a tracked request, on top of its usual tracking.
- * A sent sales invoice gets its 30 and 60 day chase dates; a payment being raised gets the next pay-run cut-off.
+ * A request records when it went to the Union, not when a customer was invoiced or what time it is,
+ * so the note never states a date that depends on either.
  */
-export function moneyNote(processId: string, request: { status: string; submittedOn: string | null }, todayIso: string): MoneyNote | null {
+export function moneyNote(processId: string, request: { status: string }, todayIso: string): MoneyNote | null {
   if (!isIsoDate(todayIso)) throw new RangeError(`Invalid ISO date: ${todayIso}`);
-  const open = request.status === "submitted" || request.status === "approved";
+  const F = IMPERIAL_FINANCE;
+  if (["rejected", "closed"].includes(request.status)) return null;
   if (processId === "imperial.sales-invoice") {
-    if (!open || !request.submittedOn || !isIsoDate(request.submittedOn) || request.submittedOn > todayIso) return null;
-    return { heading: "If the customer has not paid", text: invoiceChase(request.submittedOn, todayIso).next };
+    // The chase clock starts when the treasurer sends the approved invoice on, which is not recorded here.
+    if (request.status !== "approved") return null;
+    return {
+      heading: "If the customer has not paid",
+      text: `Count from the day you sent the approved invoice to the customer: chase them after ${F.invoiceChaseDays} days and tell Union Finance after ${F.invoiceEscalateDays}.`,
+    };
   }
-  if (["imperial.claim", "imperial.purchase-order", "imperial.credit-card"].includes(processId)) {
-    if (["rejected", "closed"].includes(request.status)) return null;
+  if (processId === "imperial.credit-card") {
+    const monday = addDays(todayIso, (F.cardDropIn.weekday - weekday(todayIso) + 7) % 7);
+    const next = addDays(monday, 7);
+    return {
+      heading: "Paying by Union credit card",
+      text:
+        monday === todayIso
+          ? `Once the request is approved, the payment is made with the Activities Team at the Monday ${F.cardDropIn.hours} drop-in: today, or ${next} if it is not approved in time.`
+          : `Once the request is approved, the payment is made with the Activities Team at the Monday ${F.cardDropIn.hours} drop-in. The next one is ${monday}.`,
+    };
+  }
+  if (processId === "imperial.claim" || processId === "imperial.purchase-order") {
+    const ready =
+      processId === "imperial.claim"
+        ? "A claim that is fully approved"
+        : "A purchase order that is approved, with a valid invoice uploaded and the goods receipted,";
     const run = payRun(todayIso, 0);
-    // On a Wednesday the time of day decides, which a date alone cannot tell.
-    const day = run.cutoff === todayIso ? "today" : run.cutoff;
-    return { heading: "Next pay run", text: `Fully approved by 12:00 midday ${day}, it is paid on ${run.paid} and should reach the account by ${run.clears}.` };
+    if (run.cutoff !== todayIso) {
+      return { heading: "Next pay run", text: `${ready} by 12:00 midday ${run.cutoff} is paid on ${run.paid} and should reach the account by ${run.clears}.` };
+    }
+    // On a Wednesday the time of day decides, which a date alone cannot tell: give both runs.
+    const later = payRun(todayIso, F.payRun.cutoffMinutes + 1);
+    return {
+      heading: "Next pay run",
+      text: `${ready} by 12:00 midday today is paid on ${run.paid} and should reach the account by ${run.clears}. After midday it waits for the run paid on ${later.paid}.`,
+    };
   }
   return null;
 }

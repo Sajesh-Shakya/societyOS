@@ -178,35 +178,57 @@ describe("invoiceChase", () => {
 });
 
 describe("moneyNote", () => {
-  const sent = { status: "submitted", submittedOn: "2027-01-04" };
+  const note = (processId: string, status: string, today: string) => moneyNote(processId, { status }, today)?.text;
 
-  it("gives a sent sales invoice its chase dates, at the exact boundaries", () => {
-    expect(moneyNote("imperial.sales-invoice", sent, "2027-02-02")?.text).toContain("2027-02-03");
-    expect(moneyNote("imperial.sales-invoice", sent, "2027-02-03")?.text).toMatch(/^Unpaid 30 days/);
-    expect(moneyNote("imperial.sales-invoice", sent, "2027-03-04")?.text).toMatch(/^Unpaid 30 days/);
-    expect(moneyNote("imperial.sales-invoice", sent, "2027-03-05")?.text).toMatch(/^Unpaid 60 days/);
+  it("tells the treasurer how to chase an approved invoice, without dating it from the day it went to Finance", () => {
+    const text = note("imperial.sales-invoice", "approved", "2027-02-03");
+    expect(text).toContain("the day you sent the approved invoice to the customer");
+    expect(text).toContain("30 days");
+    expect(text).toContain("60");
+    expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}/);
   });
 
-  it("says nothing about an invoice that has not been sent, is closed, or is dated in the future", () => {
-    expect(moneyNote("imperial.sales-invoice", { status: "preparing", submittedOn: null }, "2027-02-03")).toBeNull();
-    expect(moneyNote("imperial.sales-invoice", { status: "closed", submittedOn: "2027-01-04" }, "2027-03-05")).toBeNull();
-    expect(moneyNote("imperial.sales-invoice", { status: "submitted", submittedOn: "2027-02-04" }, "2027-02-03")).toBeNull();
-    expect(moneyNote("imperial.sales-invoice", { status: "submitted", submittedOn: "not-a-date" }, "2027-02-03")).toBeNull();
+  it("says nothing about an invoice Finance has not approved, or one that is finished", () => {
+    for (const status of ["preparing", "submitted", "changes_requested", "rejected", "closed"]) {
+      expect(note("imperial.sales-invoice", status, "2027-03-05"), status).toBeUndefined();
+    }
   });
 
-  it("gives a payment the next Wednesday cut-off, and says today on the Wednesday", () => {
+  it("gives a claim the next Wednesday cut-off", () => {
     // 2027-01-04 is a Monday.
-    expect(moneyNote("imperial.claim", { status: "preparing", submittedOn: null }, "2027-01-04")?.text).toBe(
-      "Fully approved by 12:00 midday 2027-01-06, it is paid on 2027-01-07 and should reach the account by 2027-01-11.",
+    expect(note("imperial.claim", "preparing", "2027-01-04")).toBe(
+      "A claim that is fully approved by 12:00 midday 2027-01-06 is paid on 2027-01-07 and should reach the account by 2027-01-11.",
     );
-    expect(moneyNote("imperial.purchase-order", { status: "submitted", submittedOn: "2027-01-04" }, "2027-01-06")?.text).toContain("midday today");
-    expect(moneyNote("imperial.credit-card", { status: "approved", submittedOn: "2027-01-04" }, "2027-01-07")?.text).toContain("2027-01-13");
-    expect(moneyNote("imperial.claim", { status: "closed", submittedOn: null }, "2027-01-04")).toBeNull();
-    expect(moneyNote("imperial.claim", { status: "rejected", submittedOn: null }, "2027-01-04")).toBeNull();
+    expect(note("imperial.claim", "approved", "2027-01-07")).toContain("midday 2027-01-13");
   });
 
-  it("has nothing to add for other processes, and refuses a bad date", () => {
-    expect(moneyNote("imperial.room-booking", sent, "2027-02-03")).toBeNull();
-    expect(() => moneyNote("imperial.claim", sent, "tomorrow")).toThrow(RangeError);
+  it("on the Wednesday gives both runs, because the date alone cannot say whether noon has passed", () => {
+    expect(note("imperial.claim", "preparing", "2027-01-06")).toBe(
+      "A claim that is fully approved by 12:00 midday today is paid on 2027-01-07 and should reach the account by 2027-01-11. After midday it waits for the run paid on 2027-01-14.",
+    );
+  });
+
+  it("makes a purchase order's payment depend on the invoice and goods receipt, not approval alone", () => {
+    const text = note("imperial.purchase-order", "submitted", "2027-01-04");
+    expect(text).toContain("with a valid invoice uploaded and the goods receipted");
+    expect(text).toContain("midday 2027-01-06");
+  });
+
+  it("sends a credit card request to the Monday drop-in, never the pay run", () => {
+    expect(note("imperial.credit-card", "approved", "2027-01-05")).toContain("The next one is 2027-01-11.");
+    expect(note("imperial.credit-card", "approved", "2027-01-10")).toContain("The next one is 2027-01-11.");
+    const monday = note("imperial.credit-card", "submitted", "2027-01-04");
+    expect(monday).toContain("today, or 2027-01-11");
+    expect(monday).toContain("2pm to 4pm");
+    expect(monday).not.toContain("pay run");
+  });
+
+  it("has nothing to add for finished payments or other processes, and refuses a bad date", () => {
+    for (const id of ["imperial.claim", "imperial.purchase-order", "imperial.credit-card"]) {
+      expect(note(id, "closed", "2027-01-04")).toBeUndefined();
+      expect(note(id, "rejected", "2027-01-04")).toBeUndefined();
+    }
+    expect(note("imperial.room-booking", "approved", "2027-02-03")).toBeUndefined();
+    expect(() => moneyNote("imperial.claim", { status: "preparing" }, "tomorrow")).toThrow(RangeError);
   });
 });
