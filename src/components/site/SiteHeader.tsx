@@ -20,6 +20,9 @@ export function SiteHeader() {
             <span className="sm:hidden">Processes</span>
             <span className="hidden sm:inline">Union processes</span>
           </Link>
+          <Link href="/merch" className="rounded-[3px] px-2 py-2 text-sm font-medium text-ink hover:underline">
+            Merch
+          </Link>
           <SignInLink />
           <Link href="/sandbox" className="btn-primary min-h-10 px-3 py-1.5 text-sm">
             Try the sandbox
