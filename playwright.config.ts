@@ -21,6 +21,13 @@ export default defineConfig({
     url: `http://127.0.0.1:${PORT}`,
     timeout: 180_000,
     reuseExistingServer: !process.env.CI,
-    env: { MOCK_AI: "1", HASH_SECRET: "e2e-only-secret", NEXT_PUBLIC_SITE_URL: `http://127.0.0.1:${PORT}` },
+    // Blank Supabase values win over .env.local, so test plans stay in memory and never reach a real project.
+    env: {
+      MOCK_AI: "1",
+      HASH_SECRET: "e2e-only-secret",
+      NEXT_PUBLIC_SITE_URL: `http://127.0.0.1:${PORT}`,
+      SUPABASE_URL: "",
+      SUPABASE_SECRET_KEY: "",
+    },
   },
 });
