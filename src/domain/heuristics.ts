@@ -132,36 +132,70 @@ function labelFrom(fragment: string, fallback: string): string {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-/** One budget line per "£ amount" fragment. Income is recognised by wording; everything else is a cost. */
-export function findBudgetItems(text: string): BudgetItem[] {
-  const fragments = text.split(/\.(?!\d)|[;\n]|:(?!\d)|,(?!\d{3})|\b(?:and|plus)\b(?=[^£]*£)/i);
+/** "Budget of £2000" is the event total; "Venue budget £450" is a line item. */
+const isStatedTotal = (context: string): boolean =>
+  TOTAL.test(context) && labelFrom(context.replace(new RegExp(TOTAL.source, "gi"), " ").replace(/\b(event|whole|full|our)\b/gi, " "), "") === "";
+
+const EACH_AMOUNT = new RegExp(`${RANGE.source}|${AMOUNT.source}`, "gi");
+/** Where the words between two amounts stop describing the first and start describing the second. */
+const CONNECTOR = /[(:]|\bwith\b/i;
+const QUALIFIER = /^\s*(?:\(\s*(?:each|per \w+|pp|a head)\s*\)|(?:each|per \w+|pp|a head)\b)/i;
+/** "Venue £450 including a £100 deposit": the second figure is part of the first. */
+const INCLUDED = /\b(?:includ(?:es|ing)|of which)\b/i;
+
+/**
+ * One budget line per "£ amount". Income is recognised by wording; everything else is a cost.
+ * `statedTotal` is an overall figure given alongside itemised costs, which the lines may not add up to.
+ */
+function parseBudget(text: string): { items: BudgetItem[]; statedTotal: number | null } {
+  const fragments = text.split(/\.(?!\d)|[;\n]|,(?!\d{3})|\b(?:and|plus)\b(?=[^£]*£)/i);
   const items: (BudgetItem & { isTotal: boolean })[] = [];
   let hasTicket = false;
   for (const fragment of fragments) {
-    const match = fragment.match(AMOUNT);
-    if (!match) continue;
-    const range = fragment.match(RANGE);
-    const amountGbp = range ? Math.max(toNumber(range[1], range[2] ?? range[4]), toNumber(range[3], range[4])) : toNumber(match[1], match[2]);
-    if (!Number.isFinite(amountGbp) || amountGbp <= 0 || amountGbp > 1_000_000) continue;
-    const income = isIncome(fragment);
-    const perHead = PER_HEAD.test(fragment) || (income && /ticket|pay/i.test(fragment));
-    const isTicket = income && perHead && !hasTicket;
-    if (isTicket) hasTicket = true;
-    items.push({
-      isTotal: !income && TOTAL.test(fragment),
-      kind: income ? "income" : "expense",
-      basis: perHead ? "per_head" : "fixed",
-      label: isTicket ? (/ticket/i.test(fragment) ? "Ticket sales" : "Member contribution") : labelFrom(fragment, income ? "Income" : "Cost"),
-      amountGbp,
-      isTicket,
+    const amounts = [...fragment.matchAll(EACH_AMOUNT)];
+    let start = 0;
+    amounts.forEach((m, i) => {
+      const end = m.index + m[0].length;
+      const next = amounts[i + 1];
+      const between = next ? fragment.slice(end, next.index) : fragment.slice(end);
+      // A qualifier straight after the amount ("each", "(per person)") stays with it, then so does
+      // everything up to ":", "(" or "with". The rest describes the next amount.
+      const qualifier = between.match(QUALIFIER)?.[0].length ?? 0;
+      const connector = between.slice(qualifier).match(CONNECTOR);
+      const keep = !next ? between.length : qualifier + (connector ? connector.index! : 0);
+      const afterPrevious = i > 0 ? amounts[i - 1].index + amounts[i - 1][0].length : 0;
+      const context = fragment.slice(start, end + keep);
+      start = end + keep;
+      // m[1..4] is a range, m[5..6] a single amount. The upper end decides whether approval is needed.
+      const amountGbp = m[1] !== undefined ? Math.max(toNumber(m[1], m[2]), toNumber(m[3], m[4])) : toNumber(m[5], m[6]);
+      if (!Number.isFinite(amountGbp) || amountGbp <= 0 || amountGbp > 1_000_000) return;
+      if (i > 0 && INCLUDED.test(fragment.slice(afterPrevious, m.index))) return;
+      const income = isIncome(context);
+      const perHead = PER_HEAD.test(context) || (income && /ticket|pay/i.test(context));
+      const isTicket = income && perHead && !hasTicket;
+      if (isTicket) hasTicket = true;
+      items.push({
+        isTotal: !income && isStatedTotal(context),
+        kind: income ? "income" : "expense",
+        basis: perHead ? "per_head" : "fixed",
+        label: isTicket ? (/ticket/i.test(context) ? "Ticket sales" : "Member contribution") : labelFrom(context, income ? "Income" : "Cost"),
+        amountGbp,
+        isTicket,
+      });
     });
   }
   const itemised = items.some((item) => item.kind === "expense" && !item.isTotal);
-  return items
-    .filter((item) => !(itemised && item.isTotal))
-    .map(({ isTotal: _isTotal, ...item }) => item)
-    .slice(0, 20);
+  const totals = items.filter((item) => item.isTotal).map((item) => item.amountGbp);
+  return {
+    items: items
+      .filter((item) => !(itemised && item.isTotal))
+      .map(({ isTotal: _isTotal, ...item }) => item)
+      .slice(0, 20),
+    statedTotal: itemised && totals.length ? Math.max(...totals) : null,
+  };
 }
+
+export const findBudgetItems = (text: string): BudgetItem[] => parseBudget(text).items;
 
 const EVENT_NOUN = /\b(ball|formal|social|trip|tour|fixture|tournament|talk|workshop|concert|show|dinner|quiz|hike|screening|bake sale|order|night|party|conference|competition)\b/i;
 
@@ -192,7 +226,7 @@ export const stripSpeakers = (text: string): string =>
 /** Raw extraction in the same shape a live model is asked for. */
 export function heuristicExtract(rawText: string, mode: InputMode, today: string): Record<string, unknown> {
   const text = mode === "chat" ? stripSpeakers(rawText) : rawText;
-  const budgetItems = findBudgetItems(text);
+  const { items: budgetItems, statedTotal } = parseBudget(text);
   const flags = Object.fromEntries(
     (Object.entries(FLAG_PATTERNS) as Array<[FactFlag, RegExp]>).map(([flag, pattern]) => [flag, statedPositively(pattern, text)]),
   ) as Record<FactFlag, boolean>;
@@ -208,7 +242,7 @@ export function heuristicExtract(rawText: string, mode: InputMode, today: string
     location: findLocation(text),
     eventDate: findDate(text, today),
     headcount: findHeadcount(text),
-    estimatedSpendGbp: null,
+    estimatedSpendGbp: statedTotal,
     ticketPriceGbp: ticket?.amountGbp ?? null,
     ...flags,
     riskItems: [],
