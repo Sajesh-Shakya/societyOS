@@ -4,7 +4,7 @@
  * Coordinates are millimetres at size M: x = 0 on the centre line, y = 0 at the high point shoulder, y grows downwards.
  * Paths only use absolute M/L/Q/C/Z commands so pdf-lib can draw them unchanged.
  */
-import { SLEEVE_BAND_OFFSET_MM, getLayout, resolveShape, type BeanieShape, type GarmentLayout, type GarmentStyle, type PanelId, type PlacementZone, type TopShape, type ZoneId } from "./catalogue";
+import { getLayout, resolveShape, type BeanieShape, type GarmentLayout, type GarmentStyle, type PanelId, type PlacementZone, type TopShape, type ZoneId } from "./catalogue";
 import { clampOffset, topAligned } from "./schema";
 
 export type FlatView = "front" | "back" | "left" | "right";
@@ -54,8 +54,12 @@ function topGeometry(s: TopShape) {
   const theta = ((short ? 52 : 30) * Math.PI) / 180;
   const dir: Pt = [Math.sin(theta), Math.cos(theta)];
   const perp: Pt = [-Math.cos(theta), Math.sin(theta)];
-  const S: Pt = [w - 15, 35];
-  const A: Pt = [w, 250];
+  // Same landmarks as the 3D model: the shoulder seam slopes from the neck to the shoulder point S, and the
+  // armhole runs from S down to the underarm A. A drop shoulder carries S out to the chest line and deepens the armhole.
+  const dropSh = s.shoulder === "drop";
+  const sx = w - (dropSh ? 4 : 30);
+  const S: Pt = [sx, Math.round((sx - nw) * (dropSh ? 0.31 : 0.36))];
+  const A: Pt = [w, S[1] + (short ? 200 : dropSh ? 250 : 225)];
   const hasCuff = !short && s.cuffs !== "plain";
   const sleeveLen = s.sleeveMm - (hasCuff ? RIB : 0);
   const cw = short ? 185 : hasCuff ? 100 : 120;
@@ -91,10 +95,12 @@ function topFrontBack(s: TopShape, view: "front" | "back", layout: GarmentLayout
     }
     if (b.on !== "body" && !g.short) {
       const len = Math.hypot(T[0] - S[0], T[1] - S[1]);
-      const t0 = Math.max(0, b.y0 - SLEEVE_BAND_OFFSET_MM), t1 = Math.min(len, b.y1 - SLEEVE_BAND_OFFSET_MM);
       // Square across the sleeve: the point level with t on the armhole seam (S to A) or the underarm edge (A to B).
       const along = (p: Pt) => (p[0] - S[0]) * dir[0] + (p[1] - S[1]) * dir[1];
       const aA = along(A);
+      // The band starts where the body band of the same position meets the armhole seam.
+      const tOf = (y: number) => (y < A[1] ? (aA * (y - S[1])) / (A[1] - S[1]) : aA + y - A[1]);
+      const t0 = Math.max(0, tOf(b.y0)), t1 = Math.min(len, tOf(b.y1));
       const under = (t: number): Pt => {
         const [from, to, u] = t < aA ? [S, A, t / aA] : [A, B, Math.min(1, (t - aA) / (along(B) - aA))];
         return [from[0] + (to[0] - from[0]) * u, from[1] + (to[1] - from[1]) * u];
@@ -170,8 +176,9 @@ function topSide(s: TopShape, layout: GarmentLayout | null): FlatPart[] {
   const g = topGeometry(s);
   const half = Math.round(s.chestMm * 0.3);
   const { hemTop } = g;
+  const ua = g.A[1];
   const parts: FlatPart[] = [];
-  parts.push(fill("body", `M -60,20 L 60,20 Q ${half - 4},60 ${half},250 L ${half - 8},${hemTop} L ${-half + 8},${hemTop} L ${-half},250 Q ${-half + 4},60 -60,20 Z`));
+  parts.push(fill("body", `M -60,20 L 60,20 Q ${half - 4},60 ${half},${ua} L ${half - 8},${hemTop} L ${-half + 8},${hemTop} L ${-half},${ua} Q ${-half + 4},60 -60,20 Z`));
   if (s.colourBlock) {
     parts.push(fill("yoke", `M -60,20 L 60,20 Q ${half - 6},60 ${half - 2},205 L ${-half + 2},205 Q ${-half + 6},60 -60,20 Z`));
     parts.push(stroke("piping", line([-half + 2, 205], [half - 2, 205]), 7));
@@ -180,14 +187,14 @@ function topSide(s: TopShape, layout: GarmentLayout | null): FlatPart[] {
     const y0 = Math.max(180, b.y0), y1 = Math.min(hemTop, b.y1);
     if (b.on !== "sleeves" && y1 > y0) parts.push(fill(b.panel, poly([[-half + 5, y0], [half - 5, y0], [half - 5, y1], [-half + 5, y1]])));
   }
-  if (layout?.sides) parts.push(fill("side", poly([[-44, 250], [44, 250], [44, hemTop], [-44, hemTop]])));
+  if (layout?.sides) parts.push(fill("side", poly([[-44, ua], [44, ua], [44, hemTop], [-44, hemTop]])));
   if (g.hasHem) parts.push(fill("rib", poly([[-half + 12, hemTop], [half - 12, hemTop], [half - 16, s.lengthMm], [-half + 16, s.lengthMm]])));
   const sleeveLen = s.sleeveMm - (g.hasCuff ? RIB : 0);
   const cw = g.short ? 92 : g.hasCuff ? 52 : 60;
   const top = 38;
   parts.push(fill("sleeves", poly([[-88, top], [88, top], [cw, top + sleeveLen], [-cw, top + sleeveLen]])));
   for (const b of layout?.bands ?? []) {
-    const t0 = Math.max(0, b.y0 - SLEEVE_BAND_OFFSET_MM), t1 = Math.min(sleeveLen, b.y1 - SLEEVE_BAND_OFFSET_MM);
+    const t0 = Math.max(0, b.y0 - g.S[1]), t1 = Math.min(sleeveLen, b.y1 - g.S[1]);
     const hw = (t: number) => 88 + ((cw - 88) * t) / sleeveLen;
     if (b.on !== "body" && !g.short && t1 > t0) parts.push(fill(b.panel, poly([[-hw(t0), top + t0], [hw(t0), top + t0], [hw(t1), top + t1], [-hw(t1), top + t1]])));
   }

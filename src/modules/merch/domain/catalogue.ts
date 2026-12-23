@@ -48,6 +48,8 @@ export interface TopShape {
   chestMm: number;
   lengthMm: number;
   sleeveMm: number;
+  /** How the sleeve joins the body: set-in = seam on the shoulder point; drop = seam hangs past it on the upper arm. Defaults to set-in. */
+  shoulder?: "set-in" | "drop";
   neck: "crew" | "hood" | "stand" | "rib-collar" | "snap-collar";
   opening: "none" | "quarter" | "full";
   hem: "rib" | "plain" | "elastic";
@@ -178,7 +180,7 @@ export const CATALOGUE: Record<StyleId, GarmentStyle> = {
     moq: { min: 20, default: 25, max: 50 },
     priceTiers: tiers([[20, 1050, 3200], [30, 950, 3000], [50, 850, 2800]]),
     glb: { url: null, note: GLB_NOTE },
-    shape: { kind: "top", chestMm: 590, lengthMm: 700, sleeveMm: 630, neck: "hood", opening: "none", hem: "rib", cuffs: "rib", pocket: "kangaroo", colourBlock: false },
+    shape: { kind: "top", chestMm: 590, lengthMm: 700, sleeveMm: 630, shoulder: "drop", neck: "hood", opening: "none", hem: "rib", cuffs: "rib", pocket: "kangaroo", colourBlock: false },
     measures: topMeasures(59, 70, 63, [{ key: "hood", label: "Hood height", baseCm: 36, gradeCm: 0.5, toleranceCm: 1 }]),
   },
   "quarter-zip": {
@@ -317,8 +319,8 @@ export function resolveShape(style: GarmentStyle, variantId?: string | null, lay
 
 /**
  * Panel layouts: pre-drawn colour-block patterns a designer picks before recolouring each panel.
- * Band positions are mm below the high point shoulder at size M; sleeve bands sit SLEEVE_BAND_OFFSET_MM
- * higher along the sleeve so a hoop reads as one line across chest and arms.
+ * Band positions are mm below the high point shoulder at size M; a sleeve band starts where the
+ * body band of the same position meets the armhole seam, so a hoop reads as one line across chest and arms.
  */
 export interface LayoutBand { panel: PanelId; y0: number; y1: number; on: "body" | "sleeves" | "both" }
 export interface GarmentLayout {
@@ -329,7 +331,6 @@ export interface GarmentLayout {
   /** Contrast side panels from underarm to hem. */
   sides: boolean;
 }
-export const SLEEVE_BAND_OFFSET_MM = 30;
 
 const band = (panel: PanelId, y0: number, y1: number, on: LayoutBand["on"] = "both"): LayoutBand => ({ panel, y0, y1, on });
 const LAYOUTS: GarmentLayout[] = [

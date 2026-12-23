@@ -9,7 +9,7 @@ import { OrbitControls } from "@react-three/drei";
 import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { CATALOGUE, SLEEVE_BAND_OFFSET_MM, getLayout, resolveShape, type BeanieShape, type PanelId, type TopShape, type ViewId } from "../domain/catalogue";
+import { CATALOGUE, getLayout, resolveShape, type BeanieShape, type PanelId, type TopShape, type ViewId } from "../domain/catalogue";
 import { buildBeanie, buildTop } from "./garment-geometry";
 import { clampOffset, panelColour, topAligned, type Decoration, type DesignConfig } from "../domain/schema";
 import { FONT_STACK, type ArtworkSources, type DragTarget } from "./shared";
@@ -221,19 +221,18 @@ function Top({ shape, config, artwork, maps, drag }: { shape: TopShape; config: 
   const layout = getLayout(CATALOGUE[config.styleId], config.layoutId);
   const bands = useGeo(() => {
     const out: Record<string, THREE.BufferGeometry> = {};
-    const fabricEnd = m.sleeveLen - m.cuff;
     (layout?.bands ?? []).forEach((b, i) => {
       const lift = Math.min(0.0024, 0.0008 + i * 0.001); // later bands sit clear of earlier ones so they never z-fight, and all stay under the artwork (3 mm)
       if (b.on !== "sleeves") out[`${i}:${b.panel}:body`] = m.loft(-b.y0 / 1000, Math.max(bodyEnd, -b.y1 / 1000), 4, lift);
-      const t0 = Math.max(0, (b.y0 - SLEEVE_BAND_OFFSET_MM) / 1000), t1 = Math.min(fabricEnd, (b.y1 - SLEEVE_BAND_OFFSET_MM) / 1000);
-      if (b.on !== "body" && !m.short && t1 > t0) {
-        out[`${i}:${b.panel}:l`] = m.sleeve(1, t0, t1, 4, lift);
-        out[`${i}:${b.panel}:r`] = m.sleeve(-1, t0, t1, 4, lift);
+      if (b.on !== "body" && !m.short) {
+        const l = m.sleeveBand(1, -b.y0 / 1000, -b.y1 / 1000, lift), r = m.sleeveBand(-1, -b.y0 / 1000, -b.y1 / 1000, lift);
+        if (l) out[`${i}:${b.panel}:l`] = l;
+        if (r) out[`${i}:${b.panel}:r`] = r;
       }
     });
     if (layout?.sides) {
-      out["s:side:l"] = m.arc(-0.215, bodyEnd, 24, 0, 0.36, 0.0012);
-      out["s:side:r"] = m.arc(-0.215, bodyEnd, 24, Math.PI, 0.36, 0.0012);
+      out["s:side:l"] = m.arc(m.underarm, bodyEnd, 24, 0, 0.36, 0.0012);
+      out["s:side:r"] = m.arc(m.underarm, bodyEnd, 24, Math.PI, 0.36, 0.0012);
     }
     return out;
   }, [m, layout]);

@@ -1,7 +1,7 @@
 /**
  * Parametric garment surfaces for the 3D preview. A top is modelled the way it hangs on an invisible
- * mannequin: a lofted body with a sloped shoulder and dropped front neck, set-in sleeves that hang in a
- * relaxed A-pose, and soft drape folds. Everything that sits on the garment (zip, pockets, prints)
+ * mannequin: a lofted body with a sloped shoulder and dropped front neck, sleeves that are sewn into an
+ * armhole running from the shoulder point to the underarm and hang in a relaxed A-pose, and soft drape folds. Everything that sits on the garment (zip, pockets, prints)
  * is cut from the same surface functions, so it follows the folds instead of floating over them.
  * Units are metres; s is the distance along the body measured up (+) or down (-) from the neck seam.
  */
@@ -92,6 +92,10 @@ export interface TopModel {
   sleevePoint(side: 1 | -1, t: number, ang: number, lift?: number): THREE.Vector3;
   sleeveRadius(t: number): number;
   sleeve(side: 1 | -1, t0: number, t1: number, rows: number, lift?: number): THREE.BufferGeometry;
+  /** A hoop round the sleeve between two body levels (s0 above s1), so it meets a body band of the same levels at the armhole seam. */
+  sleeveBand(side: 1 | -1, s0: number, s1: number, lift?: number): THREE.BufferGeometry | null;
+  /** Body level of the underarm point, where the armhole seam meets the side seam. */
+  underarm: number;
   /** Part of the body ring around angle tc (0 = wearer's left side seam, PI = right). */
   arc(s0: number, s1: number, rows: number, tc: number, half: number, lift?: number): THREE.BufferGeometry;
   /** centre shifts the patch round the arm, in radians toward the viewer's right. */
@@ -113,17 +117,22 @@ export function buildTop(shape: TopShape): TopModel {
   const bodyEnd = -(L - hem);
   const neck = NECK[shape.neck];
   const short = shape.sleeveMm < 350;
-  const drop = 0.05;
-  const shW = W * (short ? 0.9 : 0.94);
+  // Pattern landmarks: the shoulder seam slopes about 20 degrees from the neck to the shoulder point, and the
+  // armhole runs from there down to the underarm. A drop shoulder carries the seam out past the shoulder.
+  const dropSh = shape.shoulder === "drop";
+  const shW = W * (short ? 0.88 : dropSh ? 0.99 : 0.9);
+  const drop = (shW - neck.w) * (dropSh ? 0.31 : 0.36);
+  const scye = short ? 0.2 : dropSh ? 0.25 : 0.225;
+  const underarm = -drop - scye;
   const gather = shape.hem === "rib" ? 0.92 : 0.95;
 
   const keys: Key[] = [
     [neck.height, neck.w * neck.topScale, neck.d * neck.topScale, 2],
     [0, neck.w, neck.d, 2],
     [-drop, shW, D * 0.74, 2.3],
-    [-drop - 0.02, lerp(shW, W, 0.6), D * 0.84, 2.4],
-    [-drop - 0.055, W * 0.995, D * 0.94, 2.5],
-    [-0.23, W, D, 2.6],
+    [-drop - 0.03, lerp(shW, W, 0.03 / scye), D * 0.86, 2.4],
+    [-drop - 0.07, lerp(shW, W, 0.07 / scye), D * 0.94, 2.5],
+    [underarm, W, D, 2.6],
     [-L * 0.62, W * 0.985, D * 0.97, 2.6],
     ...(hem > 0
       ? ([[bodyEnd - 0.004, W * 1.005, D * 1.01, 2.6], [bodyEnd - 0.016, W * gather, D * gather, 2.5], [-L, W * gather * 0.985, D * gather * 0.985, 2.5]] as Key[])
@@ -189,41 +198,78 @@ export function buildTop(shape: TopShape): TopModel {
   // --- Sleeves -------------------------------------------------------------------------------
   const sleeveLen = shape.sleeveMm / 1000;
   const cuff = shape.cuffs === "rib" ? 0.055 : shape.cuffs === "elastic" ? 0.03 : 0;
-  const A = short ? 0.72 : 0.47; // angle from vertical
-  const R0 = short ? 0.098 : 0.094;
+  const A = short ? 0.62 : 0.2; // hanging angle from vertical
+  const R1 = short ? 0.088 : dropSh ? 0.074 : 0.069; // upper-arm radius once the sleeve has left the armhole
   const cuffR = shape.cuffs === "rib" ? 0.044 : 0.05;
   const fabricEnd = sleeveLen - cuff;
+  // The sleeve head is sewn to the armhole: its first section lies on the line from the shoulder point to the
+  // underarm, then the sections swing about the underarm until they sit square across the hanging arm.
+  const Sp: [number, number] = [shW - 0.004, -drop], Up: [number, number] = [W - (short ? 0.008 : 0.02), underarm];
+  const b0 = Math.min(0.085, D * 0.68);
+  const slide = short ? 0.02 : 0.08;
+  // The outer line leaves the shoulder point along the shoulder slope and bends into the line of the hanging arm.
+  const capAt = (tau: number, phi1 = A) => {
+    const dx = Math.sin(A), dy = -Math.cos(A);
+    const T1: [number, number] = [Up[0] + dx * slide + 2 * R1 * Math.cos(phi1), Up[1] + dy * slide + 2 * R1 * Math.sin(phi1)];
+    const sl = Math.hypot(Sp[0] - neck.w, drop), sx = (Sp[0] - neck.w) / sl, sy = -drop / sl;
+    // Control point: where the shoulder line meets the arm's outer line.
+    const k = ((T1[0] - Sp[0]) * dy - (T1[1] - Sp[1]) * dx) / (sx * dy - sy * dx);
+    const cq: [number, number] = [Sp[0] + sx * Math.max(0, k), Sp[1] + sy * Math.max(0, k)];
+    const q = 1 - tau;
+    const tx = q * q * Sp[0] + 2 * q * tau * cq[0] + tau * tau * T1[0], ty = q * q * Sp[1] + 2 * q * tau * cq[1] + tau * tau * T1[1];
+    const bx = Up[0] + dx * slide * tau, by = Up[1] + dy * slide * tau;
+    const a = Math.hypot(tx - bx, ty - by) / 2;
+    return { phi: Math.atan2(ty - by, tx - bx), a, b: lerp(b0, R1 * 0.78, tau), cx: (tx + bx) / 2, cy: (ty + by) / 2 };
+  };
+  let capLen = 0;
+  for (let i = 1, px = Sp[0], py = Sp[1]; i <= 24; i++) {
+    const c = capAt(i / 24);
+    const x = c.cx + c.a * Math.cos(c.phi), y = c.cy + c.a * Math.sin(c.phi);
+    capLen += Math.hypot(x - px, y - py); px = x; py = y;
+  }
+  capLen = Math.min(capLen, fabricEnd * (short ? 0.8 : 0.5));
   const sleeveRadius = (t: number): number => {
-    if (short) return lerp(R0, 0.09, clamp(t / sleeveLen, 0, 1));
-    if (t <= 0) return R0;
+    if (t <= capLen) return capAt(clamp(t / capLen, 0, 1)).a;
+    if (short) return lerp(R1, 0.086, clamp((t - capLen) / (sleeveLen - capLen), 0, 1));
     if (t >= fabricEnd) return cuffR * (shape.cuffs === "rib" ? lerp(1, 0.94, (t - fabricEnd) / (cuff || 1)) : 1);
-    const body = lerp(R0, cuff > 0 ? 0.062 : 0.058, Math.pow(t / fabricEnd, 0.8));
+    const body = lerp(R1, cuff > 0 ? 0.06 : 0.056, Math.pow((t - capLen) / (fabricEnd - capLen), 0.8));
     return cuff > 0 ? lerp(body, cuffR, smoothstep(t, fabricEnd - 0.014, fabricEnd)) : body;
   };
   const sleevePoint = (side: 1 | -1, t: number, ang: number, lift = 0): THREE.Vector3 => {
-    const f = clamp(t / sleeveLen, 0, 1);
-    const a = A - (short ? 0 : 0.16 * f * f); // the forearm hangs a little straighter than the upper arm
-    const dir = new THREE.Vector3(side * Math.sin(A), -Math.cos(A), 0);
-    const out = new THREE.Vector3(side * Math.cos(a), Math.sin(a), 0);
-    const r = sleeveRadius(t);
-    const centre = new THREE.Vector3(side * (shW - 0.012), -drop + 0.004, 0)
-      .addScaledVector(new THREE.Vector3(side * Math.cos(A), Math.sin(A), 0), -R0)
-      .addScaledVector(dir, Math.max(0, t));
-    if (t < 0) centre.x += side * t; // the sleeve head runs straight into the body so nothing pokes through the shoulder
-    centre.x -= side * 0.07 * f * f * (short ? 0 : 1);
+    const f = clamp((t - capLen) / (sleeveLen - capLen), 0, 1);
+    const a = A - (short ? 0 : 0.14 * f * f); // the forearm hangs a little straighter than the upper arm
+    const c = capAt(clamp(t / capLen, 0, 1), a);
+    const centre = new THREE.Vector3(side * c.cx, c.cy, 0);
+    if (t < 0) centre.x += side * t; // the sleeve head runs on into the body so the seam is closed all round
+    if (t > capLen) centre.addScaledVector(new THREE.Vector3(side * Math.sin(A), -Math.cos(A), 0), t - capLen);
+    centre.x -= side * 0.05 * f * f * (short ? 0 : 1);
     centre.z += (short ? 0.01 : 0.055) * f * f;
+    const out = new THREE.Vector3(side * Math.cos(c.phi), Math.sin(c.phi), 0);
     let wr = 0;
-    if (!short && t > 0 && t < fabricEnd) {
-      const elbow = Math.exp(-Math.pow((f - 0.52) / 0.16, 2));
+    if (!short && t > capLen && t < fabricEnd) {
+      const elbow = Math.exp(-Math.pow((f - 0.42) / 0.16, 2));
       const stack = smoothstep(t, fabricEnd - 0.17, fabricEnd - 0.02) * (cuff > 0 ? 1 : 0.4);
       wr = 0.03 * elbow * Math.sin(t * 58 + 2.4 * Math.sin(ang + 0.6)) + 0.06 * stack * Math.sin(t * 95 + 1.7 * Math.cos(ang));
     }
     if (shape.cuffs === "elastic" && t >= fabricEnd) wr = 0.05 * Math.sin(ang * 14);
-    const rr = r * (1 + wr) + lift;
-    return centre.addScaledVector(out, rr * Math.cos(ang)).add(new THREE.Vector3(0, 0, rr * 0.78 * Math.sin(ang)));
+    const r = t > capLen ? sleeveRadius(t) : c.a;
+    const rz = t > capLen ? r * 0.78 : c.b;
+    return centre.addScaledVector(out, (r * (1 + wr) + lift) * Math.cos(ang)).add(new THREE.Vector3(0, 0, (rz * (1 + wr) + lift) * Math.sin(ang)));
   };
   const sleeve = (side: 1 | -1, t0: number, t1: number, rows: number, lift = 0) =>
     gridGeometry((u, v) => sleevePoint(side, lerp(t0, t1, v), u * Math.PI * 2, lift), 40, rows, true, (u, v) => [u * 12, lerp(t0, t1, v) * TEX_PER_M]);
+  const sleeveBand = (side: 1 | -1, s0: number, s1: number, lift = 0) => {
+    // For each line down the sleeve, find where it crosses a level; lines that start below it stay on the seam.
+    const tAt = (ang: number, y: number) => {
+      let lo = 0, hi = fabricEnd;
+      if (sleevePoint(side, lo, ang, lift).y <= y) return lo;
+      if (sleevePoint(side, hi, ang, lift).y >= y) return hi;
+      for (let i = 0; i < 18; i++) { const mid = (lo + hi) / 2; if (sleevePoint(side, mid, ang, lift).y > y) lo = mid; else hi = mid; }
+      return (lo + hi) / 2;
+    };
+    if (tAt(0, s0) >= fabricEnd) return null;
+    return gridGeometry((u, v) => sleevePoint(side, tAt(u * Math.PI * 2, lerp(s0, s1, v)), u * Math.PI * 2, lift), 40, 4, true);
+  };
   const sleevePatch = (side: 1 | -1, t0: number, t1: number, halfArc: number, lift: number, centre = 0) =>
     gridGeometry((u, v) => sleevePoint(side, lerp(t1, t0, v), -side * ((u - 0.5) * 2 * halfArc + centre), lift), 12, 24);
 
@@ -283,7 +329,7 @@ export function buildTop(shape: TopShape): TopModel {
 
   return {
     W, D, L, hem, collarTop: neck.height, frontNeck: -neck.front, sleeveLen, cuff, short,
-    point, loft, arc, patch, sleevePoint, sleeveRadius, sleeve, sleevePatch, hoodPoint, hoodOpen, hood, hoodPatch, hoodRim, foldCollar,
+    point, loft, arc, patch, sleevePoint, sleeveRadius, sleeve, sleeveBand, underarm, sleevePatch, hoodPoint, hoodOpen, hood, hoodPatch, hoodRim, foldCollar,
   };
 }
 
