@@ -1,4 +1,5 @@
 import "server-only";
+import { z } from "zod";
 import { env } from "../env";
 
 export const LLM_TIMEOUT_MS = 12_000;
@@ -50,6 +51,13 @@ export function resolveLiveConfig(): LiveConfig | null {
   return { apiKey, baseUrl, model, label: env("LLM_PROVIDER") || new URL(baseUrl).hostname };
 }
 
+/** Only the fields we read; anything malformed becomes a provider error and the caller falls back. */
+const completionResponseSchema = z.object({
+  model: z.string().max(120).optional().catch(undefined),
+  usage: z.object({ completion_tokens: z.number().int().nonnegative().optional().catch(undefined) }).optional().catch(undefined),
+  choices: z.array(z.object({ message: z.object({ content: z.string().nullish() }) })),
+});
+
 export function openAiCompatible(config: LiveConfig, timeoutMs = LLM_TIMEOUT_MS): AiProvider {
   return {
     name: config.label,
@@ -71,16 +79,12 @@ export function openAiCompatible(config: LiveConfig, timeoutMs = LLM_TIMEOUT_MS)
         });
         // The response body may echo the request; never put it in an error message or log.
         if (!res.ok) throw new Error(`LLM HTTP ${res.status}`);
-        const data = (await res.json()) as {
-          model?: string;
-          usage?: { completion_tokens?: number };
-          choices?: Array<{ message?: { content?: string } }>;
-        };
+        const data = completionResponseSchema.parse(await res.json());
         return {
-          text: data.choices?.[0]?.message?.content?.trim() ?? "",
+          text: data.choices[0]?.message.content?.trim() ?? "",
           provider: config.label,
           model: data.model || config.model,
-          completionTokens: typeof data.usage?.completion_tokens === "number" ? data.usage.completion_tokens : null,
+          completionTokens: data.usage?.completion_tokens ?? null,
         };
       } catch (error) {
         if (error instanceof Error && error.name === "AbortError") throw new AiTimeoutError(`LLM exceeded ${timeoutMs}ms`);

@@ -63,6 +63,9 @@ describe("provider selection", () => {
       text: "hi", provider: "x", model: "served", completionTokens: 7,
     });
 
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ model: { evil: true }, choices: "nope" })));
+    await expect(openAiCompatible(config).complete([], { maxTokens: 10 })).rejects.toThrow();
+
     vi.stubGlobal("fetch", async () => new Response("secret upstream detail", { status: 500 }));
     await expect(openAiCompatible(config).complete([], { maxTokens: 10 })).rejects.toThrow(/^LLM HTTP 500$/);
   });
