@@ -17,11 +17,24 @@ const ALLOWED_HOSTS = new Set([
 
 const ENTITIES = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " " };
 
+// Freshdesk has no <article>: the article sits between these two markers, with the search box and
+// navigation before it and the feedback form, related articles and footer after it.
+const FRESHDESK_START = "fw-content--single-article";
+const FRESHDESK_END = "fw-feedback";
+
+/** The part of a page that holds the guidance itself, so a change to the menus around it is not a change. */
+function articleHtml(html) {
+  const article = /<article\b[^>]*>([\s\S]*?)<\/article>/i.exec(html);
+  if (article) return article[1];
+  const start = html.indexOf(FRESHDESK_START);
+  if (start === -1) return html;
+  const end = html.indexOf(FRESHDESK_END, start);
+  return html.slice(html.indexOf(">", start) + 1, end === -1 ? undefined : html.lastIndexOf("<", end));
+}
+
 /** The readable text of a page: no scripts, styles, tags or run-together spacing. */
 export function pageText(html) {
-  // Freshdesk wraps the article itself in <article>; navigation and "related articles" around it change often.
-  const article = /<article\b[^>]*>([\s\S]*?)<\/article>/i.exec(html);
-  return (article ? article[1] : html)
+  return articleHtml(html)
     .replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, " ")
     .replace(/<!--[\s\S]*?-->/g, " ")
     .replace(/<[^>]+>/g, " ")
@@ -32,6 +45,16 @@ export function pageText(html) {
 
 /** A short fingerprint of a page's text. Two fetches of an unchanged page give the same one. */
 export const fingerprint = (html) => createHash("sha256").update(pageText(html)).digest("hex").slice(0, 16);
+
+/** The same for a file that is not a page, such as a form's definition: every byte counts. */
+export const rawFingerprint = (body) => createHash("sha256").update(body).digest("hex").slice(0, 16);
+
+/** Runs `job` over `items`, a few at a time, keeping the order of the results. */
+export async function inBatches(items, size, job) {
+  const results = [];
+  for (let i = 0; i < items.length; i += size) results.push(...(await Promise.all(items.slice(i, i + size).map(job))));
+  return results;
+}
 
 /** What changed between the recorded sources and the pages as fetched now. */
 export function compareSources(recorded, current) {
@@ -45,18 +68,26 @@ export function compareSources(recorded, current) {
   return { changed, unreachable };
 }
 
-async function fetchPage(url) {
+// 66 pages, 6 at a time, two tries of 15 seconds each: under 6 minutes even if every request stalls,
+// so the report is always written before the weekly job's time limit.
+const BATCH = 6;
+const TIMEOUT_MS = 15_000;
+
+/** `source.check` is fetched instead of `source.url` where the page itself is filled in by a script. */
+async function fetchSource(source) {
+  const url = source.check ?? source.url;
   if (!ALLOWED_HOSTS.has(new URL(url).hostname)) return { error: "host not on the allowed list" };
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       const res = await fetch(url, {
         redirect: "follow",
-        signal: AbortSignal.timeout(20_000),
-        headers: { "user-agent": "SocietyOS-source-check (+https://github.com/Sajesh-Shakya/societyOS)", accept: "text/html" },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        headers: { "user-agent": "SocietyOS-source-check (+https://github.com/Sajesh-Shakya/societyOS)", accept: "text/html,*/*" },
       });
       if (!res.ok) return { error: `HTTP ${res.status}` };
       if (!ALLOWED_HOSTS.has(new URL(res.url).hostname)) return { error: "redirected to another site" };
-      return { hash: fingerprint(await res.text()) };
+      const body = await res.text();
+      return { hash: source.check ? rawFingerprint(body) : fingerprint(body) };
     } catch (error) {
       if (attempt === 1) return { error: error instanceof Error ? error.name : "fetch failed" };
     }
@@ -67,14 +98,11 @@ async function fetchPage(url) {
 async function main() {
   const write = process.argv.includes("--write");
   const data = JSON.parse(await readFile(FILE, "utf8"));
-  const current = new Map();
-  for (const source of data.sources) {
-    current.set(source.url, await fetchPage(source.url));
-    await new Promise((r) => setTimeout(r, 300));
-  }
+  const fetched = await inBatches(data.sources, BATCH, fetchSource);
+  const current = new Map(data.sources.map((source, i) => [source.url, fetched[i]]));
   if (write) {
     data.checkedOn = new Date().toISOString().slice(0, 10);
-    data.sources = data.sources.map((s) => ({ title: s.title, url: s.url, hash: current.get(s.url)?.hash ?? s.hash ?? "" }));
+    data.sources = data.sources.map((s) => ({ ...s, hash: current.get(s.url)?.hash ?? s.hash ?? "" }));
     await writeFile(FILE, `${JSON.stringify(data, null, 2)}\n`);
     console.log(`Recorded ${data.sources.filter((s) => s.hash).length} of ${data.sources.length} pages.`);
     return;

@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error: a plain Node script with no types.
-import { compareSources, fingerprint, pageText } from "../../../scripts/check-sources.mjs";
+import { compareSources, fingerprint, inBatches, pageText, rawFingerprint } from "../../../scripts/check-sources.mjs";
 import { citedSources } from "./registry";
 
-const recorded = JSON.parse(readFileSync("docs/union-sources.json", "utf8")) as { checkedOn: string; sources: Array<{ title: string; url: string; hash: string }> };
+const recorded = JSON.parse(readFileSync("docs/union-sources.json", "utf8")) as { checkedOn: string; sources: Array<{ title: string; url: string; hash: string; check?: string }> };
 
 describe("union source list", () => {
   it("lists exactly the pages the processes and key dates cite", () => {
@@ -15,9 +15,12 @@ describe("union source list", () => {
   it("only points at the Union's own sites, over https", () => {
     const hosts = new Set(["imperialcollegeunion.freshdesk.com", "eactivities.union.ic.ac.uk", "www.imperialcollegeunion.org", "www.cognitoforms.com"]);
     for (const s of recorded.sources) {
-      const url = new URL(s.url);
-      expect(url.protocol, s.url).toBe("https:");
-      expect(hosts.has(url.hostname), s.url).toBe(true);
+      for (const address of [s.url, ...(s.check ? [s.check] : [])]) {
+        const url = new URL(address);
+        expect(url.protocol, address).toBe("https:");
+        expect(hosts.has(url.hostname), address).toBe(true);
+      }
+      expect(s.hash, s.url).toMatch(/^[0-9a-f]{16}$/);
     }
     expect(recorded.checkedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
@@ -36,6 +39,49 @@ describe("page fingerprint", () => {
     expect(fingerprint(page("<p>Submit  10 working\ndays before.</p>", "token-123"))).toBe(base);
     expect(fingerprint(page("<p>Submit 15 working days before.</p>"))).not.toBe(base);
     expect(base).toMatch(/^[0-9a-f]{16}$/);
+  });
+});
+
+describe("a Freshdesk page, which has no article element", () => {
+  const page = (body: string, around: string) =>
+    `<html><body><div class="fw-popular-articles-search">Search ${around}</div><div class="fw-content fw-content--single-article line-numbers"><h1>Food</h1>${body}</div><div class="fw-feedback">Was this helpful?</div><aside class="sidebar">Related: ${around}</aside><footer>${around}</footer></body></html>`;
+
+  it("reads only the article", () => {
+    expect(pageText(page("<p>Tell the Union 10 days before.</p>", "Minibus guide"))).toBe("Food Tell the Union 10 days before.");
+  });
+
+  it("is unchanged when related links and navigation change, and changes with the article", () => {
+    const base = fingerprint(page("<p>Tell the Union 10 days before.</p>", "Minibus guide"));
+    expect(fingerprint(page("<p>Tell the Union 10 days before.</p>", "A brand new related article"))).toBe(base);
+    expect(fingerprint(page("<p>Tell the Union 15 days before.</p>", "Minibus guide"))).not.toBe(base);
+  });
+});
+
+describe("a source checked through another address", () => {
+  it("the Committee Admin Form is checked by its definition, since the page itself is filled in by a script", () => {
+    const form = recorded.sources.find((s) => s.url.includes("cognitoforms.com"));
+    expect(form?.check).toMatch(/^https:\/\/www\.cognitoforms\.com\/svc\/load-form\/form-def\//);
+  });
+
+  it("counts every byte of a file that is not a page", () => {
+    expect(rawFingerprint("label:'Room <b>booking</b>'")).not.toBe(rawFingerprint("label:'Room <i>booking</i>'"));
+    expect(rawFingerprint("a")).toMatch(/^[0-9a-f]{16}$/);
+  });
+});
+
+describe("inBatches", () => {
+  it("keeps the order and never runs more than the batch size at once", async () => {
+    let running = 0;
+    let most = 0;
+    const out = await inBatches([1, 2, 3, 4, 5, 6, 7], 3, async (n: number) => {
+      running += 1;
+      most = Math.max(most, running);
+      await new Promise((r) => setTimeout(r, 5));
+      running -= 1;
+      return n * 2;
+    });
+    expect(out).toEqual([2, 4, 6, 8, 10, 12, 14]);
+    expect(most).toBe(3);
   });
 });
 

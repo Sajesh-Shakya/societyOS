@@ -79,4 +79,18 @@ describe("readUnionEmail", () => {
     expect(readUnionEmail(huge).outcome).toBeNull();
     expect(Date.now() - started).toBeLessThan(500);
   });
+
+  it("does not read an acknowledgement as an approval", () => {
+    for (const text of [
+      "We are pleased to confirm receipt of your application.",
+      "Happy to confirm the receipt of your request.",
+      "We are pleased to confirm that we have received your grant application.",
+      "Pleased to confirm we received your form.",
+      "We're happy to confirm your request has been received.",
+    ]) {
+      expect(readUnionEmail(text).outcome, text).toBe("submitted");
+    }
+    expect(readUnionEmail("We are pleased to confirm your booking for 12 March 2027.").outcome).toBe("approved");
+    expect(readUnionEmail("We are pleased to confirm that your grant has been approved.").outcome).toBe("approved");
+  });
 });
