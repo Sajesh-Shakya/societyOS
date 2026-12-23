@@ -158,7 +158,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
   };
 
   const tiers = useMemo(() => suggestCampaignTiers(config), [config]);
-  const chart = useMemo(() => buildSizeChart(style, config.sizeChart.overrides), [style, config.sizeChart.overrides]);
+  const chart = useMemo(() => buildSizeChart(style, config.sizeChart.overrides, config.variantId), [style, config.sizeChart.overrides, config.variantId]);
   const unit = config.sizeChart.unit;
   const sizes = sizesFor(style);
   const setMeasure = (key: string, size: Size, raw: string) => {

@@ -86,7 +86,7 @@ export function buildTechPack(config: DesignConfig, meta: { slug: string; versio
     bom,
     decorations,
     sizeColumns: sizesFor(style).map((s) => sizeLabel(style, s)),
-    sizeChart: buildSizeChart(style, config.sizeChart.overrides),
+    sizeChart: buildSizeChart(style, config.sizeChart.overrides, config.variantId),
     checklist: EXPORT_CHECKLIST,
   };
 }

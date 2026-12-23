@@ -1,4 +1,4 @@
-import { SIZES, isOneSize, type GarmentStyle, type Size } from "./catalogue";
+import { SIZES, isOneSize, resolveShape, type GarmentStyle, type Size } from "./catalogue";
 
 export type SizeOverrides = Record<string, Partial<Record<Size, number>>>;
 
@@ -14,13 +14,26 @@ export function sizeLabel(style: GarmentStyle, size: Size): string {
 }
 
 /** Graded chart in cm: base size M plus grade steps, with any edited cells applied on top. */
-export function buildSizeChart(style: GarmentStyle, overrides: SizeOverrides = {}): SizeChartRow[] {
+/** A fit variant (e.g. boxy) moves the base measurements by the same amount it moves the garment shape. */
+function variantOffsetCm(style: GarmentStyle, variantId: string | null | undefined, key: string): number {
+  const v = resolveShape(style, variantId);
+  if (v.kind !== "top" || style.shape.kind !== "top") return 0;
+  const mm = (a: number, b: number) => (a - b) / 10;
+  const chest = mm(v.chestMm, style.shape.chestMm);
+  if (key === "chest" || key === "hem") return chest;
+  if (key === "shoulder") return Math.round(chest * 0.86 * 10) / 10;
+  if (key === "length") return mm(v.lengthMm, style.shape.lengthMm);
+  if (key === "sleeve") return mm(v.sleeveMm, style.shape.sleeveMm);
+  return 0;
+}
+
+export function buildSizeChart(style: GarmentStyle, overrides: SizeOverrides = {}, variantId?: string | null): SizeChartRow[] {
   const sizes = sizesFor(style);
   const mid = SIZES.indexOf("M");
   return style.measures.map((m) => {
     const values: Partial<Record<Size, number>> = {};
     for (const s of sizes) {
-      const graded = Math.round((m.baseCm + (SIZES.indexOf(s) - mid) * m.gradeCm) * 10) / 10;
+      const graded = Math.round((m.baseCm + variantOffsetCm(style, variantId, m.key) + (SIZES.indexOf(s) - mid) * m.gradeCm) * 10) / 10;
       values[s] = overrides[m.key]?.[s] ?? graded;
     }
     return { key: m.key, label: m.label, toleranceCm: m.toleranceCm, values };

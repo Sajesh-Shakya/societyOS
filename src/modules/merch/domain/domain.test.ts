@@ -170,7 +170,7 @@ describe("CSV escaping", () => {
 describe("pipeline", () => {
   const ctx: PipelineContext = {
     sampleFirst: true, hasQuote: true, quoteAccepted: true, hasSampleQcMedia: true, sampleQcApproved: true,
-    hasPreDispatchQcMedia: true, preDispatchQcApproved: true, depositRecorded: true, balanceRecorded: true, hasTracking: true,
+    hasPreDispatchQcMedia: true, preDispatchQcApproved: true, depositRecorded: true, balanceRecorded: true, hasTracking: true, hasOriginProof: true,
   };
   it("only moves one step forward and skips sample steps when not sample-first", () => {
     expect(nextStatus("quoted", true)).toBe("sample_in_progress");
@@ -184,6 +184,7 @@ describe("pipeline", () => {
     expect(transitionBlocker("sample_qc_uploaded", "bulk_deposit_paid", "admin", ctx)).toBeNull();
     expect(transitionBlocker("pre_dispatch_qc_uploaded", "shipped", "supplier", { ...ctx, balanceRecorded: false })).toMatch(/balance/);
     expect(transitionBlocker("pre_dispatch_qc_uploaded", "shipped", "supplier", { ...ctx, hasTracking: false })).toMatch(/tracking/);
+    expect(transitionBlocker("pre_dispatch_qc_uploaded", "shipped", "supplier", { ...ctx, hasOriginProof: false })).toMatch(/proof of origin/);
     expect(transitionBlocker("pre_dispatch_qc_uploaded", "shipped", "supplier", ctx)).toBeNull();
   });
 });
@@ -201,5 +202,9 @@ describe("colour and sizing", () => {
     expect(chest.values).toMatchObject({ XS: 54, M: 59, XL: 66, XXL: 66.5 });
     expect(cmToIn(59)).toBe(23.2);
     expect(Object.keys(buildSizeChart(CATALOGUE.beanie)[0].values)).toEqual(["M"]);
+    const tee = CATALOGUE["t-shirt"];
+    const m = (id: string) => Object.fromEntries(buildSizeChart(tee, {}, id).map((r) => [r.key, r.values.M]));
+    expect(m("regular")).toMatchObject({ chest: 54, length: 72, sleeve: 22 });
+    expect(m("boxy")).toMatchObject({ chest: 60, length: 67, sleeve: 24 });
   });
 });
