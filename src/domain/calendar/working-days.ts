@@ -85,6 +85,22 @@ export function workingDaysBetween(fromIso: string, toIso: string, cal: WorkingC
   return count * sign;
 }
 
+/**
+ * The working day `days` working days after `fromIso`. `fromIso` itself never counts, so a request
+ * sent on Monday with a 5 working day turnaround is due the following Monday.
+ */
+export function addWorkingDays(fromIso: string, days: number, cal: WorkingCalendar = NO_CLOSURES): string {
+  assertIso(fromIso);
+  if (!Number.isInteger(days) || days < 0) throw new RangeError(`days must be a non-negative integer: ${days}`);
+  let cursor = fromIso;
+  let remaining = days;
+  while (remaining > 0) {
+    cursor = addDays(cursor, 1);
+    if (isWorkingDay(cursor, cal)) remaining -= 1;
+  }
+  return cursor;
+}
+
 export interface CalendarLead {
   count: number;
   unit: "weeks" | "months";

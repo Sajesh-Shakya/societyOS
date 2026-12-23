@@ -1,0 +1,88 @@
+import "server-only";
+import { getProcess } from "@/domain/processes/registry";
+import { RequestInputSchema, type RequestInput } from "@/domain/processes/request";
+import type { ProcessDefinition } from "@/domain/processes/types";
+import type { Session } from "../db/session";
+import { isUuid, type Society } from "./workspace";
+
+/**
+ * Union requests a society is tracking. Every call uses the signed-in user's client, so RLS decides
+ * what they can read and write.
+ */
+export interface SavedRequest extends RequestInput {
+  id: string;
+  societyId: string;
+  process: ProcessDefinition;
+}
+
+const COLUMNS = "id, society_id, process_id, title, needed_by, status, submitted_on, reference, notes";
+
+const fail = (what: string, code?: string): never => {
+  throw new Error(`${what} (${code ?? "no row"})`);
+};
+
+/** Null for a row this version cannot read, e.g. a process that has since been removed. */
+export function toRequest(row: Record<string, unknown>): SavedRequest | null {
+  const parsed = RequestInputSchema.safeParse({
+    processId: row.process_id,
+    title: row.title,
+    neededBy: row.needed_by,
+    status: row.status,
+    submittedOn: row.submitted_on,
+    reference: row.reference,
+    notes: row.notes,
+  });
+  if (!parsed.success) return null;
+  const process = getProcess(parsed.data.processId);
+  if (!process) return null;
+  return { ...parsed.data, id: row.id as string, societyId: row.society_id as string, process };
+}
+
+const columns = (input: RequestInput) => ({
+  title: input.title,
+  needed_by: input.neededBy,
+  status: input.status,
+  submitted_on: input.submittedOn,
+  reference: input.reference,
+  notes: input.notes,
+});
+
+export async function listRequests({ db }: Session, societyId: string): Promise<SavedRequest[]> {
+  const { data, error } = await db.from("requests").select(COLUMNS).eq("society_id", societyId).order("created_at").limit(500);
+  if (error) fail("Could not list requests", error.code);
+  return (data ?? []).flatMap((row) => toRequest(row) ?? []);
+}
+
+export async function getRequest({ db }: Session, societyId: string, requestId: string): Promise<SavedRequest | null> {
+  if (!isUuid(societyId) || !isUuid(requestId)) return null;
+  const { data, error } = await db.from("requests").select(COLUMNS).eq("id", requestId).eq("society_id", societyId).maybeSingle();
+  if (error) fail("Could not load request", error.code);
+  return data ? toRequest(data) : null;
+}
+
+/** Null when the process belongs to another union. */
+export async function createRequest({ db, user }: Session, society: Society, input: RequestInput): Promise<string | null> {
+  if (getProcess(input.processId)?.universityId !== society.universityId) return null;
+  const { data, error } = await db
+    .from("requests")
+    .insert({ ...columns(input), society_id: society.id, process_id: input.processId, created_by: user.id })
+    .select("id")
+    .single();
+  if (error || !data) fail("Could not save request", error?.code);
+  return data!.id as string;
+}
+
+/** False when RLS let no row through: the request is gone or the user may not edit it. */
+export async function updateRequest({ db }: Session, societyId: string, requestId: string, input: RequestInput): Promise<boolean> {
+  if (!isUuid(requestId)) return false;
+  const { data, error } = await db.from("requests").update(columns(input)).eq("id", requestId).eq("society_id", societyId).select("id");
+  if (error) fail("Could not save request", error.code);
+  return (data ?? []).length === 1;
+}
+
+export async function deleteRequest({ db }: Session, societyId: string, requestId: string): Promise<boolean> {
+  if (!isUuid(requestId)) return false;
+  const { data, error } = await db.from("requests").delete().eq("id", requestId).eq("society_id", societyId).select("id");
+  if (error) fail("Could not delete request", error.code);
+  return (data ?? []).length === 1;
+}

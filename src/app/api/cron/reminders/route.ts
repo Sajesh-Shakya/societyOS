@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { env, todayIso } from "@/server/env";
 import { jsonError } from "@/server/http";
-import { runReminders } from "@/server/reminders";
+import { runReminders, runRequestReminders } from "@/server/reminders";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +17,10 @@ export async function GET(req: Request) {
   const given = req.headers.get("authorization") ?? "";
   if (!timingSafeEqual(digest(given), digest(`Bearer ${secret}`))) return jsonError(401, "Unauthorised.");
   try {
-    return NextResponse.json(await runReminders(todayIso()), { headers: { "Cache-Control": "no-store" } });
+    const today = todayIso();
+    const events = await runReminders(today);
+    const requests = await runRequestReminders(today);
+    return NextResponse.json({ ...events, requests }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("reminders failed:", error instanceof Error ? error.message : "unknown error");
     return jsonError(500, "Reminders failed.");

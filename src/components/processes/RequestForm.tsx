@@ -1,0 +1,110 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import type { FormState } from "@/app/app/actions";
+import { FormMessage } from "@/components/workspace/forms";
+import { REQUEST_STATUSES, REQUEST_STATUS_LABEL, type RequestStatus } from "@/domain/processes/request";
+import { PROCESS_AREA_LABEL, type ProcessArea } from "@/domain/processes/types";
+
+type Action = (prev: FormState, form: FormData) => Promise<FormState>;
+
+export interface ProcessOption {
+  id: string;
+  title: string;
+  area: ProcessArea;
+}
+
+export interface RequestFormValues {
+  processId: string;
+  title: string;
+  neededBy: string;
+  status: RequestStatus;
+  submittedOn: string;
+  reference: string;
+  notes: string;
+}
+
+/**
+ * Create or edit a tracked request. On create the committee picks the process; afterwards it is fixed,
+ * because the dates and guidance all follow from it.
+ */
+export function RequestForm({
+  action,
+  values,
+  processes,
+  readOnly = false,
+}: {
+  action: Action;
+  values: RequestFormValues;
+  /** Present when creating: the processes this society's union has. */
+  processes?: readonly ProcessOption[];
+  readOnly?: boolean;
+}) {
+  const [state, submit, pending] = useActionState(action, {});
+  const [status, setStatus] = useState<RequestStatus>(values.status);
+  const creating = processes !== undefined;
+  const areas = creating ? [...new Set(processes.map((p) => p.area))] : [];
+  return (
+    <form action={submit} className="space-y-4">
+      <fieldset disabled={readOnly} className="space-y-4">
+        <legend className="sr-only">Request details</legend>
+        {creating ? (
+          <div>
+            <label htmlFor="request-process" className="label">Process</label>
+            <select id="request-process" name="processId" className="field" defaultValue={values.processId} required>
+              {areas.map((area) => (
+                <optgroup key={area} label={PROCESS_AREA_LABEL[area]}>
+                  {processes.filter((p) => p.area === area).map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+                </optgroup>
+              ))}
+            </select>
+          </div>
+        ) : null}
+        <div>
+          <label htmlFor="request-title" className="label">What is it for?</label>
+          <input id="request-title" name="title" className="field" required maxLength={120} defaultValue={values.title} aria-describedby="request-title-hint" autoComplete="off" />
+          <p id="request-title-hint" className="mt-1 text-sm text-mute">A short name the committee will recognise, such as &quot;Room for the spring grading&quot;.</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="request-needed" className="label">Date you need it for</label>
+            <input id="request-needed" name="neededBy" type="date" className="field" defaultValue={values.neededBy} aria-describedby="request-needed-hint" />
+            <p id="request-needed-hint" className="mt-1 text-sm text-mute">Optional. Sets the submit-by date and reminders.</p>
+          </div>
+          {creating ? null : (
+            <div>
+              <label htmlFor="request-status" className="label">Status</label>
+              <select id="request-status" name="status" className="field" value={status} onChange={(e) => setStatus(e.target.value as RequestStatus)}>
+                {REQUEST_STATUSES.map((s) => <option key={s} value={s}>{REQUEST_STATUS_LABEL[s]}</option>)}
+              </select>
+            </div>
+          )}
+        </div>
+        {!creating && status !== "preparing" ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="request-submitted" className="label">Date a committee member submitted it</label>
+              <input id="request-submitted" name="submittedOn" type="date" className="field" required defaultValue={values.submittedOn} />
+            </div>
+            <div>
+              <label htmlFor="request-reference" className="label">Union reference</label>
+              <input id="request-reference" name="reference" className="field" maxLength={80} defaultValue={values.reference} aria-describedby="request-reference-hint" autoComplete="off" />
+              <p id="request-reference-hint" className="mt-1 text-sm text-mute">Optional. A ticket or proposal number.</p>
+            </div>
+          </div>
+        ) : null}
+        <div>
+          <label htmlFor="request-notes" className="label">Notes</label>
+          <textarea id="request-notes" name="notes" className="field min-h-28" maxLength={2000} defaultValue={values.notes} aria-describedby="request-notes-hint" />
+          <p id="request-notes-hint" className="mt-1 text-sm text-mute">Do not put student numbers, phone numbers or bank details here.</p>
+        </div>
+      </fieldset>
+      <FormMessage state={state} />
+      {readOnly ? null : (
+        <button type="submit" className="btn-primary" disabled={pending}>
+          {pending ? "Saving…" : creating ? "Track this request" : "Save changes"}
+        </button>
+      )}
+    </form>
+  );
+}

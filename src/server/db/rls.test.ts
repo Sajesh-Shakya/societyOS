@@ -230,7 +230,7 @@ describe("tenant isolation", () => {
   });
 
   it("keeps service tables closed to signed-in users", async () => {
-    for (const table of ["reminder_log", "email_outbox", "rate_limits", "ai_telemetry"]) {
+    for (const table of ["reminder_log", "request_reminder_log", "email_outbox", "rate_limits", "ai_telemetry"]) {
       await expect(count(ALICE, table)).rejects.toThrow(/permission denied/);
     }
     await expect(as(ALICE, "select public.take_rate_limit('k', 60, 1)")).rejects.toThrow(/permission denied/);
@@ -284,6 +284,93 @@ describe("roles", () => {
     await db.query("delete from public.societies where id = $1", [societyB]);
     await db.exec("reset role");
     const left = await db.query<{ n: number }>("select count(*)::int as n from public.events where id = $1", [eventB]);
+    await db.exec("rollback");
+    expect(left.rows[0].n).toBe(0);
+  });
+});
+
+describe("requests", () => {
+  const insertRequest = (societyId: string, userId: string, processId = "imperial.room-booking") =>
+    `insert into public.requests (society_id, process_id, title, created_by)
+     values ('${societyId}', '${processId}', 'Room for training', '${userId}') returning id`;
+  let requestA: string;
+  let requestB: string;
+
+  beforeAll(async () => {
+    requestA = (await write<{ id: string }>(ALICE, insertRequest(societyA, ALICE))).rows[0].id;
+    requestB = (await write<{ id: string }>(BOB, insertRequest(societyB, BOB))).rows[0].id;
+  });
+
+  it("shows each society only its own requests and anonymous visitors none", async () => {
+    expect(await count(ALICE, "requests")).toBe(1);
+    expect(await count(BOB, "requests")).toBe(1);
+    expect(await count(DAN, "requests")).toBe(0);
+    expect((await as(ALICE, "select id from public.requests where id = $1", [requestB])).rows).toHaveLength(0);
+    await expect(count("anon", "requests")).rejects.toThrow(/permission denied/);
+    await expect(as("anon", insertRequest(societyA, ALICE))).rejects.toThrow(/permission denied/);
+  });
+
+  it("blocks writes into another society", async () => {
+    await expect(as(ALICE, insertRequest(societyB, ALICE))).rejects.toThrow(/row-level security/);
+    await expect(as(DAN, insertRequest(societyA, DAN))).rejects.toThrow(/row-level security/);
+    expect((await as(ALICE, "update public.requests set title = 'Hacked' where id = $1", [requestB])).affectedRows).toBe(0);
+    expect((await as(ALICE, "delete from public.requests where id = $1", [requestB])).affectedRows).toBe(0);
+  });
+
+  it("lets owners and committee create, edit and delete, and keeps viewers read-only", async () => {
+    await expect(as(CARA, insertRequest(societyA, CARA))).resolves.toBeTruthy();
+    expect((await as(CARA, "update public.requests set title = 'Renamed' where id = $1", [requestA])).affectedRows).toBe(1);
+    expect((await as(CARA, "delete from public.requests where id = $1", [requestA])).affectedRows).toBe(1);
+    expect(await count(VIC, "requests")).toBe(1);
+    await expect(as(VIC, insertRequest(societyA, VIC))).rejects.toThrow(/row-level security/);
+    expect((await as(VIC, "update public.requests set title = 'x' where id = $1", [requestA])).affectedRows).toBe(0);
+    expect((await as(VIC, "delete from public.requests where id = $1", [requestA])).affectedRows).toBe(0);
+  });
+
+  it("stops authors recording someone else as the creator", async () => {
+    await expect(as(CARA, insertRequest(societyA, ALICE))).rejects.toThrow(/row-level security/);
+  });
+
+  it("does not let anyone move a request to another society or process", async () => {
+    await expect(as(ALICE, "update public.requests set society_id = $1 where id = $2", [societyB, requestA])).rejects.toThrow(/permission denied/);
+    await expect(as(ALICE, "update public.requests set process_id = 'imperial.refund' where id = $1", [requestA])).rejects.toThrow(/permission denied/);
+    await expect(as(ALICE, "update public.requests set created_by = $1 where id = $2", [BOB, requestA])).rejects.toThrow(/permission denied/);
+    await expect(as("service", "update public.requests set society_id = $1 where id = $2", [societyB, requestA])).rejects.toThrow(/immutable/);
+    await expect(as("service", "update public.requests set process_id = 'imperial.refund' where id = $1", [requestA])).rejects.toThrow(/immutable/);
+  });
+
+  it("only accepts a process from the society's own union", async () => {
+    await expect(as(ALICE, insertRequest(societyA, ALICE, "exeter.room-booking"))).rejects.toThrow(/society's union/);
+    await expect(as(ALICE, insertRequest(societyA, ALICE, "imperial.Room Booking"))).rejects.toThrow(/check constraint/);
+  });
+
+  it("requires a submitted date exactly when the request has been submitted", async () => {
+    const set = (sql: string) => as(ALICE, `update public.requests set ${sql} where id = $1`, [requestA]);
+    await expect(set("status = 'submitted'")).rejects.toThrow(/requests_submitted_has_date/);
+    await expect(set("submitted_on = '2027-03-01'")).rejects.toThrow(/requests_submitted_has_date/);
+    expect((await set("status = 'submitted', submitted_on = '2027-03-01'")).affectedRows).toBe(1);
+    await expect(set("status = 'sent', submitted_on = '2027-03-01'")).rejects.toThrow(/check constraint/);
+  });
+
+  it("enforces the length limits", async () => {
+    const set = (column: string, length: number) =>
+      as(ALICE, `update public.requests set ${column} = repeat('x', ${length}) where id = $1`, [requestA]);
+    expect((await set("title", 120)).affectedRows).toBe(1);
+    await expect(set("title", 121)).rejects.toThrow(/check constraint/);
+    await expect(set("title", 0)).rejects.toThrow(/check constraint/);
+    await expect(set("reference", 81)).rejects.toThrow(/check constraint/);
+    expect((await set("notes", 2000)).affectedRows).toBe(1);
+    await expect(set("notes", 2001)).rejects.toThrow(/check constraint/);
+  });
+
+  it("removes a society's requests and their reminder log with the society", async () => {
+    await db.exec("begin");
+    await db.query("insert into public.request_reminder_log (request_id, stage, due_date) values ($1, '3d', '2027-03-01')", [requestB]);
+    await db.query("delete from public.societies where id = $1", [societyB]);
+    const left = await db.query<{ n: number }>(
+      "select (select count(*) from public.requests where id = $1)::int + (select count(*) from public.request_reminder_log)::int as n",
+      [requestB],
+    );
     await db.exec("rollback");
     expect(left.rows[0].n).toBe(0);
   });

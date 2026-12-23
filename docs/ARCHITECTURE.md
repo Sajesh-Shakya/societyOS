@@ -138,7 +138,22 @@ unique key).
   views can be added without changing the events schema.
 - **Billing** — `societies.plan` (`free` / `pro`) exists and is not enforced.
 
-## 8. Trade-offs taken
+## 8. Union processes and tracked requests
+
+`src/domain/processes` is a second pure registry beside the rulebooks. A `ProcessDefinition` is one union
+process (room booking, refund, sponsorship agreement): where it is submitted, who submits, the published
+lead and response times, steps, watch-outs and sources. `KeyDate` holds the dates the union publishes for
+the year. Both are constants; nothing in them comes from a model or a user.
+
+A society tracks an instance of a process as a row in `requests` (process id, title, needed-by date,
+status, submitted date, reference, notes). `trackRequest()` derives the rest on every render: the
+submit-by date, the date an answer is due, and a state (`on-track`, `due-soon`, `late`, `waiting`,
+`chase`, `act`, `done`). None of that is stored. The daily cron calls `runRequestReminders()`, which
+claims a row in `request_reminder_log` per request, stage and date before it emails owners and committee.
+
+Society OS never submits. Links out are repository constants, and the pages say who presses submit.
+
+## 9. Trade-offs taken
 
 - Demo plans are immutable server-side; anonymous edits live in `localStorage`. This avoids any public
   write path.
