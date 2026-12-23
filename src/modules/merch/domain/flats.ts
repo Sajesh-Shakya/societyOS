@@ -67,7 +67,10 @@ function topGeometry(s: TopShape) {
   const B: Pt = [T[0] + perp[0] * cw, T[1] + perp[1] * cw];
   const hasHem = s.hem !== "plain";
   const hemTop = s.lengthMm - (hasHem ? RIB : 0);
-  return { w, nw, frontNeck, dir, S, A, T, B, hasCuff, hasHem, hemTop, short };
+  // Distance down the sleeve at which a body band at height y starts: where that height meets the armhole seam.
+  const aA = (A[0] - S[0]) * dir[0] + (A[1] - S[1]) * dir[1];
+  const sleeveT = (y: number) => (y < A[1] ? (aA * (y - S[1])) / (A[1] - S[1]) : aA + y - A[1]);
+  return { w, nw, frontNeck, dir, S, A, T, B, hasCuff, hasHem, hemTop, short, sleeveT };
 }
 
 function topFrontBack(s: TopShape, view: "front" | "back", layout: GarmentLayout | null): FlatPart[] {
@@ -98,9 +101,7 @@ function topFrontBack(s: TopShape, view: "front" | "back", layout: GarmentLayout
       // Square across the sleeve: the point level with t on the armhole seam (S to A) or the underarm edge (A to B).
       const along = (p: Pt) => (p[0] - S[0]) * dir[0] + (p[1] - S[1]) * dir[1];
       const aA = along(A);
-      // The band starts where the body band of the same position meets the armhole seam.
-      const tOf = (y: number) => (y < A[1] ? (aA * (y - S[1])) / (A[1] - S[1]) : aA + y - A[1]);
-      const t0 = Math.max(0, tOf(b.y0)), t1 = Math.min(len, tOf(b.y1));
+      const t0 = Math.max(0, g.sleeveT(b.y0)), t1 = Math.min(len, g.sleeveT(b.y1));
       const under = (t: number): Pt => {
         const [from, to, u] = t < aA ? [S, A, t / aA] : [A, B, Math.min(1, (t - aA) / (along(B) - aA))];
         return [from[0] + (to[0] - from[0]) * u, from[1] + (to[1] - from[1]) * u];
@@ -194,7 +195,7 @@ function topSide(s: TopShape, layout: GarmentLayout | null): FlatPart[] {
   const top = 38;
   parts.push(fill("sleeves", poly([[-88, top], [88, top], [cw, top + sleeveLen], [-cw, top + sleeveLen]])));
   for (const b of layout?.bands ?? []) {
-    const t0 = Math.max(0, b.y0 - g.S[1]), t1 = Math.min(sleeveLen, b.y1 - g.S[1]);
+    const t0 = Math.max(0, g.sleeveT(b.y0)), t1 = Math.min(sleeveLen, g.sleeveT(b.y1));
     const hw = (t: number) => 88 + ((cw - 88) * t) / sleeveLen;
     if (b.on !== "body" && !g.short && t1 > t0) parts.push(fill(b.panel, poly([[-hw(t0), top + t0], [hw(t0), top + t0], [hw(t1), top + t1], [-hw(t1), top + t1]])));
   }
