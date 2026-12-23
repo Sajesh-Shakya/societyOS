@@ -28,6 +28,8 @@ describe("heuristic extraction", () => {
     expect(findDate("on 05/03/27", TODAY)).toBe("2027-03-05");
     expect(findDate("on 31 February 2027", TODAY)).toBeNull();
     expect(findDate("sometime next term", TODAY)).toBeNull();
+    expect(findDate("20 Marching Band members will perform on 2027-06-12", TODAY)).toBe("2027-06-12");
+    expect(findDate("on 3 Sept 2027", TODAY)).toBe("2027-09-03");
     expect(findDate("Ball on 6 March 2027. Pay deposits by 2027-01-15.", TODAY)).toBe("2027-03-06");
   });
 

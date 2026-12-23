@@ -52,14 +52,14 @@ export function findDate(text: string, today: string): string | null {
   const candidates: Array<{ index: number; date: string | null }> = [];
   const explicit = text.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
   if (explicit) candidates.push({ index: explicit.index ?? 0, date: isIsoDate(explicit[0]) ? explicit[0] : null });
-  const dayFirst = text.match(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?(?: of)? (${MONTH_RE})[a-z]*\\.?,?(?: (\\d{4}))?`, "i"));
+  const dayFirst = text.match(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?(?: of)? (${MONTH_RE}|sept)\\b\\.?,?(?: (\\d{4}))?`, "i"));
   if (dayFirst) {
     candidates.push({
       index: dayFirst.index ?? 0,
       date: resolve(Number(dayFirst[1]), monthNumber(dayFirst[2]), dayFirst[3] ? Number(dayFirst[3]) : undefined),
     });
   }
-  const monthFirst = text.match(new RegExp(`\\b(${MONTH_RE})[a-z]*\\.? (\\d{1,2})(?!\\d)(?:st|nd|rd|th)?,?(?: (\\d{4}))?`, "i"));
+  const monthFirst = text.match(new RegExp(`\\b(${MONTH_RE}|sept)\\b\\.? (\\d{1,2})(?!\\d)(?:st|nd|rd|th)?,?(?: (\\d{4}))?`, "i"));
   if (monthFirst) {
     candidates.push({
       index: monthFirst.index ?? 0,
