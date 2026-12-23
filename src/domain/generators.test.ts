@@ -65,6 +65,26 @@ describe("heuristic spend", () => {
   it("reads every amount joined by plus", () => {
     expect(costs("Venue hire £300 plus catering £400 for 60 people")).toEqual([300, 400]);
   });
+
+  it("keeps the stated total as the estimate when the items add up to less", () => {
+    expect(heuristicExtract("Budget of £2000: venue £800, catering £700", "describe", "2026-01-05").estimatedSpendGbp).toBe(2000);
+  });
+
+  it("reads a range whose ends use different units", () => {
+    expect(costs("Venue £350 to £1k")).toEqual([1000]);
+    expect(costs("Venue £1-2k")).toEqual([2000]);
+  });
+
+  it("reads every amount in a clause", () => {
+    expect(costs("Venue £650 with catering £100–£200")).toEqual([650, 200]);
+    expect(costs("Venue budget £450, catering £100")).toEqual([450, 100]);
+  });
+
+  it("keeps the wording before a colon with its amount", () => {
+    expect(findBudgetItems("Catering per person: £20")[0]).toMatchObject({ kind: "expense", basis: "per_head", amountGbp: 20 });
+    expect(findBudgetItems("Tickets: £12")[0]).toMatchObject({ kind: "income", isTicket: true, amountGbp: 12 });
+    expect(findBudgetItems("Tickets £12 each with venue £300")).toMatchObject([{ kind: "income", amountGbp: 12 }, { kind: "expense", amountGbp: 300 }]);
+  });
 });
 
 describe("heuristic extraction", () => {
