@@ -1,0 +1,335 @@
+{
+  "checkedOn": "2026-12-23",
+  "sources": [
+    {
+      "title": "eActivities training: Elections and AGM",
+      "url": "https://eactivities.union.ic.ac.uk/training/articles/144",
+      "hash": "2193d109f3eaaf97"
+    },
+    {
+      "title": "eActivities training: Suitable VAT evidence",
+      "url": "https://eactivities.union.ic.ac.uk/training/articles/18",
+      "hash": "381ec77768ebbb52"
+    },
+    {
+      "title": "eActivities training: Event budget approval process",
+      "url": "https://eactivities.union.ic.ac.uk/training/articles/224",
+      "hash": "9793ea3bc2afdef6"
+    },
+    {
+      "title": "eActivities training: Requesting a new supplier",
+      "url": "https://eactivities.union.ic.ac.uk/training/articles/231",
+      "hash": "a3c764eac866d021"
+    },
+    {
+      "title": "eActivities training: Purchase Orders",
+      "url": "https://eactivities.union.ic.ac.uk/training/articles/363",
+      "hash": "fc32b248f409bca5"
+    },
+    {
+      "title": "eActivities training: Claims",
+      "url": "https://eactivities.union.ic.ac.uk/training/articles/365",
+      "hash": "44f500f3f95348c8"
+    },
+    {
+      "title": "eActivities training: Paying by Union credit card",
+      "url": "https://eactivities.union.ic.ac.uk/training/articles/366",
+      "hash": "38a7f23e6da8082f"
+    },
+    {
+      "title": "eActivities training: Sales invoices",
+      "url": "https://eactivities.union.ic.ac.uk/training/articles/367",
+      "hash": "deeb85721679da71"
+    },
+    {
+      "title": "ICU knowledge base: Having food at events",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000532116-having-food-at-events",
+      "hash": "27ffc5ca8c1c8671"
+    },
+    {
+      "title": "ICU knowledge base: Alcohol guidelines",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000532117-alcohol-guidelines",
+      "hash": "84bb416f71a0a336"
+    },
+    {
+      "title": "ICU knowledge base: How to submit a room booking request",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000532135-how-to-submit-a-room-booking-request",
+      "hash": "b08a1a3779b23020"
+    },
+    {
+      "title": "ICU knowledge base: Resignations",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000532487-resignations",
+      "hash": "dd12c6708d5952a5"
+    },
+    {
+      "title": "ICU knowledge base: Co-opting",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000532488-co-opting",
+      "hash": "19285612132d9a78"
+    },
+    {
+      "title": "ICU knowledge base: Email account management",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000532489-email-account-management",
+      "hash": "f8953f8b9fa59390"
+    },
+    {
+      "title": "ICU knowledge base: Autumn online elections",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000532491-autumn-online-elections",
+      "hash": "92f9794d45fb0d00"
+    },
+    {
+      "title": "ICU knowledge base: Handover",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000532492-handover",
+      "hash": "a8866e9a83b33107"
+    },
+    {
+      "title": "ICU knowledge base: Space access request",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000532496-space-access-request",
+      "hash": "8011415e90e39b5e"
+    },
+    {
+      "title": "ICU knowledge base: Refunds",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000532497-refunds",
+      "hash": "05fe4ba4c95c13ec"
+    },
+    {
+      "title": "ICU knowledge base: Equipment hire process",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000532498-equipment-hire-process",
+      "hash": "4f6e67c31ce531e4"
+    },
+    {
+      "title": "ICU knowledge base: Equipment hire: PDQ",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000532500-equipment-hire-pdq",
+      "hash": "57757bc725c9f218"
+    },
+    {
+      "title": "ICU knowledge base: Speaker events process",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000532647-speaker-events-process",
+      "hash": "84cc2e1531908285"
+    },
+    {
+      "title": "ICU knowledge base: Committee newsletter",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000532687-committee-newsletter",
+      "hash": "370cb1711d1a41b5"
+    },
+    {
+      "title": "ICU knowledge base: Activities Development Fund",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000533687-activities-development-fund",
+      "hash": "441da83a1aa4a209"
+    },
+    {
+      "title": "ICU knowledge base: Trips Fund",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000533688-trips-fund",
+      "hash": "16f667df1f277ae7"
+    },
+    {
+      "title": "ICU knowledge base: Harlington Fund",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000533690-harlington-fund",
+      "hash": "c1385782a7abe2df"
+    },
+    {
+      "title": "ICU knowledge base: Incubator milestones",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000534555-incubator-milestones",
+      "hash": "873e118ec436618b"
+    },
+    {
+      "title": "ICU knowledge base: Minibus hire process",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000548271-minibus-hire-process",
+      "hash": "38030e94072347fd"
+    },
+    {
+      "title": "ICU knowledge base: Minibus fees, fines & cancellations",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000548272-minibus-fees-fines-cancellations",
+      "hash": "a61210f9aa32e24a"
+    },
+    {
+      "title": "ICU knowledge base: Becoming a driver",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000548273-becoming-a-driver",
+      "hash": "bad3ee2a3c07cae7"
+    },
+    {
+      "title": "ICU knowledge base: Committee structure change request",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000549336-committee-structure-change-request",
+      "hash": "0914f0bc9cd6addd"
+    },
+    {
+      "title": "ICU knowledge base: Frozen accounts",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000549338-frozen-accounts",
+      "hash": "dc0896afd4f0e8b4"
+    },
+    {
+      "title": "ICU knowledge base: Movie nights & film screenings",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000549730-movie-nights-film-screenings",
+      "hash": "640059191ab4ddaa"
+    },
+    {
+      "title": "ICU knowledge base: Selling tickets for your event",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000549731-how-to-selling-tickets-for-your-event",
+      "hash": "15717313736702ec"
+    },
+    {
+      "title": "ICU knowledge base: Reporting an incident",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000555075-reporting-an-incident",
+      "hash": "273ada92103eb665"
+    },
+    {
+      "title": "ICU knowledge base: Club & society risk ratings",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000556302-club-society-risk-ratings",
+      "hash": "b85bbc8fc93841e4"
+    },
+    {
+      "title": "ICU knowledge base: Core activity risk assessments",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000556335-core-activity-risk-assessments",
+      "hash": "a5bbafd280dadd87"
+    },
+    {
+      "title": "ICU knowledge base: How to: risk assessment guide",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000556384-how-to-risk-assessment-guide",
+      "hash": "27847a5741131846"
+    },
+    {
+      "title": "ICU knowledge base: Control measures top tips",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000556385-control-measures-top-tips",
+      "hash": "187c065a63fbd7a9"
+    },
+    {
+      "title": "ICU knowledge base: Insurance",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000556391-insurance",
+      "hash": "c9a54b99acbe08f9"
+    },
+    {
+      "title": "ICU knowledge base: How to register a coach or instructor",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000557624-coaches-instructors-how-to-register-a-coach-or-instructor",
+      "hash": "fcb85bfa0d9cb1f9"
+    },
+    {
+      "title": "ICU knowledge base: Coaches & instructors FAQ",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000557626-coaches-instructors-frequently-asked-questions",
+      "hash": "5a558c2cf9b80756"
+    },
+    {
+      "title": "ICU knowledge base: Sponsorships FAQ",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000559378-sponsorships-faq",
+      "hash": "d414b8b5dcd75133"
+    },
+    {
+      "title": "ICU knowledge base: Sponsorship step by step",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000559384-sponsorship-step-by-step",
+      "hash": "e829566415404ce5"
+    },
+    {
+      "title": "ICU knowledge base: Expanding Reach Fund",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000562510-expanding-reach-fund",
+      "hash": "8234ab79c39fbaf5"
+    },
+    {
+      "title": "ICU knowledge base: Foreign Influence Registration Scheme",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000564737-foreign-influence-registration-scheme",
+      "hash": "394cb24068131e8d"
+    },
+    {
+      "title": "ICU knowledge base: Speaker events: who can I invite",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000566962-speaker-events-who-can-i-invite",
+      "hash": "0b977601018fc635"
+    },
+    {
+      "title": "ICU knowledge base: Creating a SUMS/shop product",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000577864-creating-a-sums-shop-product",
+      "hash": "2d62ce323dc59ecc"
+    },
+    {
+      "title": "ICU knowledge base: Annual budgeting 26-27",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000579011-annual-budgeting-26-27",
+      "hash": "52bd8490a2a8e2f3"
+    },
+    {
+      "title": "ICU knowledge base: Drinks tokens: what you need to know",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000585987-drinks-tokens-what-you-need-to-know",
+      "hash": "880b9230f49bf188"
+    },
+    {
+      "title": "ICU knowledge base: Committee training 2026-27",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000588523-committee-training-2026-27",
+      "hash": "d65c0069f751cca7"
+    },
+    {
+      "title": "ICU knowledge base: Finances FAQ",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000589719-finances-faq",
+      "hash": "255d1638eac833c5"
+    },
+    {
+      "title": "ICU knowledge base: Key financial processes",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000590031-key-financial-processes",
+      "hash": "d6692ed2b2cb2f43"
+    },
+    {
+      "title": "ICU knowledge base: Event budgets (& FAQ)",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000590033-event-budgets-faq-",
+      "hash": "4d6b7bf8ff6cc1b2"
+    },
+    {
+      "title": "ICU knowledge base: Fundraising: how to",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000590036-fundraising-how-to",
+      "hash": "50107683baa463c2"
+    },
+    {
+      "title": "ICU knowledge base: Fundraising FAQ",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000590037-fundraising-faq",
+      "hash": "2413a7635f3b674c"
+    },
+    {
+      "title": "ICU knowledge base: Club & society constitutions",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000590242-club-society-constitutions",
+      "hash": "1f1b350e766cfaae"
+    },
+    {
+      "title": "ICU knowledge base: Planning a boat party",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000591311-planning-a-boat-party",
+      "hash": "ff6aea25d801bf35"
+    },
+    {
+      "title": "ICU knowledge base: Booking Union venues for your event",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000591319-booking-union-venues-for-your-event",
+      "hash": "933a1029ac57f011"
+    },
+    {
+      "title": "ICU knowledge base: Stewards",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000591334-stewards",
+      "hash": "6cc9c89ccb45dd91"
+    },
+    {
+      "title": "ICU knowledge base: How to organise pub crawls that are safe and responsible",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000591339-how-to-organise-pub-crawls-that-are-safe-and-responsible",
+      "hash": "f3478d311f810afc"
+    },
+    {
+      "title": "ICU knowledge base: How to put on a student production",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000591344-how-to-put-on-a-student-production",
+      "hash": "7d1cfc39f0a46d1b"
+    },
+    {
+      "title": "ICU knowledge base: Activities Team commitment",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000593934-activities-team-commitment",
+      "hash": "082e1824e80f1990"
+    },
+    {
+      "title": "ICU knowledge base: Start Something New",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000594729-start-something-new-supporting-your-new-idea",
+      "hash": "40a8f6f0547a6650"
+    },
+    {
+      "title": "ICU knowledge base: Submitted your idea: what's next?",
+      "url": "https://imperialcollegeunion.freshdesk.com/support/solutions/articles/101000594731-submitted-your-idea-what-s-next-",
+      "hash": "4357f989ff4ca221"
+    },
+    {
+      "title": "ICU: Committee Admin Form 2026-27",
+      "url": "https://www.cognitoforms.com/ICUActivities/COMMITTEEADMINFORM202627",
+      "hash": "96ff7c8f9526e49f"
+    },
+    {
+      "title": "ICU: Events & trips",
+      "url": "https://www.imperialcollegeunion.org/activities/events-trips",
+      "hash": "f6ecc2a4cee9f9b8"
+    }
+  ]
+}
