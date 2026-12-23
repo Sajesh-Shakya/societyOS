@@ -37,6 +37,12 @@ describe("contact redaction", () => {
     }
   });
 
+  it("keeps a meeting ID attendees need", () => {
+    const text = "Zoom meeting ID: 123 4567 8901, passcode 482913";
+    expect(redactContacts(text)).toBe(text);
+    expect(redactContacts("Booking contact 447700900123")).not.toMatch(/900123/);
+  });
+
   it("leaves dates, times, prices and headcounts alone", () => {
     for (const text of [
       "2027-03-14 19:00 at the Union Bar",
@@ -64,6 +70,37 @@ describe("heuristic spend", () => {
 
   it("reads every amount joined by plus", () => {
     expect(costs("Venue hire £300 plus catering £400 for 60 people")).toEqual([300, 400]);
+  });
+
+  it("keeps the stated total as the estimate when the items add up to less", () => {
+    expect(heuristicExtract("Budget of £2000: venue £800, catering £700", "describe", "2026-01-05").estimatedSpendGbp).toBe(2000);
+  });
+
+  it("reads a range whose ends use different units", () => {
+    expect(costs("Venue £350 to £1k")).toEqual([1000]);
+    expect(costs("Venue £1-2k")).toEqual([2000]);
+  });
+
+  it("reads every amount in a clause", () => {
+    expect(costs("Venue £650 with catering £100–£200")).toEqual([650, 200]);
+    expect(costs("Venue budget £450, catering £100")).toEqual([450, 100]);
+  });
+
+  it("does not double count a named total or an included part", () => {
+    expect(costs("Event budget £450, venue £300, catering £150")).toEqual([300, 150]);
+    expect(costs("Venue £450 including a £100 deposit")).toEqual([450]);
+    expect(costs("Venue £450 with catering £120 including drinks")).toEqual([450, 120]);
+    expect(costs("Venue £450 including AV (£100)")).toEqual([450]);
+    expect(findBudgetItems("Catering £20 (per person) with room hire £300")).toMatchObject([{ basis: "per_head", amountGbp: 20 }, { basis: "fixed", amountGbp: 300 }]);
+    expect(findBudgetItems("Room hire £300 (per person catering charge: £20)")).toMatchObject([{ basis: "fixed", amountGbp: 300 }, { basis: "per_head", amountGbp: 20 }]);
+    expect(findBudgetItems("Catering £20 per person (tickets: £30)")).toMatchObject([{ kind: "expense", basis: "per_head", amountGbp: 20 }, { kind: "income", amountGbp: 30, isTicket: true }]);
+    expect(findBudgetItems("£12 each for tickets: venue £300")).toMatchObject([{ kind: "income", amountGbp: 12, isTicket: true }, { kind: "expense", amountGbp: 300 }]);
+  });
+
+  it("keeps the wording before a colon with its amount", () => {
+    expect(findBudgetItems("Catering per person: £20")[0]).toMatchObject({ kind: "expense", basis: "per_head", amountGbp: 20 });
+    expect(findBudgetItems("Tickets: £12")[0]).toMatchObject({ kind: "income", isTicket: true, amountGbp: 12 });
+    expect(findBudgetItems("Tickets £12 each with venue £300")).toMatchObject([{ kind: "income", amountGbp: 12 }, { kind: "expense", amountGbp: 300 }]);
   });
 });
 
