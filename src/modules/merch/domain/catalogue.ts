@@ -329,7 +329,7 @@ export interface GarmentLayout {
   /** Contrast side panels from underarm to hem. */
   sides: boolean;
 }
-export const SLEEVE_BAND_OFFSET_MM = 70;
+export const SLEEVE_BAND_OFFSET_MM = 30;
 
 const band = (panel: PanelId, y0: number, y1: number, on: LayoutBand["on"] = "both"): LayoutBand => ({ panel, y0, y1, on });
 const LAYOUTS: GarmentLayout[] = [

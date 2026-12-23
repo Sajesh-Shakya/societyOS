@@ -453,7 +453,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                         <td className="py-1 pr-1"><input aria-label={`Name ${i + 1}`} className={cx(input, "min-h-[40px]")} value={r.name} maxLength={24} onFocus={() => setPreviewRow(i)} onChange={(e) => patchRow(i, { name: e.target.value })} /></td>
                         <td className="py-1 pr-1"><input aria-label={`Number ${i + 1}`} className={cx(input, "min-h-[40px] w-16")} value={r.number} maxLength={4} onFocus={() => setPreviewRow(i)} onChange={(e) => patchRow(i, { number: e.target.value })} /></td>
                         <td className="py-1 pr-1">
-                          <select aria-label={`Size ${i + 1}`} className={cx(input, "min-h-[40px] w-20")} value={r.size} disabled={isOneSize(style)} onChange={(e) => patchRow(i, { size: e.target.value as Size })}>
+                          <select aria-label={`Size ${i + 1}`} className={cx(input, "min-h-[40px] w-[76px] px-2")} value={r.size} disabled={isOneSize(style)} onChange={(e) => patchRow(i, { size: e.target.value as Size })}>
                             {(isOneSize(style) ? (["M"] as const) : SIZES).map((s) => <option key={s} value={s}>{sizeLabel(style, s)}</option>)}
                           </select>
                         </td>

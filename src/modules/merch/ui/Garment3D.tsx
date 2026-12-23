@@ -413,13 +413,16 @@ function Scene({ config, view, artwork, drag }: Garment3DProps) {
 }
 
 export default function Garment3D(props: Garment3DProps) {
+  // Unmounting the canvas (switching to the 2D flat) also loses the context; only a loss while shown is a failure.
+  const shown = useRef(true);
+  useEffect(() => { shown.current = true; return () => { shown.current = false; }; }, []);
   return (
     <Canvas
       dpr={[1, 2]}
       frameloop="demand"
       camera={{ fov: 30, position: CAMERA.front, near: 0.1, far: 10 }}
       gl={{ antialias: true, powerPreference: "low-power" }}
-      onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", () => props.onLost?.(), { once: true })}
+      onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", () => { if (shown.current) props.onLost?.(); }, { once: true })}
       aria-label="3D garment preview. Drag to rotate."
       style={{ touchAction: "pan-y" }}
     >
