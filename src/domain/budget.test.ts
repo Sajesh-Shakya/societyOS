@@ -45,6 +45,12 @@ describe("summariseBudget", () => {
     expect(summariseBudget(ball, 100, 0).breakEvenHeadcount).toBeNull();
   });
 
+  it("returns null when every attendee loses money and nothing offsets it", () => {
+    const items = [{ kind: "expense" as const, basis: "per_head" as const, label: "Snack", amountGbp: 0.1, isTicket: false }];
+    expect(summariseBudget(items, 3).net).toBe(-0.3);
+    expect(summariseBudget(items, 3).breakEvenHeadcount).toBeNull();
+  });
+
   it("returns 0 when other income already covers fixed costs", () => {
     expect(summariseBudget([item("expense", "fixed", 100), item("income", "fixed", 100)], 10).breakEvenHeadcount).toBe(0);
     expect(summariseBudget([], 10)).toMatchObject({ income: 0, expenses: 0, net: 0, breakEvenHeadcount: 0 });

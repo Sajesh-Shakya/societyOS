@@ -284,6 +284,23 @@ describe("University of Exeter Students' Guild", () => {
   });
 });
 
+describe("input guards", () => {
+  it("throws on a non-finite or negative spend instead of reporting nothing required", () => {
+    expect(() => evaluate(imperial(), { today: TODAY, spendGbp: Number.NaN })).toThrow(RangeError);
+    expect(() => evaluate(imperial(), { today: TODAY, spendGbp: -1 })).toThrow(RangeError);
+  });
+
+  it("throws when today is not an ISO date", () => {
+    expect(() => evaluate(imperial(), { today: "23/12/2026" })).toThrow(RangeError);
+  });
+
+  it("skips the winter closure at the end of 2028", () => {
+    const due = req(imperial({ eventDate: "2028-12-29", needsRoomBooking: true }), "imperial.room-booking")?.dueDate;
+    expect(due).toBe(subtractWorkingDays("2028-12-29", IMPERIAL.roomBookingLeadDays, getRulebook("imperial")!.calendar));
+    expect(due! < "2028-12-22").toBe(true);
+  });
+});
+
 describe("readiness status", () => {
   const facts = imperial({ isOffCampus: true }); // due 2027-02-19
   const at = (today: string, statuses = {}) => evaluate(facts, { today, statuses }).status;

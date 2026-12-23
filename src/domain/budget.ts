@@ -46,7 +46,8 @@ export function summariseBudget(items: readonly BudgetItem[], headcount: number,
   const margin = roundGbp(ticketPrice + perHeadIncome - perHeadCost);
   const gap = roundGbp(fixedCosts - fixedIncome);
   let breakEvenHeadcount: number | null;
-  if (gap <= 0) breakEvenHeadcount = 0;
+  // With a loss on every attendee, more people only deepen it: break-even exists only at zero.
+  if (gap <= 0) breakEvenHeadcount = margin < 0 && gap === 0 ? null : 0;
   else if (margin <= 0) breakEvenHeadcount = null;
   else breakEvenHeadcount = Math.ceil(gap / margin - 1e-9);
 

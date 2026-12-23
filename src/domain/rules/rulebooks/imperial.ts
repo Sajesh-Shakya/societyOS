@@ -186,6 +186,7 @@ export const imperialRulebook: Rulebook = {
     closures: [
       { from: "2026-12-24", to: "2027-01-01", label: "College winter closure" },
       { from: "2027-12-24", to: "2028-01-03", label: "College winter closure" },
+      { from: "2028-12-22", to: "2029-01-01", label: "College winter closure" },
     ],
   },
   systems: ["eActivities", "SUMS"],

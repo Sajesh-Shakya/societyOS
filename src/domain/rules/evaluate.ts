@@ -1,4 +1,4 @@
-import { isCovered, subtractWorkingDays } from "../calendar/working-days";
+import { isCovered, isIsoDate, subtractWorkingDays } from "../calendar/working-days";
 import type { ChecklistStatus, EventFacts } from "../event";
 import { roundGbp } from "../money";
 import { getRulebook } from "./registry";
@@ -23,7 +23,11 @@ export function evaluate(facts: EventFacts, ctx: EvaluateContext): Evaluation {
     throw new UnknownRulebookError(facts.universityId, facts.bodyId);
   }
 
-  const spendGbp = roundGbp(ctx.spendGbp ?? facts.estimatedSpendGbp);
+  // Fail loudly: NaN compares false against every threshold and would read as "nothing required".
+  if (!isIsoDate(ctx.today)) throw new RangeError("evaluate: `today` must be an ISO date (YYYY-MM-DD)");
+  const rawSpend = ctx.spendGbp ?? facts.estimatedSpendGbp;
+  if (!Number.isFinite(rawSpend) || rawSpend < 0) throw new RangeError("evaluate: spend must be a finite, non-negative number");
+  const spendGbp = roundGbp(rawSpend);
   const output = rulebook.rules(facts, spendGbp);
   const notices: Notice[] = [...output.notices];
 
