@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createRequestAction } from "@/app/app/request-actions";
 import { RequestForm } from "@/components/processes/RequestForm";
-import { isIsoDate } from "@/domain/calendar/working-days";
+import { IsoDateSchema } from "@/domain/processes/request";
 import { getProcess, processesFor } from "@/domain/processes/registry";
 import { requireSession } from "@/server/db/session";
 import { canEdit, getSociety } from "@/server/store/workspace";
@@ -22,7 +22,7 @@ export default async function NewRequestPage({
   const processes = processesFor(society.universityId);
   if (processes.length === 0) redirect(`/app/s/${society.id}`);
   const { process: wanted, neededBy: wantedDate } = await searchParams;
-  const neededBy = isIsoDate(wantedDate) ? wantedDate : "";
+  const neededBy = IsoDateSchema.safeParse(wantedDate).data ?? "";
   const preset = typeof wanted === "string" ? getProcess(wanted) : undefined;
   const processId = preset?.universityId === society.universityId ? preset.id : processes[0].id;
 

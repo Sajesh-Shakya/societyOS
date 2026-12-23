@@ -122,5 +122,8 @@ export function yearPlan(universityId: string, todayIso: string, tracked?: reado
   return { year, items, anyTime, datesMissing: items.length === 0 };
 }
 
+/** Pure: the deadline a new request for this date starts with. A day the Union has not confirmed is not handed on to be reminded about. */
+export const trackingDate = (k: KeyDate): string | null => (k.confidence === "policy-check" ? null : lastDay(k));
+
 /** Pure: items the committee should look at now: missed, or coming up soon, and not already tracked. */
 export const yearAttention = (plan: YearPlan): YearItem[] => plan.items.filter((i) => i.state === "missed" || i.state === "due-soon");

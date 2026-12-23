@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ConfidenceBadge } from "@/components/ui/badges";
-import { YEAR_STATE_LABEL, type YearItemState, type YearPlan } from "@/domain/processes/year";
+import { trackingDate, YEAR_STATE_LABEL, type YearItemState, type YearPlan } from "@/domain/processes/year";
 import { formatLongDate } from "@/domain/rules/presets";
 
 const STYLE: Record<YearItemState, string> = {
@@ -21,7 +21,7 @@ const link = "underline decoration-ink/30 underline-offset-4 hover:decoration-in
 export function YearPlanView({ plan, societyId, canTrack = false }: { plan: YearPlan; societyId?: string; canTrack?: boolean }) {
   const requestHref = (id: string) => `/app/s/${societyId}/requests/${id}`;
   // The deadline goes with it, so the new request is reminded about and counts against this date.
-  const trackHref = (processId: string, neededBy?: string) =>
+  const trackHref = (processId: string, neededBy?: string | null) =>
     `/app/s/${societyId}/requests/new?process=${encodeURIComponent(processId)}${neededBy ? `&neededBy=${neededBy}` : ""}`;
   return (
     <>
@@ -48,7 +48,7 @@ export function YearPlanView({ plan, societyId, canTrack = false }: { plan: Year
                   {societyId && requestId ? (
                     <p className="mt-1 text-sm"><Link href={requestHref(requestId)} className={link}>Open your request</Link></p>
                   ) : societyId && canTrack && k.processId && state !== "missed" ? (
-                    <p className="mt-1 text-sm"><Link href={trackHref(k.processId, k.endDate ?? k.date)} className={link}>Track this</Link></p>
+                    <p className="mt-1 text-sm"><Link href={trackHref(k.processId, trackingDate(k))} className={link}>Track this</Link></p>
                   ) : null}
                 </div>
                 <p>

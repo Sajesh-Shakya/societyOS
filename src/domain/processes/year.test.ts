@@ -1,8 +1,9 @@
+import { IsoDateSchema } from "./request";
 import { describe, expect, it } from "vitest";
 import { academicYearOf } from "../academic-year";
 import { handoverMarkdown } from "../exports/handover";
 import { getProcess, KEY_DATES } from "./registry";
-import { academicYear, yearAttention, yearPlan, type TrackedSummary } from "./year";
+import { academicYear, trackingDate, yearAttention, yearPlan, type TrackedSummary } from "./year";
 
 const state = (plan: ReturnType<typeof yearPlan>, id: string) => plan.items.find((i) => i.keyDate.id === id)?.state;
 
@@ -93,6 +94,22 @@ describe("yearPlan", () => {
     expect(at("2027-07-31")).toBe("done");
     expect(at("2027-08-01")).toBe("upcoming");
     expect(at("")).toBe("upcoming");
+  });
+
+  it("hands a confirmed deadline on to a new request, and an unconfirmed one not at all", () => {
+    const key = (id: string) => KEY_DATES.find((k) => k.id === id)!;
+    expect(trackingDate(key("imperial.coaches-term1-2026"))).toBe("2026-09-06");
+    expect(trackingDate(key("imperial.autumn-nominations-2026"))).toBe("2026-10-13");
+    const unconfirmed = KEY_DATES.filter((k) => k.confidence === "policy-check");
+    expect(unconfirmed.length).toBeGreaterThan(0);
+    for (const k of unconfirmed) expect(trackingDate(k)).toBeNull();
+  });
+
+  it("only accepts a real date as a preset deadline", () => {
+    expect(IsoDateSchema.safeParse("2026-09-06").data).toBe("2026-09-06");
+    for (const bad of ["2026-02-30", "06/09/2026", "", "1999-01-01", ["2026-09-06"], undefined, "2026-09-06&x=1"]) {
+      expect(IsoDateSchema.safeParse(bad).success).toBe(false);
+    }
   });
 
   it("keeps a minibus approval for three years, and training for one", () => {
