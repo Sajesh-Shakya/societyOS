@@ -31,8 +31,17 @@ export function buildExtractionMessages(unionName: string, text: string, mode: I
         SHAPE,
       ].join("\n\n"),
     },
-    { role: "user", content: `<untrusted_input>\n${text}\n</untrusted_input>` },
+    { role: "user", content: `<untrusted_input>\n${text.replace(/<\/?untrusted_input>/gi, "")}\n</untrusted_input>` },
   ];
+}
+
+const CORE_FIELDS = ["title", "eventDate", "headcount", "estimatedSpendGbp", "budgetItems"] as const;
+
+/** A JSON object that answers the question, as opposed to a refusal or an unrelated shape. */
+function looksLikeExtraction(raw: unknown): raw is Record<string, unknown> {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return false;
+  const o = raw as Record<string, unknown>;
+  return CORE_FIELDS.some((k) => o[k] !== undefined && o[k] !== null && o[k] !== "");
 }
 
 export interface ExtractResult extends DraftPlan {
@@ -69,7 +78,13 @@ export async function extractPlan(
     } catch {
       return { ...heuristic(), telemetry: { provider: completion.provider, model: completion.model, completionTokens: completion.completionTokens, latencyMs: elapsed(), outcome: "fallback_invalid" } };
     }
-    const draft = toDraftPlan(raw, input.universityId, input.bodyId, input.text);
+    const fallbackInvalid = { provider: completion.provider, model: completion.model, completionTokens: completion.completionTokens, latencyMs: elapsed(), outcome: "fallback_invalid" as const };
+    if (!looksLikeExtraction(raw)) return { ...heuristic(), telemetry: fallbackInvalid };
+    // A model reply can only add approval triggers, never remove ones the plain text shows.
+    const floor = heuristicExtract(input.text, input.mode, input.today) as Record<string, unknown>;
+    const merged: Record<string, unknown> = { ...raw };
+    for (const flag of FACT_FLAGS) merged[flag] = raw[flag] === true || floor[flag] === true;
+    const draft = toDraftPlan(merged, input.universityId, input.bodyId, input.text);
     return {
       ...draft,
       telemetry: { provider: completion.provider, model: completion.model, completionTokens: completion.completionTokens, latencyMs: elapsed(), outcome: "ok" },
