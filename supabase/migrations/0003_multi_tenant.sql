@@ -1,13 +1,10 @@
 -- Society OS v1 schema: society workspaces, membership-scoped RLS, public demo plans.
 --
--- Replaces the hackathon demo tables (no production data existed). Rules of this schema:
+-- Sits beside the hackathon demo tables until the app stops reading them. Rules of this schema:
 --   * RLS is on for every table. Tables with no policies are reachable only with the service-role key.
 --   * Anonymous users can SELECT demo events and nothing else. Nobody but the service role writes demos.
 --   * Membership checks go through SECURITY DEFINER helpers in `private` so policies never recurse.
 --   * Compliance results are not stored: they are derived from `events.content` by src/domain/rules.
-
-drop table if exists public.event_faqs, public.budget_items, public.risk_items, public.event_plans,
-  public.processed_webhook_events cascade;
 
 create schema if not exists private;
 revoke all on schema private from public;
