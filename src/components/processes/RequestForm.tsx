@@ -79,13 +79,14 @@ export function RequestForm({
               <option value="">No, the usual lead time</option>
               {cases.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
             </select>
+            <p className="mt-1 text-sm text-mute">If more than one applies, choose the longest.</p>
           </div>
         ) : null}
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="request-needed" className="label">Date you need it for</label>
             <input id="request-needed" name="neededBy" type="date" className="field" defaultValue={values.neededBy} aria-describedby="request-needed-hint" />
-            <p id="request-needed-hint" className="mt-1 text-sm text-mute">Optional. Sets the submit-by date and reminders.</p>
+            <p id="request-needed-hint" className="mt-1 text-sm text-mute">Optional. Sets the submit-by date and reminders. Where the union publishes no lead time, this date is the deadline.</p>
           </div>
           {creating ? null : (
             <div>

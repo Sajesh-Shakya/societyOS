@@ -59,7 +59,7 @@ test("a process page shows steps, sources and a submit-by date", async ({ page }
   await page.goto("/processes/imperial.activity-proposal");
   await page.getByLabel("Date you need it for").fill("2032-06-15");
   await expect(page.getByRole("status").filter({ hasText: "Submit by" })).toContainText(/25 May\w* 2032/);
-  await page.getByLabel("Does a longer lead time apply?").selectOption({ label: "International travel, or 100 or more attendees" });
+  await page.getByLabel("Does a longer lead time apply?").selectOption({ label: "International travel, or 100 or more attendees (2 months)" });
   await expect(page.getByRole("status").filter({ hasText: "Submit by" })).toContainText(/15 Apr\w* 2032/);
   await expectAccessible(page);
   await expectNoSidewaysScroll(page);

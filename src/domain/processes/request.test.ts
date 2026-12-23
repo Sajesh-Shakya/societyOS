@@ -97,7 +97,7 @@ describe("trackRequest while preparing", () => {
 
   it("treats the needed-by date as the deadline when the process has no lead or response time", () => {
     const grants = getProcess("imperial.grants")!;
-    expect(grants.lead ?? grants.responseWorkingDays).toBeUndefined();
+    expect(grants.lead).toBeUndefined();
     const t = trackRequest(grants, { status: "preparing", neededBy: "2027-02-05", submittedOn: null }, "2027-02-03");
     expect(t).toMatchObject({ state: "due-soon", submitBy: "2027-02-05" });
     expect(requestReminder(t, "2027-02-03")).toEqual({ stage: "3d", dueDate: "2027-02-05" });
@@ -105,11 +105,12 @@ describe("trackRequest while preparing", () => {
     expect(trackRequest(handover, { status: "preparing", neededBy: "2027-07-31", submittedOn: null }, "2027-03-01").submitBy).toBe("2027-07-30");
   });
 
-  it("counts back the response time when that is all the union publishes", () => {
+  it("does not turn a response time into a lead time", () => {
     const po = getProcess("imperial.purchase-order")!;
     expect(po.lead).toBeUndefined();
-    expect(leadFor(po)).toEqual({ workingDays: 10 });
-    expect(trackRequest(po, { status: "preparing", neededBy: "2027-03-15", submittedOn: null }, "2027-02-01").submitBy).toBe("2027-03-01");
+    expect(po.responseWorkingDays).toBe(10);
+    expect(leadFor(po)).toEqual({ workingDays: 0 });
+    expect(trackRequest(po, { status: "preparing", neededBy: "2027-03-15", submittedOn: null }, "2027-02-01").submitBy).toBe("2027-03-15");
   });
 
   it("uses the longer lead time of a chosen case, and the usual one otherwise", () => {
