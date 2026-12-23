@@ -53,6 +53,7 @@ export async function pipelineSnapshot(campaign: CampaignRow): Promise<PipelineS
     depositRecorded: payouts.some((p) => p.stage === "deposit"),
     balanceRecorded: payouts.some((p) => p.stage === "balance"),
     hasTracking: updates.some((u) => u.kind === "tracking"),
+    hasOriginProof: updates.some((u) => u.kind === "origin_proof"),
   };
   return { updates, payouts, ctx, next: nextStatus(campaign.pipeline_status, campaign.sample_first) };
 }
@@ -187,11 +188,15 @@ export async function recordPayout(campaign: CampaignRow, raw: unknown): Promise
   const snap = await pipelineSnapshot(campaign);
   if (input.stage === "deposit") {
     if (snap.ctx.depositRecorded) throw new SupplierError("The deposit is already recorded");
+    const units = (await paidOrders(campaign.id)).reduce((n, o) => n + o.qty, 0);
+    if (units < campaign.moq) throw new SupplierError(`Only ${units} of the ${campaign.moq} minimum are paid. Do not pay a bulk deposit below the minimum`);
     if (campaign.sample_first && !snap.ctx.sampleQcApproved) throw new SupplierError("Approve the sample QC before paying the bulk deposit");
   } else {
     if (!snap.ctx.depositRecorded) throw new SupplierError("Record the 50% deposit first");
     if (snap.ctx.balanceRecorded) throw new SupplierError("The balance is already recorded");
     if (!snap.ctx.preDispatchQcApproved) throw new SupplierError("Approve pre-dispatch QC before paying the balance");
+    // The balance is the final payment, so the unit count must be frozen first.
+    if (campaign.status === "live") throw new SupplierError("Close orders before paying the balance");
   }
   const amount = input.stage === "deposit" ? due.deposit : due.balance;
   const row: PayoutRow = {
