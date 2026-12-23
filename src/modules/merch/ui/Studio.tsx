@@ -1,0 +1,445 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CATALOGUE, STYLES, type PanelId, type Size, type StyleId, type ViewId, type ZoneId } from "../domain/catalogue";
+import { PALETTES, contrastInk, nearestPantone, normaliseHex } from "../domain/colour";
+import { METHODS, METHOD_IDS } from "../domain/decoration";
+import { formatGbp, suggestCampaignTiers } from "../domain/pricing";
+import { FONT_IDS, defaultDesignConfig, panelColour, type Decoration, type DesignConfig } from "../domain/schema";
+import { buildSizeChart, cmToIn, inToCm, sizeLabel, sizesFor } from "../domain/sizing";
+import { FlatSvg } from "./FlatSvg";
+import { GarmentViewer } from "./GarmentViewer";
+import { FONT_LABEL, btnGhost, btnPrimary, card, cx, input, label, postJson, type ArtworkSources } from "./shared";
+
+const TABS = ["Style", "Colours", "Decoration", "Fabric & trims", "Sizes"] as const;
+type Tab = (typeof TABS)[number];
+const KEYS = "merch.editKeys";
+
+const readKeys = (): Record<string, string> => {
+  try {
+    return JSON.parse(localStorage.getItem(KEYS) ?? "{}") as Record<string, string>;
+  } catch {
+    return {};
+  }
+};
+
+const blobToDataUrl = (blob: Blob) => new Promise<string>((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(String(r.result));
+  r.onerror = () => reject(new Error("Could not read the file"));
+  r.readAsDataURL(blob);
+});
+
+/** Rasterises a rendered flat <svg> to a PNG data URL for the saved preview snapshot. */
+async function snapshot(svg: SVGSVGElement | null): Promise<string | undefined> {
+  if (!svg) return undefined;
+  try {
+    const clone = svg.cloneNode(true) as SVGSVGElement;
+    clone.setAttribute("width", "640");
+    clone.setAttribute("height", "720");
+    const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(clone))}`;
+    const img = new Image();
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error("snapshot"));
+      img.src = url;
+    });
+    const canvas = document.createElement("canvas");
+    canvas.width = 640;
+    canvas.height = 720;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#f4f5f7";
+    ctx.fillRect(0, 0, 640, 720);
+    ctx.drawImage(img, 0, 0, 640, 720);
+    return canvas.toDataURL("image/png");
+  } catch {
+    return undefined; // previews are optional; the save still succeeds
+  }
+}
+
+export interface StudioProps { initial?: { config: DesignConfig; slug: string; version: number } | null; initialStyle?: StyleId }
+
+export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps) {
+  const [config, setConfig] = useState<DesignConfig>(() => initial?.config ?? defaultDesignConfig(initialStyle));
+  const [saved, setSaved] = useState<{ slug: string; version: number } | null>(initial ? { slug: initial.slug, version: initial.version } : null);
+  const [dirty, setDirty] = useState(false);
+  const [tab, setTab] = useState<Tab>("Style");
+  const [view, setView] = useState<ViewId>("front");
+  const [panel, setPanel] = useState<PanelId>("body");
+  const [zone, setZone] = useState<ZoneId | null>(null);
+  const [artwork, setArtwork] = useState<ArtworkSources>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [hexDraft, setHexDraft] = useState("");
+  const frontRef = useRef<HTMLDivElement>(null);
+  const backRef = useRef<HTMLDivElement>(null);
+
+  const style = CATALOGUE[config.styleId];
+  const update = useCallback((patch: Partial<DesignConfig> | ((c: DesignConfig) => DesignConfig)) => {
+    setConfig((c) => (typeof patch === "function" ? patch(c) : { ...c, ...patch }));
+    setDirty(true);
+    setError(null);
+  }, []);
+
+  // Load original artwork for a shared design so logos show in the preview.
+  useEffect(() => {
+    let live = true;
+    for (const d of initial?.config.decorations ?? []) {
+      if (!d.artworkId) continue;
+      const id = d.artworkId;
+      fetch(`/api/merch/artwork/${id}`).then((r) => (r.ok ? r.blob() : Promise.reject(new Error("missing")))).then(blobToDataUrl)
+        .then((src) => live && setArtwork((a) => ({ ...a, [id]: src }))).catch(() => undefined);
+    }
+    return () => { live = false; };
+  }, [initial]);
+
+  const activePanel = style.panels.find((p) => p.id === panel) ?? style.panels[0];
+  const activeHex = panelColour(config, activePanel.id);
+  useEffect(() => setHexDraft(activeHex), [activeHex]);
+  const setColour = (hex: string) => update((c) => ({ ...c, colours: { ...c.colours, [activePanel.id]: hex } }));
+
+  const activeZone = style.zones.find((z) => z.id === zone) ?? style.zones[0];
+  const deco = config.decorations.find((d) => d.zoneId === activeZone.id);
+  const setDeco = (next: Decoration | null) => update((c) => ({
+    ...c,
+    decorations: [...c.decorations.filter((d) => d.zoneId !== activeZone.id), ...(next ? [next] : [])],
+  }));
+  const patchDeco = (patch: Partial<Decoration>) => deco && setDeco({ ...deco, ...patch });
+  const newDeco = (kind: "text" | "logo", extra: Partial<Decoration> = {}): Decoration => ({
+    id: `${activeZone.id}-${Date.now().toString(36)}`, zoneId: activeZone.id, kind, method: activeZone.id === "full-back" ? "screen-print" : "flat-embroidery",
+    font: "block", colour: contrastInk(panelColour(config, "body")),
+    widthMm: Math.round(activeZone.maxWidthMm * 0.8), heightMm: Math.round(Math.min(activeZone.maxHeightMm, kind === "text" ? activeZone.maxWidthMm * 0.25 : activeZone.maxHeightMm * 0.8)),
+    ...extra,
+  });
+  const pickZone = (z: ZoneId) => {
+    setZone(z);
+    const v = style.zones.find((x) => x.id === z)?.view;
+    if (v) setView(v);
+  };
+
+  const upload = async (file: File) => {
+    setBusy("upload");
+    setError(null);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/merch/artwork", { method: "POST", body: form });
+      const data = (await res.json()) as { id?: string; error?: string };
+      if (!res.ok || !data.id) throw new Error(data.error ?? "Upload failed");
+      const src = await blobToDataUrl(file);
+      setArtwork((a) => ({ ...a, [data.id!]: src }));
+      setDeco(deco ? { ...deco, kind: "logo", artworkId: data.id, text: undefined } : newDeco("logo", { artworkId: data.id }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Upload failed");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const save = async () => {
+    setBusy("save");
+    setError(null);
+    try {
+      const keys = readKeys();
+      const previews = { front: await snapshot(frontRef.current?.querySelector("svg") ?? null), back: await snapshot(backRef.current?.querySelector("svg") ?? null) };
+      const res = await postJson<{ slug: string; version: number; editKey?: string }>("/api/merch/designs", {
+        slug: saved?.slug, editKey: saved ? keys[saved.slug] : undefined, config, previews,
+      });
+      if (res.editKey) localStorage.setItem(KEYS, JSON.stringify({ ...keys, [res.slug]: res.editKey }));
+      setSaved({ slug: res.slug, version: res.version });
+      setDirty(false);
+      window.history.replaceState(null, "", `/merch/studio?d=${res.slug}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const tiers = useMemo(() => suggestCampaignTiers(config), [config]);
+  const chart = useMemo(() => buildSizeChart(style, config.sizeChart.overrides), [style, config.sizeChart.overrides]);
+  const unit = config.sizeChart.unit;
+  const sizes = sizesFor(style);
+  const setMeasure = (key: string, size: Size, raw: string) => {
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n <= 0) return;
+    const cm = unit === "in" ? inToCm(n) : Math.round(n * 10) / 10;
+    update((c) => ({ ...c, sizeChart: { ...c.sizeChart, overrides: { ...c.sizeChart.overrides, [key]: { ...c.sizeChart.overrides[key], [size]: Math.min(200, Math.max(1, cm)) } } } }));
+  };
+  const pantone = nearestPantone(activeHex);
+  const shareUrl = saved ? `/merch/d/${saved.slug}` : null;
+
+  return (
+    <div className="mx-auto grid max-w-[1400px] gap-4 px-3 pb-28 pt-3 sm:px-5 lg:grid-cols-[minmax(0,1fr)_440px] lg:pb-6">
+      <section className="lg:sticky lg:top-4 lg:self-start">
+        <GarmentViewer config={config} artwork={artwork} view={view} onView={setView} activeZone={tab === "Decoration" ? activeZone.id : null} className="h-[46vh] min-h-[320px] lg:h-[calc(100vh-190px)] lg:min-h-[480px]" />
+      </section>
+
+      <section className="min-w-0">
+        <div className={card}>
+          <label className={label} htmlFor="design-name">Design name</label>
+          <input id="design-name" className={input} value={config.name} maxLength={80} onChange={(e) => update({ name: e.target.value })} />
+          <p className="mt-2 text-xs text-mute">
+            {style.name} · indicative price {formatGbp(tiers[0].unitPricePence)} at {tiers[0].minQty} pcs, {formatGbp(tiers[tiers.length - 1].unitPricePence)} at {tiers[tiers.length - 1].minQty}+
+          </p>
+        </div>
+
+        <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Designer sections">
+          {TABS.map((t) => (
+            <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
+              className={cx("min-h-[44px] shrink-0 rounded-lg px-3.5 text-sm font-semibold", tab === t ? "bg-ink text-white" : "border border-line bg-white text-ink hover:border-ink")}>
+              {t}
+            </button>
+          ))}
+        </div>
+
+        <div className={cx(card, "mt-3")}>
+          {tab === "Style" && (
+            <div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {STYLES.map((s) => (
+                  <button key={s.id} type="button" aria-pressed={config.styleId === s.id}
+                    onClick={() => { if (s.id !== config.styleId) { setConfig({ ...defaultDesignConfig(s.id), name: config.name }); setDirty(true); setZone(null); setPanel("body"); setView("front"); } }}
+                    className={cx("rounded-xl border p-2 text-left", config.styleId === s.id ? "border-ink ring-1 ring-ink" : "border-line hover:border-ink")}>
+                    <FlatSvg config={config.styleId === s.id ? config : defaultDesignConfig(s.id)} view="front" className="h-20 w-full" />
+                    <span className="mt-1 block text-sm font-semibold">{s.name}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="mt-3 text-sm text-mute">{style.blurb}</p>
+              {style.variants.length > 0 && (
+                <div className="mt-3">
+                  <span className={label}>Cut</span>
+                  <div className="flex flex-wrap gap-2">
+                    {style.variants.map((v) => (
+                      <button key={v.id} type="button" aria-pressed={config.variantId === v.id} onClick={() => update({ variantId: v.id })}
+                        className={cx("min-h-[44px] rounded-lg border px-4 text-sm font-semibold", config.variantId === v.id ? "border-ink bg-ink text-white" : "border-line hover:border-ink")}>
+                        {v.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {tab === "Colours" && (
+            <div>
+              <span className={label}>Panel</span>
+              <div className="flex flex-wrap gap-2">
+                {style.panels.map((p) => (
+                  <button key={p.id} type="button" aria-pressed={activePanel.id === p.id} onClick={() => setPanel(p.id)}
+                    className={cx("flex min-h-[44px] items-center gap-2 rounded-lg border px-3 text-sm font-medium", activePanel.id === p.id ? "border-ink ring-1 ring-ink" : "border-line hover:border-ink")}>
+                    <span className="h-5 w-5 rounded-full border border-line" style={{ background: panelColour(config, p.id) }} />
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+              {PALETTES.map((pal) => (
+                <div key={pal.id} className="mt-4">
+                  <span className={label}>{pal.name}</span>
+                  <div className="flex flex-wrap gap-2">
+                    {pal.colours.map((c) => (
+                      <button key={c.hex} type="button" title={c.name} aria-label={`${c.name} ${c.hex}`} aria-pressed={activeHex === c.hex} onClick={() => setColour(c.hex)}
+                        className={cx("h-11 w-11 rounded-full border", activeHex === c.hex ? "border-ink ring-2 ring-ink ring-offset-2" : "border-line")} style={{ background: c.hex }} />
+                    ))}
+                  </div>
+                </div>
+              ))}
+              <div className="mt-4 grid grid-cols-[auto_1fr] items-end gap-3">
+                <div>
+                  <label className={label} htmlFor="colour-picker">Custom</label>
+                  <input id="colour-picker" type="color" value={activeHex} onChange={(e) => setColour(e.target.value.toUpperCase())} className="h-11 w-14 cursor-pointer rounded-lg border border-line bg-white p-1" />
+                </div>
+                <div>
+                  <label className={label} htmlFor="colour-hex">Hex</label>
+                  <input id="colour-hex" className={cx(input, "font-mono uppercase")} value={hexDraft} maxLength={7}
+                    onChange={(e) => { setHexDraft(e.target.value); const h = normaliseHex(e.target.value); if (h && e.target.value.replace("#", "").length === 6) setColour(h); }}
+                    onBlur={() => { const h = normaliseHex(hexDraft); if (h) setColour(h); else setHexDraft(activeHex); }} />
+                </div>
+              </div>
+              <p className="mt-3 flex items-center gap-2 text-sm" data-testid="pantone">
+                <span className="h-5 w-5 rounded border border-line" style={{ background: pantone.hex }} />
+                Nearest Pantone: <strong>{pantone.name}</strong>
+                <span className="text-mute">(approximate, confirm with a lab dip)</span>
+              </p>
+            </div>
+          )}
+
+          {tab === "Decoration" && (
+            <div>
+              <span className={label}>Placement</span>
+              <div className="flex flex-wrap gap-2">
+                {style.zones.map((z) => {
+                  const used = config.decorations.some((d) => d.zoneId === z.id);
+                  return (
+                    <button key={z.id} type="button" aria-pressed={activeZone.id === z.id} onClick={() => pickZone(z.id)}
+                      className={cx("min-h-[44px] rounded-lg border px-3 text-sm font-medium", activeZone.id === z.id ? "border-ink bg-ink text-white" : "border-line hover:border-ink")}>
+                      {z.label}{used ? " •" : ""}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-2 text-xs text-mute">Max {activeZone.maxWidthMm} x {activeZone.maxHeightMm} mm. {activeZone.placement}.</p>
+
+              {!deco ? (
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <button type="button" className={btnGhost} onClick={() => setDeco(newDeco("text", { text: activeZone.id.includes("sleeve") ? "26" : "SOCIETY" }))}>Add text</button>
+                  <label className={cx(btnGhost, "cursor-pointer")}>
+                    {busy === "upload" ? "Uploading…" : "Upload logo"}
+                    <input type="file" className="sr-only" accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp" onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ""; }} />
+                  </label>
+                  <p className="col-span-2 text-xs text-mute">SVG, PNG, JPG or WebP up to 8 MB. The original file is kept untouched and sent to the factory.</p>
+                </div>
+              ) : (
+                <div className="mt-4 space-y-3">
+                  {deco.kind === "text" ? (
+                    <>
+                      <div>
+                        <label className={label} htmlFor="deco-text">Text (name, initials, year, squad number)</label>
+                        <input id="deco-text" className={input} value={deco.text ?? ""} maxLength={40} onChange={(e) => patchDeco({ text: e.target.value })} />
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className={label} htmlFor="deco-font">Font</label>
+                          <select id="deco-font" className={input} value={deco.font} onChange={(e) => patchDeco({ font: e.target.value as Decoration["font"] })}>
+                            {FONT_IDS.map((f) => <option key={f} value={f}>{FONT_LABEL[f]}</option>)}
+                          </select>
+                        </div>
+                        <div>
+                          <label className={label} htmlFor="deco-colour">Thread / ink colour</label>
+                          <input id="deco-colour" type="color" className="h-11 w-full cursor-pointer rounded-lg border border-line bg-white p-1" value={deco.colour} onChange={(e) => patchDeco({ colour: e.target.value.toUpperCase() })} />
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="rounded-lg bg-wash px-3 py-2 text-sm">Logo uploaded. The factory receives your original file, not this preview.</p>
+                  )}
+                  <div>
+                    <label className={label} htmlFor="deco-method">Method</label>
+                    <select id="deco-method" className={input} value={deco.method} onChange={(e) => patchDeco({ method: e.target.value as Decoration["method"] })}>
+                      {METHOD_IDS.map((m) => <option key={m} value={m}>{METHODS[m].label}</option>)}
+                    </select>
+                    <p className="mt-1 text-xs text-mute">{METHODS[deco.method].note}</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    {(["widthMm", "heightMm"] as const).map((k) => {
+                      const max = k === "widthMm" ? activeZone.maxWidthMm : activeZone.maxHeightMm;
+                      return (
+                        <div key={k}>
+                          <label className={label} htmlFor={`deco-${k}`}>{k === "widthMm" ? "Width" : "Height"} (mm, max {max})</label>
+                          <input id={`deco-${k}`} type="number" inputMode="numeric" min={10} max={max} className={input} value={deco[k]}
+                            onChange={(e) => patchDeco({ [k]: Math.min(max, Math.max(10, Math.round(Number(e.target.value) || 10))) })} />
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <button type="button" className="min-h-[44px] text-sm font-semibold text-stop" onClick={() => setDeco(null)}>Remove from {activeZone.label.toLowerCase()}</button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {tab === "Fabric & trims" && (
+            <div className="space-y-3">
+              {style.gsmOptions.length > 0 && (
+                <div>
+                  <span className={label}>Fabric weight (GSM)</span>
+                  <div className="flex flex-wrap gap-2">
+                    {style.gsmOptions.map((g) => (
+                      <button key={g} type="button" aria-pressed={config.fabric.gsm === g} onClick={() => update((c) => ({ ...c, fabric: { ...c.fabric, gsm: g } }))}
+                        className={cx("min-h-[44px] rounded-lg border px-4 text-sm font-semibold", config.fabric.gsm === g ? "border-ink bg-ink text-white" : "border-line hover:border-ink")}>
+                        {g}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div>
+                <label className={label} htmlFor="composition">Composition</label>
+                <select id="composition" className={input} value={config.fabric.composition} onChange={(e) => update((c) => ({ ...c, fabric: { ...c.fabric, composition: e.target.value } }))}>
+                  {style.compositions.map((c) => <option key={c}>{c}</option>)}
+                </select>
+              </div>
+              <p className="text-xs text-mute">Zip, rib and drawcord colours are set per panel in the Colours tab.</p>
+              {([["neckLabel", "Woven neck label"], ["careLabel", "Care label"], ["hangTag", "Hang tag"], ["notes", "Other trim notes"]] as const).map(([k, l]) => (
+                <div key={k}>
+                  <label className={label} htmlFor={`trim-${k}`}>{l}</label>
+                  <input id={`trim-${k}`} className={input} value={config.trims[k]} maxLength={k === "notes" ? 600 : 200}
+                    placeholder={k === "careLabel" ? "English fibre composition + wash care (required for UK sale)" : "Optional"}
+                    onChange={(e) => update((c) => ({ ...c, trims: { ...c.trims, [k]: e.target.value } }))} />
+                </div>
+              ))}
+            </div>
+          )}
+
+          {tab === "Sizes" && (
+            <div>
+              <div className="mb-3 flex items-center justify-between">
+                <span className="text-sm font-semibold">Size chart (flat measurements)</span>
+                <div className="flex rounded-lg border border-line p-0.5 text-xs font-semibold">
+                  {(["cm", "in"] as const).map((u) => (
+                    <button key={u} type="button" aria-pressed={unit === u} onClick={() => update((c) => ({ ...c, sizeChart: { ...c.sizeChart, unit: u } }))}
+                      className={cx("min-h-[36px] rounded-md px-3", unit === u ? "bg-ink text-white" : "")}>{u}</button>
+                  ))}
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[420px] text-sm">
+                  <thead>
+                    <tr className="text-left text-xs text-mute">
+                      <th className="pb-2 pr-2 font-semibold">Measurement</th>
+                      {sizes.map((s) => <th key={s} className="pb-2 text-center font-semibold">{sizeLabel(style, s)}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {chart.map((row) => (
+                      <tr key={row.key} className="border-t border-line">
+                        <td className="py-1.5 pr-2 text-xs">{row.label}</td>
+                        {sizes.map((s) => {
+                          const cm = row.values[s] ?? 0;
+                          return (
+                            <td key={s} className="px-0.5 py-1.5">
+                              <input aria-label={`${row.label} ${s}`} type="number" inputMode="decimal" step="0.5" key={`${unit}-${cm}`} defaultValue={unit === "in" ? cmToIn(cm) : cm}
+                                onBlur={(e) => setMeasure(row.key, s, e.target.value)}
+                                className="h-10 w-full min-w-[52px] rounded-md border border-line px-1 text-center text-sm focus:border-ink focus:outline-none" />
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-2 text-xs text-mute">Edit any cell to override the standard grade. Values are stored in cm and shown on the tech pack with tolerances.</p>
+            </div>
+          )}
+        </div>
+
+        {error && <p role="alert" className="mt-3 rounded-lg border border-stop/30 bg-red-50 px-3 py-2 text-sm text-stop">{error}</p>}
+
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 p-3 backdrop-blur lg:static lg:mt-3 lg:rounded-2xl lg:border lg:p-4">
+          <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-2">
+            <button type="button" className={cx(btnPrimary, "flex-1")} disabled={busy !== null || (!dirty && !!saved)} onClick={() => void save()}>
+              {busy === "save" ? "Saving…" : saved ? (dirty ? `Save as v${saved.version + 1}` : `Saved v${saved.version}`) : "Save & get share link"}
+            </button>
+            {shareUrl && !dirty && (
+              <>
+                <Link href={shareUrl} className={btnGhost} data-testid="share-link">Share page</Link>
+                <a href={`/api/merch/designs/${saved!.slug}/techpack?v=${saved!.version}`} target="_blank" rel="noreferrer" className={btnGhost} data-testid="techpack-link">Tech pack PDF</a>
+              </>
+            )}
+          </div>
+          {saved && <p className="mx-auto mt-2 max-w-[1400px] text-xs text-mute">Design code <span className="font-mono font-semibold text-ink" data-testid="design-code">{saved.slug}</span>. Every save is a new immutable version, so a factory quote always refers to one exact spec.</p>}
+        </div>
+      </section>
+
+      {/* Off-screen flats used to rasterise the front/back preview snapshots on save. */}
+      <div aria-hidden className="pointer-events-none fixed -left-[9999px] top-0 h-[720px] w-[640px]">
+        <div ref={frontRef}><FlatSvg config={config} view="front" artwork={artwork} /></div>
+        <div ref={backRef}><FlatSvg config={config} view="back" artwork={artwork} /></div>
+      </div>
+    </div>
+  );
+}
