@@ -1,0 +1,178 @@
+import { addDays, isIsoDate } from "./calendar/working-days";
+import type { BudgetItem, FactFlag } from "./event";
+import type { InputMode } from "./extraction";
+
+/**
+ * Keyword and pattern extraction with no model. Powers MOCK_AI and is the fallback when the live
+ * provider times out or returns unusable output. It only reports what the text states: anything it
+ * cannot find is left null so the user is asked.
+ */
+
+const FLAG_PATTERNS: Record<FactFlag, RegExp> = {
+  isTicketed: /\bticket|fixr\b|entry fee/i,
+  sellsMerch: /\bmerch|hoodie|fleece|t-?shirt|\bstash\b|kit order/i,
+  usesExternalTicketing: /\b(fixr|eventbrite|fatsoma|ticket ?tailor|skiddle)\b/i,
+  isOffCampus: /\baway\b|\btrip\b|\btour\b|travel|coach hire|hired coach|minibus|\bhotel\b|hostel|off[- ]campus|city centre|\blodge\b/i,
+  isOvernight: /overnight|\b(one|two|three|\d+) nights?\b|hostel|\blodge\b|camping|weekend (trip|away)/i,
+  isInternational: /\babroad\b|international|overseas|\bflights?\b|\b(france|spain|germany|italy|netherlands|amsterdam|paris|berlin|barcelona|prague|budapest|alps)\b/i,
+  isCompetition: /\bbucs\b|fixture|tournament|competition|\bleague\b|\bvarsity\b|\bmatch\b/i,
+  hasExternalSpeaker: /speaker|guest lecture|keynote|panell?ist/i,
+  isLargePerformance: /concert|performance|musical|\bgig\b|\bshow\b|production/i,
+  isAdventureActivity: /\bsurf|climb|\bski|snowboard|kayak|canoe|sailing|caving|mountaineer|scuba|diving|paraglid|skydiv|\bhik(e|ing)\b|coasteer/i,
+  needsRoomBooking: /book(ing)? (a |the )?(room|lecture theatre|hall)|room booking|need (a |the )?(room|lecture theatre)/i,
+  hasExternalCoach: /external (coach|instructor)|instructors?\b|\bcoaching\b/i,
+  hasSupplierInvoice: /invoice|supplier|\bquote\b/i,
+  hasContractOrSponsorship: /contract|sponsor/i,
+  introducesNewHazards: /pyro|firework|\bbbq\b|barbecue|inflatable|bonfire/i,
+};
+
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const MONTH_RE = MONTHS.map((m) => `${m}|${m.slice(0, 3)}`).join("|");
+
+const iso = (y: number, m: number, d: number) =>
+  `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+
+/** First date in the text. Year-less dates resolve to the next occurrence on or after `today`. */
+export function findDate(text: string, today: string): string | null {
+  const explicit = text.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+  if (explicit && isIsoDate(explicit[0])) return explicit[0];
+
+  const resolve = (day: number, month: number, year?: number): string | null => {
+    if (year) {
+      const candidate = iso(year, month, day);
+      return isIsoDate(candidate) ? candidate : null;
+    }
+    const thisYear = Number(today.slice(0, 4));
+    for (const y of [thisYear, thisYear + 1]) {
+      const candidate = iso(y, month, day);
+      if (isIsoDate(candidate) && candidate >= today) return candidate;
+    }
+    return null;
+  };
+
+  const dayFirst = text.match(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?(?: of)? (${MONTH_RE})[a-z]*\\.?,?(?: (\\d{4}))?`, "i"));
+  if (dayFirst) {
+    const month = MONTHS.findIndex((m) => m.startsWith(dayFirst[2].toLowerCase().slice(0, 3))) + 1;
+    const found = resolve(Number(dayFirst[1]), month, dayFirst[3] ? Number(dayFirst[3]) : undefined);
+    if (found) return found;
+  }
+  const monthFirst = text.match(new RegExp(`\\b(${MONTH_RE})[a-z]*\\.? (\\d{1,2})(?:st|nd|rd|th)?,?(?: (\\d{4}))?`, "i"));
+  if (monthFirst) {
+    const month = MONTHS.findIndex((m) => m.startsWith(monthFirst[1].toLowerCase().slice(0, 3))) + 1;
+    const found = resolve(Number(monthFirst[2]), month, monthFirst[3] ? Number(monthFirst[3]) : undefined);
+    if (found) return found;
+  }
+  const slash = text.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
+  if (slash) {
+    const year = slash[3] ? Number(slash[3].length === 2 ? `20${slash[3]}` : slash[3]) : undefined;
+    const found = resolve(Number(slash[1]), Number(slash[2]), year);
+    if (found) return found;
+  }
+  if (/\btomorrow\b/i.test(text)) return addDays(today, 1);
+  return null;
+}
+
+const PEOPLE = "guests?|members?|people|players?|attendees|students|participants|freshers|tickets|fleeces|hoodies|shirts|of us";
+
+export function findHeadcount(text: string): number | null {
+  const counted = text.match(new RegExp(`\\b(\\d{1,5})\\s+(?:[a-z-]+\\s+){0,2}(?:${PEOPLE})\\b`, "i"));
+  if (counted) return Number(counted[1]);
+  const approx = text.match(/\b(?:about|around|roughly|approx(?:imately)?|for|expecting|capacity(?: of)?)\s+(\d{1,5})\b(?!\s*(?:each|per|pounds|quid|[ap]m|working|days?|weeks?|hours?|nights?))/i);
+  return approx ? Number(approx[1]) : null;
+}
+
+const AMOUNT = /£\s?(\d[\d,]*(?:\.\d{1,2})?)(k)?/i;
+const toNumber = (digits: string, k?: string) => Number(digits.replace(/,/g, "")) * (k ? 1000 : 1);
+
+const INCOME = /ticket|pay(s|ing)?\b|sell|sold|entry|sponsor|grant|subsid|contribution|income|\beach\b.*\b(pay|sell)/i;
+const PER_HEAD = /\beach\b|per (person|head|member|player|ticket)|\bpp\b|a head/i;
+const FILLER = /\b(is|are|was|will be|costs?|costing|of|on|for|at|about|around|roughly|we|our|the|a|an|and|with|by|from|to|quote|invoiced|invoice|supplier|spending|spend|buying|under|each|per person|per head|pay|pays|them|through|union shop|on fixr)\b/gi;
+
+function labelFrom(fragment: string, fallback: string): string {
+  const cleaned = fragment
+    .replace(new RegExp(AMOUNT.source, "gi"), " ")
+    .replace(FILLER, " ")
+    .replace(/[^a-zA-Z0-9' -]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (cleaned.length < 3) return fallback;
+  const label = cleaned.split(" ").slice(0, 5).join(" ");
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+/** One budget line per "£ amount" fragment. Income is recognised by wording; everything else is a cost. */
+export function findBudgetItems(text: string): BudgetItem[] {
+  const fragments = text.split(/[.;\n]|,(?!\d{3})|\band\b(?=[^£]*£)/i);
+  const items: BudgetItem[] = [];
+  let hasTicket = false;
+  for (const fragment of fragments) {
+    const match = fragment.match(AMOUNT);
+    if (!match) continue;
+    const amountGbp = toNumber(match[1], match[2]);
+    if (!Number.isFinite(amountGbp) || amountGbp <= 0 || amountGbp > 1_000_000) continue;
+    const income = INCOME.test(fragment);
+    const perHead = PER_HEAD.test(fragment) || (income && /ticket|pay/i.test(fragment));
+    const isTicket = income && perHead && !hasTicket;
+    if (isTicket) hasTicket = true;
+    items.push({
+      kind: income ? "income" : "expense",
+      basis: perHead ? "per_head" : "fixed",
+      label: isTicket ? "Ticket or member contribution" : labelFrom(fragment, income ? "Income" : "Cost"),
+      amountGbp,
+      isTicket,
+    });
+  }
+  return items.slice(0, 20);
+}
+
+const EVENT_NOUN = /\b(ball|formal|social|trip|tour|fixture|tournament|talk|workshop|concert|show|dinner|quiz|hike|screening|bake sale|order|night|party|conference|competition)\b/i;
+
+function findTitle(text: string, mode: InputMode): string {
+  if (mode === "chat") {
+    const noun = text.match(EVENT_NOUN)?.[1];
+    return noun ? `Committee plan: ${noun.toLowerCase()}` : "Event from committee chat";
+  }
+  const first = text.split(/[.\n]/)[0] ?? "";
+  const cut = first.split(/\s+on\s+(?=\w+day\b|\d|{date})|,|\s+for\s+(?=\d)/i)[0].trim();
+  const title = (cut || first).replace(/\s+/g, " ").slice(0, 80).trim();
+  return title || "Untitled event";
+}
+
+const findLocation = (text: string): string => {
+  const m = text.match(/\b(?:at|in|to)\s+((?:(?:a|an|the|our)\s+)?(?:[A-Z][\w']+|hotel|hostel|lodge|campus room|usual[\w ]* room|lecture theatre|city centre)(?:\s+(?:[A-Z][\w']+|in|city|centre|hotel|room|campus))*)/);
+  return m ? m[1].trim().slice(0, 120) : "";
+};
+
+/** Strips "Name:" and "[12:01] Name:" prefixes so chat lines read as plain sentences. */
+export const stripSpeakers = (text: string): string =>
+  text
+    .split("\n")
+    .map((line) => line.replace(/^\s*(?:\[[^\]]{1,24}\]\s*)?[\w .'-]{1,30}:\s+/, ""))
+    .join("\n");
+
+/** Raw extraction in the same shape a live model is asked for. */
+export function heuristicExtract(rawText: string, mode: InputMode, today: string): Record<string, unknown> {
+  const text = mode === "chat" ? stripSpeakers(rawText) : rawText;
+  const budgetItems = findBudgetItems(text);
+  const flags = Object.fromEntries(
+    (Object.entries(FLAG_PATTERNS) as Array<[FactFlag, RegExp]>).map(([flag, pattern]) => [flag, pattern.test(text)]),
+  ) as Record<FactFlag, boolean>;
+  // "Hired coach" is transport, and "usual room" is not a new booking.
+  if (/free\b/i.test(text) && !budgetItems.some((i) => i.kind === "income")) flags.isTicketed = false;
+  if (flags.isOvernight || flags.isInternational) flags.isOffCampus = true;
+
+  const ticket = budgetItems.find((i) => i.isTicket);
+  const summary = text.replace(/\s+/g, " ").trim().slice(0, 280);
+  return {
+    title: findTitle(text, mode),
+    summary: mode === "chat" ? "" : summary,
+    location: findLocation(text),
+    eventDate: findDate(text, today),
+    headcount: findHeadcount(text),
+    estimatedSpendGbp: null,
+    ticketPriceGbp: ticket?.amountGbp ?? null,
+    ...flags,
+    riskItems: [],
+    budgetItems,
+  };
+}
