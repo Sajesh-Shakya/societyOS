@@ -247,7 +247,7 @@ export function buildTop(shape: TopShape): TopModel {
   const hoodPatch = (widthM: number, heightM: number, lift: number) => {
     const dt = widthM / 0.14, dv = heightM / (0.145 * PHI);
     const v0 = 0.3;
-    return gridGeometry((u, v) => hoodPoint(Math.PI - (u - 0.5) * dt, v0 + v * dv, lift), 16, 12);
+    return gridGeometry((u, v) => hoodPoint(Math.PI + (u - 0.5) * dt, v0 + v * dv, lift), 16, 12);
   };
 
   // Fold-down collar leaf (coach jacket): rolls outward from the top of the collar stand, open at the front.
