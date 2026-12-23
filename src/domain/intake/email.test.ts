@@ -106,4 +106,17 @@ describe("readUnionEmail", () => {
     expect(readUnionEmail("I can confirm receipt of your form.").outcome).toBe("submitted");
     expect(readUnionEmail("Writing to confirm receipt of your request.").outcome).toBe("submitted");
   });
+
+  it("does not read a condition as a decision", () => {
+    const pending = readUnionEmail("We have received your request. We will be in touch once it has been reviewed and approved.");
+    expect(pending).toMatchObject({ outcome: "submitted", mixed: false });
+    expect(readUnionEmail("You can book the room once your event has been approved.").outcome).toBeNull();
+    expect(readUnionEmail("If your application is rejected, you can apply again next round.").outcome).toBeNull();
+    expect(readUnionEmail("Until the budget has been approved, do not spend anything.").outcome).toBeNull();
+    // A real decision later in the email is still found.
+    expect(readUnionEmail("We said we would write once it has been approved. Your event has been approved.")).toMatchObject({ outcome: "approved", evidence: expect.stringContaining("Your event has been approved") });
+    // A condition in an earlier clause does not hide the decision.
+    expect(readUnionEmail("If you have questions, reply here. Your grant has been approved.").outcome).toBe("approved");
+    expect(readUnionEmail("Your event has been approved, so you can book once you are ready.").outcome).toBe("approved");
+  });
 });

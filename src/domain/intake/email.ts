@@ -77,6 +77,15 @@ const quote = (text: string, at: number, length: number): string => {
   return text.slice(from, to).replace(/\s+/g, " ").trim();
 };
 
+const CONDITION = /\b(?:once|when|if|until|unless|after|before|as\s+soon\s+as|whether|should|in\s+case)\b/i;
+
+/** "Once it has been approved" or "if it is rejected" says what may happen, not what has. */
+function isConditional(text: string, at: number): boolean {
+  const before = text.slice(Math.max(0, at - 160), at);
+  const clause = before.slice(Math.max(before.lastIndexOf("."), before.lastIndexOf(","), before.lastIndexOf(";"), before.lastIndexOf("!"), before.lastIndexOf("?"), before.lastIndexOf("\n")) + 1);
+  return CONDITION.test(clause);
+}
+
 /**
  * Pure: reads an email from the Union that a committee member pasted in, and suggests what it means
  * for a tracked request. Fixed patterns only: no model reads the email, nothing in it is followed as
@@ -90,8 +99,10 @@ export function readUnionEmail(raw: string): EmailReading {
     .filter((line) => !line.trimStart().startsWith(">"))
     .join("\n");
   const hits = RULES.flatMap(({ outcome, pattern }) => {
-    const m = pattern.exec(text);
-    return m ? [{ outcome, at: m.index, length: m[0].length }] : [];
+    for (const m of text.matchAll(new RegExp(pattern.source, "gi"))) {
+      if (!isConditional(text, m.index)) return [{ outcome, at: m.index, length: m[0].length }];
+    }
+    return [];
   });
   const first = hits[0];
   const ref = REFERENCE.exec(text);
