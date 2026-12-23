@@ -107,7 +107,7 @@ function labelFrom(fragment: string, fallback: string): string {
 
 /** One budget line per "£ amount" fragment. Income is recognised by wording; everything else is a cost. */
 export function findBudgetItems(text: string): BudgetItem[] {
-  const fragments = text.split(/[.;\n]|,(?!\d{3})|\band\b(?=[^£]*£)/i);
+  const fragments = text.split(/\.(?!\d)|[;\n]|,(?!\d{3})|\band\b(?=[^£]*£)/i);
   const items: BudgetItem[] = [];
   let hasTicket = false;
   for (const fragment of fragments) {

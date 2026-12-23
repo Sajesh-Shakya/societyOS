@@ -49,6 +49,12 @@ describe("heuristic extraction", () => {
     ]);
   });
 
+  it("keeps pence and treats what the society pays as a cost", () => {
+    expect(findBudgetItems("Venue hire is £500.50.")[0]).toMatchObject({ kind: "expense", amountGbp: 500.5 });
+    expect(findBudgetItems("We pay £550 for room hire")[0]).toMatchObject({ kind: "expense", basis: "fixed", amountGbp: 550 });
+    expect(findBudgetItems("Members pay £12")[0]).toMatchObject({ kind: "income", basis: "per_head", isTicket: true });
+  });
+
   it("extracts facts and derives spend from costs", () => {
     const { content, missing } = draft(BUCS);
     expect(missing).toEqual([]);
