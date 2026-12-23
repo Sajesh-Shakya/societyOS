@@ -472,7 +472,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                 </label>
                 {previewRow !== null && <button type="button" className={btnGhost} onClick={() => setPreviewRow(null)}>Show sample text</button>}
               </div>
-              <p className="mt-2 text-xs text-mute">Export from Excel or Google Sheets as CSV with the column headings name, number, size, qty (or no heading row, in that order). Click a row to preview that person&apos;s garment.</p>
+              <p className="mt-2 text-xs text-mute">Export from Excel or Google Sheets as CSV. The first row must be the headings name, number, size, qty. Click a row to preview that person&apos;s garment.</p>
               {rosterNote && <p className="mt-2 text-sm" role="status">{rosterNote}</p>}
               {rosterGaps(config) > 0 && <p className="mt-2 text-sm text-stop" role="alert">{rosterGaps(config)} {rosterGaps(config) === 1 ? "line is" : "lines are"} missing a name or number that this design prints. Fill them in, or the factory is told to check with you.</p>}
               {config.roster.length > 0 && (

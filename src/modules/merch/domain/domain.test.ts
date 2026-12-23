@@ -249,16 +249,15 @@ describe("kit designer: layouts, placement and team sheet", () => {
     const { rows, skipped } = parseRoster("Name,Number,Size,Qty\r\n\"O'Neil, Sam\",7,m,2\r\nPatel,10,Large,\r\nNoSize,3,,1\r\n");
     expect(rows).toEqual([{ name: "O'Neil, Sam", number: "7", size: "M", qty: 2 }, { name: "Patel", number: "10", size: "L", qty: 1 }]);
     expect(skipped).toBe(1);
-    expect(parseRoster("Ali,#7,Small\nBea,8,M").rows).toEqual([{ name: "Ali", number: "7", size: "S", qty: 1 }, { name: "Bea", number: "8", size: "M", qty: 1 }]);
     expect(parseRoster("Size;Name;No\nL;Okafor;4").rows).toEqual([{ name: "Okafor", number: "4", size: "L", qty: 1 }]);
-    expect(parseRoster("A,1,XXS\nB,2,S")).toMatchObject({ rows: [], error: expect.stringContaining("first row") });
-    expect(parseRoster("A,1,S\nB,2,XXS\nC,3,M", false, 1)).toEqual({ rows: [{ name: "A", number: "1", size: "S", qty: 1 }], skipped: 2 });
-    // Headings it does not know are refused, never guessed at.
-    for (const sheet of ["Player Number,Full Name,Size (UK)\n7,Ali,S", "Size,Surname,Sponsor 1\nS,Ali,x", "Name,Bib Number\nAli,3"]) {
+    expect(parseRoster("name,number,size\nA,1,S\nB,2,XXS\nC,3,M", false, 1)).toEqual({ rows: [{ name: "A", number: "1", size: "S", qty: 1 }], skipped: 2 });
+    expect(parseRoster("Name\tNo\tSize\nAli\t4\tXL").rows).toEqual([{ name: "Ali", number: "4", size: "XL", qty: 1 }]);
+    expect(parseRoster("Name,Qty\nAlex Player,3", true).rows).toEqual([{ name: "Alex Player", number: "", size: "M", qty: 3 }]);
+    // Anything but the known headings is refused, never guessed at.
+    for (const sheet of ["Ali,#7,Small\nBea,8,M", "Player Number,Full Name,Size (UK)\n7,Ali,S", "Size,Name,Sponsor 1\nS,Ali,x", "Name,Size,Jersey Number,Quantity (pcs)\nAli,S,3,2", "Name,Number\nAli,3"]) {
       expect(parseRoster(sheet)).toMatchObject({ rows: [], error: expect.any(String) });
     }
-    expect(parseRoster("Alex Player\nSam Size", true).rows.map((r) => r.name)).toEqual(["Alex Player", "Sam Size"]);
-    expect(parseRoster("Ali\t4\tXL").rows).toEqual([{ name: "Ali", number: "4", size: "XL", qty: 1 }]);
+    expect(parseRoster("Full Name,Quantity (pcs)\nAlex,3", true)).toMatchObject({ rows: [], error: expect.any(String) });
     const deco = { id: "a", zoneId: "full-back", kind: "text", method: "screen-print", text: "SURNAME", widthMm: 250, heightMm: 60, personalise: "name" };
     const cfg = parseDesignConfig({ ...defaultDesignConfig("hoodie"), decorations: [deco], roster: rows });
     expect(rosterUnits(cfg)).toBe(3);
