@@ -134,11 +134,14 @@ function labelFrom(fragment: string, fallback: string): string {
 
 /** "Budget of £2000" is the event total; "Venue budget £450" is a line item. */
 const isStatedTotal = (context: string): boolean =>
-  TOTAL.test(context) && labelFrom(context.replace(new RegExp(TOTAL.source, "gi"), " "), "") === "";
+  TOTAL.test(context) && labelFrom(context.replace(new RegExp(TOTAL.source, "gi"), " ").replace(/\b(event|whole|full|our)\b/gi, " "), "") === "";
 
 const EACH_AMOUNT = new RegExp(`${RANGE.source}|${AMOUNT.source}`, "gi");
 /** Where the words between two amounts stop describing the first and start describing the second. */
-const HANDOVER = /:|\bwith\b|\b(?:each|per \w+|pp|a head)\b/i;
+const CONNECTOR = /:|\bwith\b/i;
+const QUALIFIER = /\b(?:each|per \w+|pp|a head)\b/i;
+/** "Venue £450 including a £100 deposit": the second figure is part of the first. */
+const INCLUDED = /\b(?:includ(?:es|ing)|of which)\b/i;
 
 /**
  * One budget line per "£ amount". Income is recognised by wording; everything else is a cost.
@@ -155,14 +158,16 @@ function parseBudget(text: string): { items: BudgetItem[]; statedTotal: number |
       const end = m.index + m[0].length;
       const next = amounts[i + 1];
       const between = next ? fragment.slice(end, next.index) : fragment.slice(end);
-      const handover = next ? between.match(HANDOVER) : null;
-      // A qualifier such as "each" stays with the amount before it; ":" and "with" belong to neither.
-      const keep = !next ? between.length : !handover ? 0 : handover.index! + (/^(:|with)$/i.test(handover[0]) ? 0 : handover[0].length);
+      // Up to ":" or "with" describes this amount; failing that, a trailing qualifier such as "each" does.
+      const connector = between.match(CONNECTOR);
+      const qualifier = between.match(QUALIFIER);
+      const keep = !next ? between.length : connector ? connector.index! : qualifier ? qualifier.index! + qualifier[0].length : 0;
       const context = fragment.slice(start, end + keep);
       start = end + keep;
       // m[1..4] is a range, m[5..6] a single amount. The upper end decides whether approval is needed.
       const amountGbp = m[1] !== undefined ? Math.max(toNumber(m[1], m[2]), toNumber(m[3], m[4])) : toNumber(m[5], m[6]);
       if (!Number.isFinite(amountGbp) || amountGbp <= 0 || amountGbp > 1_000_000) return;
+      if (i > 0 && INCLUDED.test(context)) return;
       const income = isIncome(context);
       const perHead = PER_HEAD.test(context) || (income && /ticket|pay/i.test(context));
       const isTicket = income && perHead && !hasTicket;

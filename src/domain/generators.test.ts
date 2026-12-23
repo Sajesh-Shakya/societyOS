@@ -40,6 +40,7 @@ describe("contact redaction", () => {
   it("keeps a meeting ID attendees need", () => {
     const text = "Zoom meeting ID: 123 4567 8901, passcode 482913";
     expect(redactContacts(text)).toBe(text);
+    expect(redactContacts("Booking contact 447700900123")).not.toMatch(/900123/);
   });
 
   it("leaves dates, times, prices and headcounts alone", () => {
@@ -83,6 +84,12 @@ describe("heuristic spend", () => {
   it("reads every amount in a clause", () => {
     expect(costs("Venue £650 with catering £100–£200")).toEqual([650, 200]);
     expect(costs("Venue budget £450, catering £100")).toEqual([450, 100]);
+  });
+
+  it("does not double count a named total or an included part", () => {
+    expect(costs("Event budget £450, venue £300, catering £150")).toEqual([300, 150]);
+    expect(costs("Venue £450 including a £100 deposit")).toEqual([450]);
+    expect(findBudgetItems("£12 each for tickets: venue £300")).toMatchObject([{ kind: "income", amountGbp: 12, isTicket: true }, { kind: "expense", amountGbp: 300 }]);
   });
 
   it("keeps the wording before a colon with its amount", () => {
