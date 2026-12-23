@@ -93,4 +93,17 @@ describe("readUnionEmail", () => {
     expect(readUnionEmail("We are pleased to confirm your booking for 12 March 2027.").outcome).toBe("approved");
     expect(readUnionEmail("We are pleased to confirm that your grant has been approved.").outcome).toBe("approved");
   });
+
+  it("reads an approval that follows an acknowledgement in the same sentence", () => {
+    expect(readUnionEmail("We’re pleased to confirm that we received and approved your application.").outcome).toBe("approved");
+    expect(readUnionEmail("We have reviewed and approved your budget.").outcome).toBe("approved");
+  });
+
+  it("does not read a request to confirm receipt as the Union receiving anything", () => {
+    for (const text of ["Please confirm receipt of this email.", "Kindly reply to confirm receipt.", "Can you confirm receipt of the invoice?"]) {
+      expect(readUnionEmail(text).outcome, text).toBeNull();
+    }
+    expect(readUnionEmail("I can confirm receipt of your form.").outcome).toBe("submitted");
+    expect(readUnionEmail("Writing to confirm receipt of your request.").outcome).toBe("submitted");
+  });
 });

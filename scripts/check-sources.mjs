@@ -17,9 +17,10 @@ const ALLOWED_HOSTS = new Set([
 
 const ENTITIES = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " " };
 
-// Freshdesk has no <article>: the article sits between these two markers, with the search box and
-// navigation before it and the feedback form, related articles and footer after it.
-const FRESHDESK_START = "fw-content--single-article";
+// Freshdesk has no <article>: the title, its "Modified on" line and the article sit between these two
+// markers, with the search box and navigation before them and the feedback form, related articles
+// and footer after.
+const FRESHDESK_START = "fw-page-title-wrapper";
 const FRESHDESK_END = "fw-feedback";
 
 /** The part of a page that holds the guidance itself, so a change to the menus around it is not a change. */
@@ -68,14 +69,12 @@ export function compareSources(recorded, current) {
   return { changed, unreachable };
 }
 
-// 66 pages, 6 at a time, two tries of 15 seconds each: under 6 minutes even if every request stalls,
+// 67 requests, 6 sources at a time, two tries of 15 seconds each: about 6 minutes even if every one stalls,
 // so the report is always written before the weekly job's time limit.
 const BATCH = 6;
 const TIMEOUT_MS = 15_000;
 
-/** `source.check` is fetched instead of `source.url` where the page itself is filled in by a script. */
-async function fetchSource(source) {
-  const url = source.check ?? source.url;
+async function fetchBody(url) {
   if (!ALLOWED_HOSTS.has(new URL(url).hostname)) return { error: "host not on the allowed list" };
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
@@ -86,8 +85,7 @@ async function fetchSource(source) {
       });
       if (!res.ok) return { error: `HTTP ${res.status}` };
       if (!ALLOWED_HOSTS.has(new URL(res.url).hostname)) return { error: "redirected to another site" };
-      const body = await res.text();
-      return { hash: source.check ? rawFingerprint(body) : fingerprint(body) };
+      return { body: await res.text() };
     } catch (error) {
       if (attempt === 1) return { error: error instanceof Error ? error.name : "fetch failed" };
     }
@@ -95,10 +93,22 @@ async function fetchSource(source) {
   return { error: "fetch failed" };
 }
 
+/**
+ * Where a page is filled in by a script, `source.check` holds the file with its real content. That
+ * file is fingerprinted, and the page people are sent to must still open.
+ */
+export async function readSource(source, get = fetchBody) {
+  const page = await get(source.url);
+  if (page.error) return { error: page.error };
+  if (!source.check) return { hash: fingerprint(page.body) };
+  const content = await get(source.check);
+  return content.error ? { error: `${content.error} (content file)` } : { hash: rawFingerprint(content.body) };
+}
+
 async function main() {
   const write = process.argv.includes("--write");
   const data = JSON.parse(await readFile(FILE, "utf8"));
-  const fetched = await inBatches(data.sources, BATCH, fetchSource);
+  const fetched = await inBatches(data.sources, BATCH, (source) => readSource(source));
   const current = new Map(data.sources.map((source, i) => [source.url, fetched[i]]));
   if (write) {
     data.checkedOn = new Date().toISOString().slice(0, 10);

@@ -34,13 +34,14 @@ const RULES: ReadonlyArray<{ outcome: EmailOutcome; pattern: RegExp }> = [
   },
   {
     outcome: "approved",
-    // "Pleased to confirm receipt" only acknowledges the request, so it is left to the next rule.
-    pattern: /\b(?:(?:has|have|was|were|is|are)\s+(?:now\s+)?(?:been\s+)?(?:approved|confirmed|accepted|successful)|(?:pleased|happy)\s+to\s+(?:approve|confirm(?!\s+(?:the\s+)?(?:receipt|(?:that\s+)?(?:we\s+(?:have\s+)?received|we['’]ve\s+received|(?:it|this|your\s+\w+)\s+(?:has|have)\s+been\s+(?:received|submitted|logged)))))|we\s+have\s+approved)\b/i,
+    // "Pleased to confirm receipt" only acknowledges the request, so it is left to the next rule,
+    // unless the same sentence goes on to approve it.
+    pattern: /\b(?:(?:has|have|was|were|is|are)\s+(?:now\s+)?(?:been\s+)?(?:approved|confirmed|accepted|successful)|(?:pleased|happy)\s+to\s+(?:approve|confirm(?!\s+(?:the\s+)?(?:receipt|(?:that\s+)?(?:we\s+(?:have\s+)?received|we['’]ve\s+received|(?:it|this|your\s+\w+)\s+(?:has|have)\s+been\s+(?:received|submitted|logged)))))|we\s+have\s+approved|(?:received|reviewed|considered|checked)\s+(?:it\s+)?and\s+(?:have\s+)?approved)\b/i,
   },
   {
     outcome: "submitted",
     pattern:
-      /\b(?:(?:has|have|was|were)\s+been\s+(?:received|submitted|logged)|we(?:\s+have|['’]ve)?\s+received|confirm(?:ing)?\s+(?:the\s+)?receipt|thank\s+you\s+for\s+(?:your\s+)?(?:submitting|submission|request|application|getting\s+in\s+touch)|ticket\s+has\s+been\s+(?:created|raised))\b/i,
+      /\b(?:(?:has|have|was|were)\s+been\s+(?:received|submitted|logged)|we(?:\s+have|['’]ve)?\s+received|(?:(?:we|i)\s+(?:can\s+|hereby\s+)?confirm|(?:pleased|happy|writing|like)\s+to\s+confirm|confirming)\s+(?:the\s+)?receipt|thank\s+you\s+for\s+(?:your\s+)?(?:submitting|submission|request|application|getting\s+in\s+touch)|ticket\s+has\s+been\s+(?:created|raised))\b/i,
   },
 ];
 

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error: a plain Node script with no types.
-import { compareSources, fingerprint, inBatches, pageText, rawFingerprint } from "../../../scripts/check-sources.mjs";
+import { compareSources, fingerprint, inBatches, pageText, rawFingerprint, readSource } from "../../../scripts/check-sources.mjs";
 import { citedSources } from "./registry";
 
 const recorded = JSON.parse(readFileSync("docs/union-sources.json", "utf8")) as { checkedOn: string; sources: Array<{ title: string; url: string; hash: string; check?: string }> };
@@ -43,17 +43,18 @@ describe("page fingerprint", () => {
 });
 
 describe("a Freshdesk page, which has no article element", () => {
-  const page = (body: string, around: string) =>
-    `<html><body><div class="fw-popular-articles-search">Search ${around}</div><div class="fw-content fw-content--single-article line-numbers"><h1>Food</h1>${body}</div><div class="fw-feedback">Was this helpful?</div><aside class="sidebar">Related: ${around}</aside><footer>${around}</footer></body></html>`;
+  const page = (body: string, around: string, title = "Food") =>
+    `<html><body><div class="fw-popular-articles-search">Search ${around}</div><section class="fw-page-title-wrapper"><h1 class="fw-page-title">${title}</h1><p>Modified on Fri, 31 Jul</p></section><div class="fw-content fw-content--single-article line-numbers">${body}</div><div class="fw-feedback">Was this helpful?</div><aside class="sidebar">Related: ${around}</aside><footer>${around}</footer></body></html>`;
 
   it("reads only the article", () => {
-    expect(pageText(page("<p>Tell the Union 10 days before.</p>", "Minibus guide"))).toBe("Food Tell the Union 10 days before.");
+    expect(pageText(page("<p>Tell the Union 10 days before.</p>", "Minibus guide"))).toBe("Food Modified on Fri, 31 Jul Tell the Union 10 days before.");
   });
 
   it("is unchanged when related links and navigation change, and changes with the article", () => {
     const base = fingerprint(page("<p>Tell the Union 10 days before.</p>", "Minibus guide"));
     expect(fingerprint(page("<p>Tell the Union 10 days before.</p>", "A brand new related article"))).toBe(base);
     expect(fingerprint(page("<p>Tell the Union 15 days before.</p>", "Minibus guide"))).not.toBe(base);
+    expect(fingerprint(page("<p>Tell the Union 10 days before.</p>", "Minibus guide", "Food and alcohol"))).not.toBe(base);
   });
 });
 
@@ -61,6 +62,15 @@ describe("a source checked through another address", () => {
   it("the Committee Admin Form is checked by its definition, since the page itself is filled in by a script", () => {
     const form = recorded.sources.find((s) => s.url.includes("cognitoforms.com"));
     expect(form?.check).toMatch(/^https:\/\/www\.cognitoforms\.com\/svc\/load-form\/form-def\//);
+  });
+
+  it("fingerprints the content file, and still reports the page people are sent to when it breaks", async () => {
+    const source = { title: "Form", url: "https://page", check: "https://content", hash: "" };
+    const get = (bodies: Record<string, { body?: string; error?: string }>) => async (url: string) => bodies[url];
+    expect(await readSource(source, get({ "https://page": { body: "<title>Form</title>" }, "https://content": { body: "fields" } }))).toEqual({ hash: rawFingerprint("fields") });
+    expect(await readSource(source, get({ "https://page": { error: "HTTP 404" }, "https://content": { body: "fields" } }))).toEqual({ error: "HTTP 404" });
+    expect(await readSource(source, get({ "https://page": { body: "x" }, "https://content": { error: "HTTP 500" } }))).toEqual({ error: "HTTP 500 (content file)" });
+    expect(await readSource({ title: "Page", url: "https://page", hash: "" }, get({ "https://page": { body: "<article>Hi</article>" } }))).toEqual({ hash: fingerprint("<article>Hi</article>") });
   });
 
   it("counts every byte of a file that is not a page", () => {
