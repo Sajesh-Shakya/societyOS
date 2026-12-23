@@ -12,7 +12,7 @@ import { easing } from "maath";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { CATALOGUE, resolveShape, type PlacementZone, type ViewId, type ZoneId } from "../domain/catalogue";
-import { MESH_PANEL, MODEL_URL, PIPING_MM, YOKE_MM, garmentState, modelFor, type GarmentState, type MeshName } from "../domain/garment-model";
+import { MESH_PANEL, PIPING_MM, YOKE_MM, garmentState, modelFor, type GarmentState, type MeshName } from "../domain/garment-model";
 import { clampOffset, topAligned, type Decoration, type DesignConfig } from "../domain/schema";
 import { decorationTexture } from "./decoration-texture";
 import type { ArtworkSources, DragTarget } from "./shared";
@@ -54,6 +54,13 @@ export function CameraRig({ view, presets = VIEW_PRESETS }: { view: ViewId; pres
     first.current = false;
     invalidate();
   }, [view, presets, aspect, invalidate]);
+  const dom = useThree((s) => s.gl.domElement);
+  // OrbitControls turns touch scrolling off on the element it listens to; keep vertical page scroll on phones.
+  useEffect(() => {
+    const el = dom.parentElement?.parentElement ?? dom;
+    const id = requestAnimationFrame(() => { el.style.touchAction = "pan-y"; dom.style.touchAction = "pan-y"; });
+    return () => cancelAnimationFrame(id);
+  }, [dom]);
   useFrame((st, dt) => {
     const g = goal.current, c = controls.current;
     if (!g || !c) return;
@@ -78,8 +85,8 @@ export function CameraRig({ view, presets = VIEW_PRESETS }: { view: ViewId; pres
 export function StudioLighting({ floorY = -0.5 * FIT + LIFT - 0.03 }: { floorY?: number }) {
   return (
     <>
-      <Environment files="/textures/studio_small_03_1k.hdr" environmentIntensity={0.6} environmentRotation={[0, Math.PI / 2, 0]} />
-      <directionalLight position={[0.8, 3, 1.8]} intensity={1.2} castShadow shadow-mapSize={[1024, 1024]} shadow-radius={6} shadow-bias={-0.0005} shadow-normalBias={0.03}>
+      <Environment files="/textures/studio_small_03_1k.hdr" environmentIntensity={0.22} environmentRotation={[0, Math.PI / 2, 0]} />
+      <directionalLight position={[0.8, 3, 1.8]} intensity={0.75} castShadow shadow-mapSize={[1024, 1024]} shadow-radius={6} shadow-bias={-0.0005} shadow-normalBias={0.03}>
         <orthographicCamera attach="shadow-camera" args={[-1, 1, 1, -1, 0.1, 8]} />
       </directionalLight>
       <ContactShadows position={[0, floorY, 0]} scale={2.4} far={1.2} blur={2.8} opacity={0.32} resolution={512} />
@@ -213,7 +220,7 @@ function paintLayout(canvas: HTMLCanvasElement, base: string, group: "body" | "s
     ctx.fillRect(TEX / 2, top, TEX / 2 - (px(0) + inner), TEX - top);
     ctx.fillRect(TEX - (px(0) - inner), top, px(0) - inner, TEX - top);
   }
-  if (s.yoke) {
+  if (s.yoke && group === "body") {
     ctx.fillStyle = s.yoke.colour;
     ctx.fillRect(0, 0, TEX, py(YOKE_MM));
     ctx.fillStyle = s.yoke.piping;
@@ -273,10 +280,11 @@ export function GarmentModel({ config, artwork, drag }: { config: DesignConfig; 
     });
     const extras = gltf.scene.userData as { uvBox?: [number, number, number, number]; bodyHalfWidth?: number };
     const bodyHalf = (extras.bodyHalfWidth ?? 0.28) * sx;
-    const chestMm = shape.kind === "top" ? shape.chestMm : 560;
+    // Models are one unit from high point shoulder to hem, so millimetres map through the body length.
+    const lengthMm = shape.kind === "top" ? shape.lengthMm : 700;
     const uv = extras.uvBox;
     const uvBox: Metrics["uvBox"] = uv ? [uv[0] * sx, 0.5 + (uv[1] - 0.5) * sy, uv[2] * sx, 0.5 + (uv[3] - 0.5) * sy] : [box.min.x, box.min.y, box.max.x, box.max.y];
-    const metrics: Metrics = { uvBox, bodyHalf, k: (bodyHalf * 2) / chestMm };
+    const metrics: Metrics = { uvBox, bodyHalf, k: sy / lengthMm };
     const c = box.getCenter(new THREE.Vector3());
     return { parts, recut, geos: Object.fromEntries(parts.map((p) => [p.name, p.geometry])) as Partial<Record<MeshName, THREE.BufferGeometry>>, metrics, centre: [-c.x, 0, -c.z] as [number, number, number] };
   }, [gltf, spec.hide, style, shape]);
@@ -311,6 +319,8 @@ export function GarmentModel({ config, artwork, drag }: { config: DesignConfig; 
   };
   const down = (e: ThreeEvent<PointerEvent>) => {
     if (!drag || !dragFrame || !dragD) return;
+    // The body mesh holds both front and back: ignore a press on the side facing away from the zone.
+    if (e.face && e.face.normal.dot(new THREE.Vector3(...FACING[dragFrame.facing].dir)) > 0) return;
     const [x, y] = pointerMm(e, dragFrame);
     // Only a press inside the print zone moves the artwork; anywhere else still orbits the camera.
     if (Math.abs(x) > drag.zone.maxWidthMm / 2 || y < 0 || y > drag.zone.maxHeightMm) return;
@@ -362,4 +372,3 @@ export function GarmentModel({ config, artwork, drag }: { config: DesignConfig; 
   );
 }
 
-Object.values(MODEL_URL).forEach((url) => useGLTF.preload(url));

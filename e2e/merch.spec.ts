@@ -109,7 +109,7 @@ test("group buy: mock checkout fills the MOQ, ledger updates, supplier milestone
     await expect(page.getByTestId("moq-count")).toHaveText(`${i * 5} of 20 ordered`);
     await page.getByRole("button", { name: "L", exact: true }).click();
     await page.getByLabel("Your name").fill(`Buyer ${i}`);
-    await page.getByLabel("Email for your receipt").fill(`buyer${i}@example.com`);
+    await page.getByLabel("Email", { exact: true }).fill(`buyer${i}@example.com`);
     await page.getByLabel("Quantity").selectOption("5");
     if (i === 0) await shot(page, "05-campaign");
     await page.getByRole("button", { name: /^Pay £160\.00/ }).click();

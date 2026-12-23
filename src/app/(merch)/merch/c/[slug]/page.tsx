@@ -18,9 +18,11 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   const loaded = row ? await loadDesignVersionById(row.design_version_id) : null;
   if (!row || !loaded) notFound();
   const sp = await searchParams;
+  const paid = await paidOrders(row.id);
+  const confirmed = !!sp.paid && paid.some((o) => o.id === sp.paid || o.ref === sp.paid);
   const style = CATALOGUE[loaded.config.styleId];
   // Only the aggregate projection leaves the server: no buyer names, emails or personalisation.
-  const c = toPublicCampaign(row, await paidOrders(row.id), loaded.config.styleId);
+  const c = toPublicCampaign(row, paid, loaded.config.styleId);
   let sandbox = false;
   try {
     sandbox = adapters().payments().mode === "mock";
@@ -32,7 +34,9 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   return (
     <div className="mx-auto grid max-w-[1100px] gap-5 px-4 py-6 lg:grid-cols-[1fr_400px]">
       <div>
-        {sp.paid && <p role="status" className="mb-4 rounded-[3px] border border-go/30 bg-go-soft px-3 py-2 text-sm font-semibold text-go">Payment received. Your order is in the batch and a receipt is on its way.</p>}
+        {sp.paid && (confirmed
+          ? <p role="status" className="mb-4 rounded-[3px] border border-go/30 bg-go-soft px-3 py-2 text-sm font-semibold text-go">Payment received. Your order is in the batch.</p>
+          : <p role="status" className="mb-4 rounded-[3px] border border-line bg-wash px-3 py-2 text-sm">We are confirming your payment. Refresh this page in a minute to see your order in the batch.</p>)}
         {sp.cancelled && <p role="status" className="mb-4 rounded-[3px] border border-line bg-wash px-3 py-2 text-sm">Checkout cancelled. You have not been charged.</p>}
         <p className="text-xs font-semibold uppercase tracking-wide text-mute">{c.societyName} · group buy</p>
         <h1 className="mt-1 text-2xl font-serif font-medium tracking-tight sm:text-4xl">{c.title}</h1>

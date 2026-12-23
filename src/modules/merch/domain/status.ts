@@ -64,7 +64,7 @@ export function transitionBlocker(from: PipelineStatus, to: PipelineStatus, acto
       if (!ctx.hasTracking) return "Enter the carrier and tracking number first";
       return ctx.hasOriginProof ? null : "Enter the UK DCTS proof of origin (invoice declaration or GSP Form A) first";
     case "delivered":
-      return null;
+      return actor === "admin" ? null : "Delivery is confirmed by the buyer, not the factory";
     default:
       return "Unknown status";
   }

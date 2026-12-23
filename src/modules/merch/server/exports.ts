@@ -48,6 +48,15 @@ export async function reconciliationCsv(): Promise<string> {
   return toCsv(rows);
 }
 
+/** Admin-only: who ordered what, for handing out garments and matching refunds. Never sent to the supplier. */
+export async function buyersCsv(campaign: CampaignRow): Promise<string> {
+  const rows: unknown[][] = [["Order ref", "Name", "Email", "Size", "Quantity", "Sleeve initials", "Back name", "Status", "Total GBP", "Paid on"]];
+  for (const o of await db().find("merch_orders", { campaign_id: campaign.id })) {
+    rows.push([o.ref, o.buyer_name, o.buyer_email, o.size, o.qty, o.sleeve_initials, o.back_name, o.status, gbp(o.total_pence), o.paid_at?.slice(0, 10) ?? ""]);
+  }
+  return toCsv(rows);
+}
+
 /** Optional sheet for a society treasurer. Flags typical union PO / budget thresholds; it is not a compliance check. */
 export async function unionCostSummaryCsv(campaign: CampaignRow): Promise<string> {
   const m = await campaignMargin(campaign);

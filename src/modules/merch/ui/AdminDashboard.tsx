@@ -160,6 +160,7 @@ export function AdminDashboard({ campaigns, sandbox, storeMode }: { campaigns: A
                   <a className={btnGhost} href={`/merch/c/${c.slug}`}>Campaign page</a>
                   <a className={btnGhost} href={`/merch/d/${c.designSlug}?v=${c.designVersion}`}>Design v{c.designVersion}</a>
                   <a className={btnGhost} href={`/api/merch/campaigns/${c.slug}/sizes`}>Size CSV</a>
+                  <a className={btnGhost} href={`/api/merch/admin/export?kind=buyers&campaign=${c.id}`}>Orders with buyers CSV</a>
                   <a className={btnGhost} href={`/api/merch/admin/export?kind=union&campaign=${c.id}`}>Society Union Cost Summary</a>
                   {c.status === "live" && <button type="button" className={btnGhost} disabled={busy} onClick={() => void act("close", c.id, {}, "Campaign closed")}>Close orders</button>}
                 </div>

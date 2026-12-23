@@ -57,7 +57,7 @@ export function OrderForm({ campaign, oneSize, sandbox }: { campaign: PublicCamp
         <input id="o-name" className={input} required minLength={2} maxLength={80} autoComplete="name" value={form.buyerName} onChange={set("buyerName")} />
       </div>
       <div>
-        <label className={label} htmlFor="o-email">Email for your receipt</label>
+        <label className={label} htmlFor="o-email">Email</label>
         <input id="o-email" type="email" className={input} required maxLength={120} autoComplete="email" value={form.buyerEmail} onChange={set("buyerEmail")} />
       </div>
       <div>

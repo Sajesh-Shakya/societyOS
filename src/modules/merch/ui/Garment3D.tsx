@@ -384,6 +384,7 @@ export default function Garment3D(props: Garment3DProps) {
     <Canvas
       dpr={[1, 2]}
       frameloop="demand"
+      flat
       shadows="soft"
       camera={{ fov: 30, position: VIEW_PRESETS.front.position, near: 0.1, far: 10 }}
       gl={{ antialias: true, powerPreference: "low-power" }}
