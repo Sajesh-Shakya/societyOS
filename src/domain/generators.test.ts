@@ -28,6 +28,43 @@ describe("contact redaction", () => {
       expect(out).not.toMatch(/@|\d{8}|900123/);
     }
   });
+
+  it("removes numbers, spelled-out emails and handles written informally", () => {
+    for (const text of ["call 447700900123", "ring 7700 900123", "alice at imperial dot ac dot uk", "dm @alice.smith"]) {
+      const out = redactContacts(text);
+      expect(out.length).toBeLessThanOrEqual(text.length);
+      expect(out).not.toMatch(/900123|imperial|alice/);
+    }
+  });
+
+  it("leaves dates, times, prices and headcounts alone", () => {
+    for (const text of [
+      "2027-03-14 19:00 at the Union Bar",
+      "14/03/2027, doors 19.30, 300 guests",
+      "Coach £1,250.00 for 22 players on 6 February 2027",
+      "Meet at Beit Quad, £5 at the door",
+    ]) {
+      expect(redactContacts(text)).toBe(text);
+    }
+  });
+});
+
+describe("heuristic spend", () => {
+  const costs = (text: string) => findBudgetItems(text).filter((i) => i.kind === "expense").map((i) => i.amountGbp);
+
+  it("takes the upper end of a range", () => {
+    expect(costs("Venue £300-£900")).toEqual([900]);
+    expect(costs("Catering £1k to £1.5k")).toEqual([1500]);
+  });
+
+  it("does not add a stated total to its own line items", () => {
+    expect(costs("Budget of £2000: venue £800, catering £700")).toEqual([800, 700]);
+    expect(costs("Total budget £2000")).toEqual([2000]);
+  });
+
+  it("reads every amount joined by plus", () => {
+    expect(costs("Venue hire £300 plus catering £400 for 60 people")).toEqual([300, 400]);
+  });
 });
 
 describe("heuristic extraction", () => {
