@@ -37,6 +37,11 @@ describe("contact redaction", () => {
     }
   });
 
+  it("keeps a meeting ID attendees need", () => {
+    const text = "Zoom meeting ID: 123 4567 8901, passcode 482913";
+    expect(redactContacts(text)).toBe(text);
+  });
+
   it("leaves dates, times, prices and headcounts alone", () => {
     for (const text of [
       "2027-03-14 19:00 at the Union Bar",

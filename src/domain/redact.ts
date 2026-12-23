@@ -3,8 +3,11 @@ import type { PlanContent } from "./event";
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 /** UK and international phone numbers: 10 or more digits with optional +, spaces, dashes or brackets. */
 const PHONE = /(?:\+|\b0)(?:[\s().-]*\d){9,14}\b/g;
-/** Numbers written without a leading + or 0, e.g. "447700900123" or "7700 900123". ISO dates are left alone. */
-const BARE_PHONE = /(?<![\d£.,:/-])(?!\d{4}-\d{2}-\d{2})(?:\d[ -]?){9,14}\d(?![:/.,-]?\d)/g;
+/**
+ * Numbers written without a leading + or 0, e.g. "447700900123" or "7700 900123". ISO dates are left
+ * alone, and so are numbers introduced as an ID, code or reference (e.g. a meeting ID attendees need).
+ */
+const BARE_PHONE = /(?<![\d£.,:/-]|\d[ -]|\b(?:id|code|passcode|ref|reference|booking|order|invoice)\b[\s:#.-]*)(?!\d{4}-\d{2}-\d{2})(?:\d[ -]?){9,14}\d(?![:/.,-]?\d)/g;
 /** "alice at imperial dot ac dot uk". */
 const SPELLED_EMAIL = /[\w.+-]+\s+(?:at|\(at\)|\[at\])\s+[\w-]+(?:\s+(?:dot|\(dot\)|\[dot\])\s+[\w-]+)+/gi;
 /** Social handles such as "@alice.smith". */
