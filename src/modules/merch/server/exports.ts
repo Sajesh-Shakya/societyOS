@@ -54,7 +54,8 @@ export async function buyersCsv(campaign: CampaignRow): Promise<string> {
   for (const o of await db().find("merch_orders", { campaign_id: campaign.id })) {
     rows.push([o.ref, o.buyer_name, o.buyer_email, o.size, o.qty, o.sleeve_initials, o.back_name, o.status, gbp(o.total_pence), o.paid_at?.slice(0, 10) ?? ""]);
   }
-  return toCsv(rows);
+  // The byte order mark makes Excel read accented and non-Latin buyer names as UTF-8.
+  return `\uFEFF${toCsv(rows)}`;
 }
 
 /** Optional sheet for a society treasurer. Flags typical union PO / budget thresholds; it is not a compliance check. */
