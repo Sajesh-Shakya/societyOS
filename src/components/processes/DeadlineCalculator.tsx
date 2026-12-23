@@ -18,7 +18,7 @@ export function DeadlineCalculator({
 }) {
   const [neededBy, setNeededBy] = useState("");
   const [variant, setVariant] = useState("");
-  if (!process.lead && process.responseWorkingDays === undefined) return null;
+  if (!process.lead) return null;
   const tracking = isIsoDate(neededBy) ? trackRequest(process, { status: "preparing", neededBy, submittedOn: null, variant }, today, calendar) : null;
   return (
     <section aria-labelledby="calc-heading" className="card p-4 sm:p-5">
@@ -30,6 +30,7 @@ export function DeadlineCalculator({
             <option value="">No, the usual lead time</option>
             {process.leadVariants.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
           </select>
+          <p className="mt-1 text-sm text-mute">If more than one applies, choose the longest.</p>
         </>
       ) : null}
       <label htmlFor="calc-date" className="label mt-3">Date you need it for</label>

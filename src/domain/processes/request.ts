@@ -71,17 +71,18 @@ export function submitByDate(lead: ProcessLead, neededBy: string, cal: WorkingCa
 }
 
 type Timed = Pick<ProcessDefinition, "lead" | "leadVariants" | "responseWorkingDays">;
+type Led = Pick<ProcessDefinition, "lead" | "leadVariants">;
 
 /**
- * The lead time a request counts back from. A chosen variant wins. A process with no lead time falls
- * back to its response time (ask that long before you need the answer), and failing that the
- * needed-by date is the deadline itself, as with a grant round.
+ * The lead time a request counts back from. A chosen variant wins. Where the union publishes no lead
+ * time the needed-by date is the deadline itself, as with a grant round: response times are targets
+ * for the union, not a safe margin to plan a payment or approval around.
  */
-export function leadFor(process: Timed, variant = ""): ProcessLead {
+export function leadFor(process: Led, variant = ""): ProcessLead {
   return (
     process.leadVariants?.find((v) => v.id === variant)?.lead ??
     process.lead ??
-    { workingDays: process.responseWorkingDays ?? 0 }
+    { workingDays: 0 }
   );
 }
 
