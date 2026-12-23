@@ -1,0 +1,53 @@
+# Implementation plan
+
+Sequential PRs against `main`, stacked in this order. Every PR must pass the gate below.
+
+**Gate:** `npm run verify` = typecheck, lint, unit tests, RLS tests, production build. UI PRs also run
+`npm run e2e` (Playwright at 1440 px and 390 px, screenshots, zero `console.error` on core pages).
+
+| # | PR | Contents | Status |
+| --- | --- | --- | --- |
+| 1 | Docs and skills | Living docs, agent skills, `.env.example`, removal of hackathon starter folders | done |
+| 2 | Rules and schema | Calendar, rulebook registry (Imperial, Exeter Guild/AU), evaluate, budget and risk maths, multi-tenant schema + RLS, PGlite RLS tests | planned |
+| 3 | AI, API, exports | AI provider + mock, extraction, grounded FAQ core, CSV/Markdown/ICS exports, rate limiting, demo store, route handlers | planned |
+| 4 | Public UI | Landing, sandbox, confirmation step, plan workspace, privacy, terms, SEO/OG | planned |
+| 5 | Design polish + E2E | Pass with `impeccable` / `web-design-guidelines`, Playwright suite and screenshots | planned |
+| 6 | Workspace | Auth, societies, invites and roles, saved events, clone to new year, shareable FAQ page, reminders + email | planned |
+| 7 | Launch readiness | CI workflow, security diff review, README deployment checklist | planned |
+
+## Agent skills
+
+Installed into `.agents/skills/` (pinned in `skills-lock.json`):
+
+| Skill | Source | Used for |
+| --- | --- | --- |
+| `impeccable` | pbakaus/impeccable | Design critique and polish (PR 5) |
+| `vercel-react-best-practices`, `web-design-guidelines`, `vercel-composition-patterns` | vercel-labs/agent-skills | React/Next.js and accessibility review |
+| `supabase-postgres-best-practices` | supabase/agent-skills | Schema and RLS |
+| `frontend-design`, `webapp-testing` | anthropics/skills | Visual direction, Playwright |
+| `resend`, `react-email`, `email-best-practices` | resend/resend-skills | Transactional email |
+
+Skipped:
+- `agent-email-inbox`, `resend-cli` (from resend-skills) — not needed for sending reminders.
+- `obra/superpowers`, `heydamir/unslop` — optional; overlap with `impeccable` and this plan.
+- `cloudflare/security-audit-skill` — high token cost. **Optional, human-approved step before launch.**
+
+Script review notes: `impeccable/scripts/impeccable` is a launcher that downloads a platform binary
+from the project's GitHub releases and verifies it against `engine-checksums.txt`; it only runs if an
+agent invokes it. Install was run with `--no-hooks`. `webapp-testing/scripts/with_server.py` starts a
+local server for Playwright. `resend/references/fetch-all-templates.mjs` reads `RESEND_API_KEY` and
+lists templates. Nothing runs at install or build time.
+
+## Live checks that need secrets
+
+These cannot run without credentials and are listed in each PR they affect:
+- Applying migrations to a hosted Supabase project and signing in through Supabase Auth email.
+- A live LLM call (`LLM_API_KEY`).
+- A real Resend send (also needs explicit approval).
+
+## Decisions log
+
+- 2026-12-23 — `main` did not exist; created from `feat/society-ops-autopilot` unchanged.
+- 2026-12-23 — Bank holidays 2026–2028 confirmed against `gov.uk/bank-holidays.json`.
+- 2026-12-23 — Compliance is derived from facts at render time rather than stored.
+- 2026-12-23 — Demo plans are immutable on the server; anonymous edits stay in the browser.
