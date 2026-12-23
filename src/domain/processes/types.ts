@@ -70,6 +70,8 @@ export interface KeyDate {
   title: string;
   action: string;
   processId?: string;
+  /** Dates that share a cycle are one piece of work, such as an election's nominations and voting. */
+  cycle?: string;
   confidence: Confidence;
   source: Source;
 }

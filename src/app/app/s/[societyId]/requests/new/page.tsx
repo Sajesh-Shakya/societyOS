@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createRequestAction } from "@/app/app/request-actions";
 import { RequestForm } from "@/components/processes/RequestForm";
+import { isIsoDate } from "@/domain/calendar/working-days";
 import { getProcess, processesFor } from "@/domain/processes/registry";
 import { requireSession } from "@/server/db/session";
 import { canEdit, getSociety } from "@/server/store/workspace";
@@ -11,7 +12,7 @@ export default async function NewRequestPage({
   searchParams,
 }: {
   params: Promise<{ societyId: string }>;
-  searchParams: Promise<{ process?: string | string[] }>;
+  searchParams: Promise<{ process?: string | string[]; neededBy?: string | string[] }>;
 }) {
   const { societyId } = await params;
   const session = await requireSession(`/app/s/${societyId}/requests/new`);
@@ -20,7 +21,8 @@ export default async function NewRequestPage({
   if (!canEdit(society.role)) redirect(`/app/s/${society.id}`);
   const processes = processesFor(society.universityId);
   if (processes.length === 0) redirect(`/app/s/${society.id}`);
-  const wanted = (await searchParams).process;
+  const { process: wanted, neededBy: wantedDate } = await searchParams;
+  const neededBy = isIsoDate(wantedDate) ? wantedDate : "";
   const preset = typeof wanted === "string" ? getProcess(wanted) : undefined;
   const processId = preset?.universityId === society.universityId ? preset.id : processes[0].id;
 
@@ -37,7 +39,7 @@ export default async function NewRequestPage({
         <RequestForm
           action={createRequestAction.bind(null, society.id)}
           processes={processes.map((p) => ({ id: p.id, title: p.title, area: p.area, variants: p.leadVariants?.map((v) => ({ id: v.id, label: v.label })) }))}
-          values={{ processId, title: "", neededBy: "", variant: "", status: "preparing", submittedOn: "", reference: "", notes: "" }}
+          values={{ processId, title: "", neededBy, variant: "", status: "preparing", submittedOn: "", reference: "", notes: "" }}
         />
       </div>
     </div>
