@@ -200,6 +200,17 @@ describe("tenant isolation", () => {
     await expect(as("service", "update public.events set society_id = $1 where id = $2", [societyB, eventA])).rejects.toThrow(/immutable/);
   });
 
+  it("only lets a clone point at an event in the same society", async () => {
+    const clone = (from: string) =>
+      as(ALICE, `insert into public.events (society_id, university_id, body_id, title, academic_year, content, created_by, cloned_from)
+                 values ($1, 'imperial', 'icu', 'Clone', '2027/28', $2, $3, $4)`, [societyA, CONTENT, ALICE, from]);
+    await expect(clone(eventA)).resolves.toBeTruthy();
+    // Same error whether the foreign event exists or not.
+    await expect(clone(eventB)).rejects.toThrow(/same society/);
+    await expect(clone("00000000-0000-4000-8000-0000000000ff")).rejects.toThrow(/same society/);
+    await expect(clone(demoEvent)).rejects.toThrow(/same society/);
+  });
+
   it("does not let signed-in users edit or delete demo events", async () => {
     expect((await as(ALICE, "update public.events set title = 'x' where id = $1", [demoEvent])).affectedRows).toBe(0);
     expect((await as(ALICE, "delete from public.events where id = $1", [demoEvent])).affectedRows).toBe(0);

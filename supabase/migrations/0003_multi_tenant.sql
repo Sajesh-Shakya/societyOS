@@ -191,6 +191,22 @@ end $$;
 create trigger events_immutable before update on public.events
   for each row execute function private.events_immutable();
 
+-- A clone may only point at an event in the same society, so the foreign key cannot be used to probe
+-- whether an event id exists in someone else's workspace.
+create function private.events_clone_same_society() returns trigger
+  language plpgsql security definer set search_path = ''
+as $$
+begin
+  if new.cloned_from is not null and not exists (
+    select 1 from public.events e where e.id = new.cloned_from and e.society_id = new.society_id
+  ) then
+    raise exception 'cloned_from must reference an event in the same society' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+create trigger events_clone_same_society before insert on public.events
+  for each row execute function private.events_clone_same_society();
+
 create function private.keep_one_owner() returns trigger
   language plpgsql security definer set search_path = ''
 as $$
