@@ -11,9 +11,13 @@ event's facts. Compliance rules are plain code, not model output.
 
 ```bash
 npm install
-cp .env.example .env.local   # optional: everything works offline with empty values
+cp .env.example .env.local   # optional once the AI provider PR is merged, see below
 npm run dev                  # http://localhost:3000
 ```
+
+Running offline with empty values (mock AI, in-memory plans) arrives with the AI provider PR (PR 3 in
+[`docs/IMPLEMENTATION-PLAN.md`](./docs/IMPLEMENTATION-PLAN.md)). Until then the existing code still reads
+`NEBIUS_API_KEY`, `NEBIUS_MODEL_ID` and `LINQ_*`, which the new template no longer lists.
 
 ## Docs
 

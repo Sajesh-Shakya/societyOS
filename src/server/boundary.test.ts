@@ -34,7 +34,20 @@ describe("rate limiting", () => {
     expect(key).not.toContain("203.0.113.9");
     expect(rateLimitKey("extract", "203.0.113.9")).toBe(key);
     expect(rateLimitKey("faq", "203.0.113.9")).not.toBe(key);
-    expect(clientAddress(new Headers({ "x-forwarded-for": "1.2.3.4, 5.6.7.8" }))).toBe("1.2.3.4");
+  });
+
+  it("ignores address headers the client can set", () => {
+    expect(clientAddress(new Headers({ "x-forwarded-for": "1.2.3.4, 5.6.7.8" }))).toBe("5.6.7.8");
+    expect(clientAddress(new Headers({ "x-real-ip": "9.9.9.9", "x-forwarded-for": "5.6.7.8" }))).toBe("5.6.7.8");
+    vi.stubEnv("VERCEL", "1");
+    expect(clientAddress(new Headers({ "x-real-ip": "9.9.9.9", "x-forwarded-for": "5.6.7.8" }))).toBe("9.9.9.9");
+  });
+
+  it("counts an IPv6 /64 as one client", () => {
+    const a = clientAddress(new Headers({ "x-forwarded-for": "2001:db8:1:2:aaaa::1" }));
+    expect(a).toBe(clientAddress(new Headers({ "x-forwarded-for": "2001:DB8:1:2:bbbb:0:0:9" })));
+    expect(a).not.toBe(clientAddress(new Headers({ "x-forwarded-for": "2001:db8:1:3::1" })));
+    expect(clientAddress(new Headers({ "x-forwarded-for": "2001:db8::1" }))).toBe("2001:db8:0:0");
   });
 
   it("requires HASH_SECRET in production", () => {
