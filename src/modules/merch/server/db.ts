@@ -78,11 +78,18 @@ function supabaseDb(url: string, key: string): MerchDb {
       return row;
     },
     async find(table, where = {}) {
-      let q = sb.from(table).select("*");
-      for (const [k, v] of Object.entries(where)) q = v === null ? q.is(k, null) : q.eq(k, v as string);
-      const { data, error } = await q.order("created_at", { ascending: true });
-      if (error) throw new Error(`${table} select failed: ${error.message}`);
-      return (data ?? []) as never;
+      // PostgREST caps a response (1000 rows by default), so read in pages until one comes back short.
+      const PAGE = 1000;
+      const all: Row[] = [];
+      for (let from = 0; ; from += PAGE) {
+        let q = sb.from(table).select("*");
+        for (const [k, v] of Object.entries(where)) q = v === null ? q.is(k, null) : q.eq(k, v as string);
+        const { data, error } = await q.order("created_at", { ascending: true }).order("id", { ascending: true }).range(from, from + PAGE - 1);
+        if (error) throw new Error(`${table} select failed: ${error.message}`);
+        all.push(...((data ?? []) as Row[]));
+        if (!data || data.length < PAGE) break;
+      }
+      return all as never;
     },
     async update(table, where, patch) {
       let q = sb.from(table).update(patch as Row);
