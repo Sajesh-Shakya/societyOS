@@ -1,7 +1,8 @@
-import type { EventFacts } from "../event";
+import type { ChecklistEntry, ChecklistStatus, EventFacts } from "../event";
 import { IMPERIAL } from "../rules/rulebooks/imperial";
 import type { Evaluation } from "../rules/types";
 import { getProcess } from "./registry";
+import type { RequestStatus } from "./request";
 
 /** A union request an event needs, worked out from its confirmed facts. */
 export interface SuggestedRequest {
@@ -84,3 +85,65 @@ export function suggestRequests(facts: EventFacts, evaluation: Pick<Evaluation, 
 
 /** A request title for an event, within the stored limit. */
 export const eventRequestTitle = (processTitle: string, eventTitle: string): string => `${eventTitle}: ${processTitle}`.slice(0, 120).trim();
+
+export interface LinkedRequest {
+  processId: string;
+  status: RequestStatus;
+  neededBy: string | null;
+  variant: string;
+  submittedOn: string | null;
+}
+
+export type RequestPatch = Partial<Pick<LinkedRequest, "neededBy" | "variant" | "status" | "submittedOn">>;
+
+/**
+ * Pure: what a request linked to an event must change to after the event is saved, or null when it is
+ * already in step. Only a request still being prepared follows the event: once it has been submitted
+ * the dates are history. A checklist row marked submitted or approved moves the request with it.
+ */
+export function requestAfterEvent(
+  request: LinkedRequest,
+  facts: EventFacts,
+  plan: EventRequests,
+  checklistStatus: ChecklistStatus | undefined,
+  todayIso: string,
+): RequestPatch | null {
+  if (request.status !== "preparing") return null;
+  const needed = plan.needed.find((n) => n.processId === request.processId);
+  const patch: RequestPatch = {};
+  const neededBy = needed ? needed.neededBy : facts.eventDate;
+  if (neededBy !== request.neededBy) patch.neededBy = neededBy;
+  const variant = needed?.variant ?? "";
+  if (needed && variant !== request.variant) patch.variant = variant;
+  if (needed && (checklistStatus === "submitted" || checklistStatus === "approved")) {
+    patch.status = checklistStatus;
+    patch.submittedOn = todayIso;
+  }
+  return Object.keys(patch).length > 0 ? patch : null;
+}
+
+const CHECKLIST_FOR: Partial<Record<RequestStatus, ChecklistStatus>> = {
+  preparing: "todo",
+  submitted: "submitted",
+  changes_requested: "drafted",
+  approved: "approved",
+};
+
+/**
+ * Pure: the event checklist row to write after a linked request changes status, or null when there is
+ * nothing to change. Only rows for submissions the plan actually requires are touched, and a row
+ * already marked drafted is not pushed back to "to do".
+ */
+export function checklistAfterRequest(
+  processId: string,
+  status: RequestStatus,
+  evaluation: Pick<Evaluation, "requirements">,
+  current: ChecklistEntry | undefined,
+): ChecklistEntry | null {
+  const requirement = evaluation.requirements.find((r) => r.id === processId);
+  const next = CHECKLIST_FOR[status];
+  if (!requirement || !next) return null;
+  const before = current?.status ?? "todo";
+  if (before === next || (next === "todo" && before === "drafted")) return null;
+  return { requirementId: processId, ownerRole: current?.ownerRole ?? requirement.defaultOwner, status: next, notes: current?.notes ?? "" };
+}

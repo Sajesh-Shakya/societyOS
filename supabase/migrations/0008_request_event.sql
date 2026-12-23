@@ -4,9 +4,14 @@ alter table public.requests
   add column event_id uuid references public.events (id) on delete set null;
 create index requests_event_id_idx on public.requests (event_id) where event_id is not null;
 
+-- One request per process for an event, so tracking twice cannot make a copy.
+create unique index requests_event_process_key on public.requests (event_id, process_id) where event_id is not null;
+
 -- The event must be one of the same society's saved events, never a demo plan or another society's.
+-- Runs as the caller, so RLS on events applies: an event the caller cannot read looks the same as one
+-- that does not exist, and the error says nothing about other societies.
 create function private.requests_event_in_society() returns trigger
-  language plpgsql security definer set search_path = ''
+  language plpgsql security invoker set search_path = ''
 as $$
 begin
   if new.event_id is not null and not exists (

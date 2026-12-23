@@ -1,3 +1,4 @@
+import { IMPERIAL } from "../../rules/rulebooks/imperial";
 import type { ProcessDefinition } from "../types";
 import { ACTIVITY_PROPOSAL_URL, COMMITTEE_ADMIN_FORM_URL, EACTIVITIES_URL, SRC } from "./sources";
 
@@ -20,6 +21,8 @@ export const IMPERIAL_EVENT_PROCESSES: readonly ProcessDefinition[] = [
       { id: "uk-trip", label: "A trip in the UK (1 month)", lead: { calendar: { count: 1, unit: "months" } } },
       { id: "large-or-international", label: "International travel, or 100 or more attendees (2 months)", lead: { calendar: { count: 2, unit: "months" } } },
     ],
+    // The same dated cut-offs the event rulebook applies.
+    cutoffs: IMPERIAL.proposalCutoffs,
     steps: [
       "Check whether the core risk assessment already covers the activity. If it does, no proposal is needed.",
       "Write the risk assessment: hazards, who may be harmed, severity times probability, controls, the revised score and emergency actions.",
