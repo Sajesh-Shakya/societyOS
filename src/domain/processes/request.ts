@@ -3,10 +3,10 @@ import {
   addDays,
   addWorkingDays,
   isIsoDate,
-  isWorkingDay,
+  lastWorkingDay,
   NO_CLOSURES,
   subtractCalendarLead,
-  subtractWorkingDays,
+  workingDayDeadline,
   workingDaysBetween,
   type WorkingCalendar,
 } from "../calendar/working-days";
@@ -64,17 +64,11 @@ export type RequestInput = z.infer<typeof RequestInputSchema>;
 
 /** Latest working day a request can go in and still meet the union's published lead time. */
 export function submitByDate(lead: ProcessLead, neededBy: string, cal: WorkingCalendar = NO_CLOSURES): string {
-  const lastWorkingDay = (iso: string): string => {
-    let day = iso;
-    while (!isWorkingDay(day, cal)) day = addDays(day, -1);
-    return day;
-  };
-  // Working days are counted back from the last working day on or before the date, so that
-  // submitting on the result always leaves the full lead time: addWorkingDays(result, n) <= neededBy.
-  // A deadline that itself falls on a closed day moves back to the working day before it.
+  // The same count the event planner uses, so a plan and a tracked request never disagree.
+  // A calendar deadline that falls on a closed day moves back to the working day before it.
   return "workingDays" in lead
-    ? subtractWorkingDays(lastWorkingDay(neededBy), lead.workingDays, cal)
-    : lastWorkingDay(subtractCalendarLead(neededBy, lead.calendar, cal));
+    ? workingDayDeadline(neededBy, lead.workingDays, cal)
+    : lastWorkingDay(subtractCalendarLead(neededBy, lead.calendar, cal), cal);
 }
 
 type Timed = Pick<ProcessDefinition, "lead" | "leadVariants" | "responseWorkingDays">;

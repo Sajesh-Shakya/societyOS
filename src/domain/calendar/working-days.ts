@@ -68,6 +68,23 @@ export function subtractWorkingDays(eventIso: string, days: number, cal: Working
   return cursor;
 }
 
+/** The last working day on or before a date. */
+export function lastWorkingDay(iso: string, cal: WorkingCalendar = NO_CLOSURES): string {
+  assertIso(iso);
+  let cursor = iso;
+  while (!isWorkingDay(cursor, cal)) cursor = addDays(cursor, -1);
+  return cursor;
+}
+
+/**
+ * Last day to submit something that needs `days` working days' notice before `dateIso`.
+ * Counted back from the last working day on or before the date, so a weekend event still gets the
+ * full notice: addWorkingDays(result, days) <= dateIso. Event plans and tracked requests both use it.
+ */
+export function workingDayDeadline(dateIso: string, days: number, cal: WorkingCalendar = NO_CLOSURES): string {
+  return subtractWorkingDays(lastWorkingDay(dateIso, cal), days, cal);
+}
+
 /**
  * Working days in [from, to): `from` counts, `to` does not. Negative when `to` is before `from`.
  * Inverse of subtractWorkingDays: workingDaysBetween(subtractWorkingDays(d, n), d) === n.
