@@ -78,6 +78,8 @@ describe("POST /api/extract", () => {
       expect(JSON.stringify(await res.json())).not.toMatch(/stack|at Object|node_modules/);
     }
     expect((await extract(post("/api/extract", { ...valid, pad: "x".repeat(400_000) }))).status).toBe(413);
+    // 150k three-byte characters: under the cap in characters, over it in bytes.
+    expect((await extract(post("/api/extract", { ...valid, pad: "\u20ac".repeat(150_000) }))).status).toBe(413);
   });
 });
 
