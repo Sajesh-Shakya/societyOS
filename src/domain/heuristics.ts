@@ -138,7 +138,7 @@ const isStatedTotal = (context: string): boolean =>
 
 const EACH_AMOUNT = new RegExp(`${RANGE.source}|${AMOUNT.source}`, "gi");
 /** Where the words between two amounts stop describing the first and start describing the second. */
-const CONNECTOR = /:|\bwith\b/i;
+const CONNECTOR = /[(:]|\bwith\b/i;
 const QUALIFIER = /\b(?:each|per \w+|pp|a head)\b/i;
 /** "Venue £450 including a £100 deposit": the second figure is part of the first. */
 const INCLUDED = /\b(?:includ(?:es|ing)|of which)\b/i;
@@ -158,16 +158,17 @@ function parseBudget(text: string): { items: BudgetItem[]; statedTotal: number |
       const end = m.index + m[0].length;
       const next = amounts[i + 1];
       const between = next ? fragment.slice(end, next.index) : fragment.slice(end);
-      // Up to ":" or "with" describes this amount; failing that, a trailing qualifier such as "each" does.
+      // Up to ":", "(" or "with" describes this amount; failing that, a trailing qualifier such as "each" does.
       const connector = between.match(CONNECTOR);
       const qualifier = between.match(QUALIFIER);
       const keep = !next ? between.length : connector ? connector.index! : qualifier ? qualifier.index! + qualifier[0].length : 0;
+      const contextStart = start;
       const context = fragment.slice(start, end + keep);
       start = end + keep;
       // m[1..4] is a range, m[5..6] a single amount. The upper end decides whether approval is needed.
       const amountGbp = m[1] !== undefined ? Math.max(toNumber(m[1], m[2]), toNumber(m[3], m[4])) : toNumber(m[5], m[6]);
       if (!Number.isFinite(amountGbp) || amountGbp <= 0 || amountGbp > 1_000_000) return;
-      if (i > 0 && INCLUDED.test(context)) return;
+      if (i > 0 && INCLUDED.test(fragment.slice(contextStart, m.index))) return;
       const income = isIncome(context);
       const perHead = PER_HEAD.test(context) || (income && /ticket|pay/i.test(context));
       const isTicket = income && perHead && !hasTicket;

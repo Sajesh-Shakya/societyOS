@@ -89,6 +89,8 @@ describe("heuristic spend", () => {
   it("does not double count a named total or an included part", () => {
     expect(costs("Event budget £450, venue £300, catering £150")).toEqual([300, 150]);
     expect(costs("Venue £450 including a £100 deposit")).toEqual([450]);
+    expect(costs("Venue £450 with catering £120 including drinks")).toEqual([450, 120]);
+    expect(findBudgetItems("Catering £20 per person (tickets: £30)")).toMatchObject([{ kind: "expense", basis: "per_head", amountGbp: 20 }, { kind: "income", amountGbp: 30, isTicket: true }]);
     expect(findBudgetItems("£12 each for tickets: venue £300")).toMatchObject([{ kind: "income", amountGbp: 12, isTicket: true }, { kind: "expense", amountGbp: 300 }]);
   });
 
