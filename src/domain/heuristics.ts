@@ -82,6 +82,9 @@ const PEOPLE = "guests?|members?|people|players?|attendees|students|participants
 export function findHeadcount(text: string): number | null {
   const counted = text.match(new RegExp(`(?<![a-wyz\\d_,.£]|[a-z\\d]x|\\bunder[ -])(\\d{1,3}(?:,\\d{3})+|\\d{1,5})\\s+(?:[a-z-]+\\s+){0,2}(?:${PEOPLE})\\b`, "i"));
   if (counted) return Number(counted[1].replace(/,/g, ""));
+  // "2x90 players": batches of people, when no plain total is stated.
+  const batches = text.match(new RegExp(`\\b(\\d{1,3})\\s?x\\s?(\\d{1,5})\\s+(?:[a-z-]+\\s+){0,2}(?:${PEOPLE})\\b`, "i"));
+  if (batches) return Number(batches[1]) * Number(batches[2]);
   const approx = text.match(/\b(?:about|around|roughly|approx(?:imately)?|for|expecting|capacity(?: of)?)\s+(\d{1,5})\b(?!\s*(?:each|per|pounds|quid|[ap]m|working|days?|weeks?|hours?|nights?))/i);
   return approx ? Number(approx[1]) : null;
 }
