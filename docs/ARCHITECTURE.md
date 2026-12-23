@@ -41,7 +41,8 @@ read the registry.
 ### Calendar
 `src/domain/calendar/` holds England & Wales bank holidays (2026–2028, checked against gov.uk) and
 working-day arithmetic that takes a rulebook's closure windows. A deadline is "N working days strictly
-before the event date". Dates beyond the bank-holiday table are flagged, not silently computed.
+before the event date", or, where the union publishes weeks or months (Imperial Activity Proposals),
+that calendar period before the event moved back to a working day. Dates beyond the bank-holiday table are flagged, not silently computed.
 
 ### Status
 - `Ready` — no outstanding requirement.
@@ -59,7 +60,7 @@ constraint forbids any other combination.
 | `societies` | workspace: name, university, sub-body, plan tier | none | read; owner updates |
 | `society_members` | user ↔ society with role `owner` / `committee` / `viewer` | none | read; owner manages |
 | `society_invites` | hashed token, email, role, expiry | none | owner manages |
-| `events` | facts jsonb, academic year, announcement, share slug, `cloned_from` | read where `is_demo` | read; owner/committee write |
+| `events` | facts jsonb, academic year, announcement, share slug, `cloned_from` | none (server reads one demo by id) | read; owner/committee write |
 | `risk_items`, `budget_items`, `faq_items`, `checklist_items` | per-event lists | read via demo event | via event |
 | `faq_questions` | unanswered member questions (saved events only) | none | read; owner/committee resolve |
 | `reminder_log` | dedupe of sent reminders | none | none (service) |
@@ -72,7 +73,7 @@ schema with a pinned `search_path`, so policies do not recurse. Anonymous users 
 policy anywhere: demo plans are written by the server after validation and rate limiting.
 
 `src/server/db/rls.test.ts` loads the migrations into PGlite and proves isolation offline (tenant A
-cannot read or write tenant B; anon sees demo rows only; viewers cannot write).
+cannot read or write tenant B; anon reads nothing directly; viewers cannot write).
 
 ### Clients
 - `server/db/session.ts` — cookie-bound client (`@supabase/ssr`) with the user's JWT; RLS applies.
@@ -113,8 +114,8 @@ returned to the UI and stored in `ai_telemetry`. Nothing is hardcoded.
 ## 6. Email and reminders
 
 `server/email/provider.ts` defines `EmailProvider.send(message)`. `resend` is used when
-`RESEND_API_KEY` and `EMAIL_FROM` are both set; otherwise `outbox` writes to `email_outbox` (or the
-console without Supabase). Templates are React Email components.
+`RESEND_API_KEY` and `EMAIL_FROM` are both set; otherwise `outbox` writes to `email_outbox`. Without
+Supabase (local development only) it logs the recipient and subject, never the body or any invite link. Templates are React Email components.
 
 `/api/cron/reminders` evaluates every upcoming saved event, finds outstanding requirements due in 7, 3
 or 1 days (or overdue), and emails owners and committee once per requirement per stage (`reminder_log`

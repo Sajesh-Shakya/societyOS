@@ -16,10 +16,11 @@ Read `docs/ARCHITECTURE.md` before structural changes and keep `docs/IMPLEMENTAT
    Validate every boundary with Zod. LLM calls are capped at 12 s and always have a deterministic
    fallback. No `dangerouslySetInnerHTML`, no SQL string interpolation, no fetches to user-supplied
    URLs. CSV cells starting with `=`, `+`, `-`, `@`, tab or CR are escaped.
-3. **Tenancy and PII.** RLS is enabled on every table. Anonymous users can only read `is_demo` rows
-   (which have no society). Everything else is scoped to society membership. The public FAQ page exposes
-   only the fields selected in `src/server/db/public-faq.ts`. Demos never store names, CIDs, phone
-   numbers or emergency contacts, and never persist member questions.
+3. **Tenancy and PII.** RLS is enabled on every table. Anonymous users have no table access: the server
+   reads one `is_demo` row (which has no society) by id with the service role. Everything else is scoped to society membership. The public FAQ page exposes
+   only the fields selected in `src/server/db/public-faq.ts`. Demos pass through `redactPlan`
+   (emails, phone numbers and student numbers are stripped), the sandbox tells users not to enter
+   personal data, and member questions on demos are never persisted.
 4. **Offline-safe defaults.** With no LLM key (or `MOCK_AI=1`) the mock provider is used. With no
    `RESEND_API_KEY`/`EMAIL_FROM` email goes to the outbox. With no Supabase env (non-production) the
    demo store is in memory. Tests and CI never need network or secrets.
