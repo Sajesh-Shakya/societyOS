@@ -136,6 +136,8 @@ create table if not exists public.merch_payouts (
 create index if not exists merch_design_versions_design_idx on public.merch_design_versions(design_id);
 create index if not exists merch_orders_campaign_status_idx on public.merch_orders(campaign_id, status);
 create index if not exists merch_ledger_campaign_idx on public.merch_ledger_entries(campaign_id);
+-- One entry of each kind per order, so concurrent webhook redeliveries cannot double-post revenue or fees.
+create unique index if not exists merch_ledger_order_kind_uidx on public.merch_ledger_entries(order_id, kind) where order_id is not null;
 create index if not exists merch_supplier_updates_campaign_idx on public.merch_supplier_updates(campaign_id);
 create index if not exists merch_supplier_links_campaign_idx on public.merch_supplier_links(campaign_id);
 

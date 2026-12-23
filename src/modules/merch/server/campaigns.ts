@@ -167,9 +167,16 @@ export async function handlePaidEvent(provider: "stripe" | "mock", event: { even
   }
   const updated = await store.update("merch_orders", { id: order.id, status: "pending" }, { status: "paid", paid_at: nowIso(), payment_provider: provider, payment_ref: event.ref });
   if (!updated.length && order.status !== "paid") return "duplicate"; // cancelled, or another delivery is mid-flight
-  const posted = new Set((await store.find("merch_ledger_entries", { order_id: order.id })).map((l) => l.kind));
-  if (!posted.has("gross_collected")) await appendLedger(order.campaign_id, order.id, "gross_collected", order.total_pence, `Order ${order.ref}`);
-  if (!posted.has("estimated_stripe_fees")) await appendLedger(order.campaign_id, order.id, "estimated_stripe_fees", -estimateStripeFeePence(order.total_pence, merchConfig.tax()), `Order ${order.ref}`);
+  // The ledger is unique on (order, kind), so a concurrent or repeated delivery cannot post these twice.
+  const post = async (kind: LedgerKind, amount: number) => {
+    try {
+      await appendLedger(order.campaign_id, order.id, kind, amount, `Order ${order.ref}`);
+    } catch (e) {
+      if (!(e instanceof UniqueViolation)) throw e;
+    }
+  };
+  await post("gross_collected", order.total_pence);
+  await post("estimated_stripe_fees", -estimateStripeFeePence(order.total_pence, merchConfig.tax()));
   if (!updated.length) return "duplicate";
   const campaign = await getCampaignById(order.campaign_id);
   await adapters().email.send({

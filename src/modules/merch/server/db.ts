@@ -29,6 +29,7 @@ const UNIQUE: Partial<Record<TableName, string[][]>> = {
   merch_payment_events: [["event_id"]],
   merch_supplier_links: [["token_hash"]],
   merch_payouts: [["campaign_id", "stage"]],
+  merch_ledger_entries: [["order_id", "kind"]],
 };
 const IMMUTABLE: TableName[] = ["merch_design_versions", "merch_ledger_entries", "merch_payment_events", "merch_supplier_updates", "merch_payouts", "merch_artwork"];
 
@@ -45,6 +46,7 @@ function memoryDb(): MerchDb {
     async insert(table, row) {
       const list = rows(table);
       for (const cols of UNIQUE[table] ?? []) {
+        if (cols.some((c) => (row as unknown as Row)[c] == null)) continue; // SQL semantics: NULLs never collide
         if (list.some((r) => cols.every((c) => r[c] === (row as unknown as Row)[c]))) throw new UniqueViolation(`${table}: duplicate ${cols.join("+")}`);
       }
       list.push(structuredClone(row) as unknown as Row);
