@@ -20,8 +20,9 @@ function bucket(address: string): string {
   if (!address.includes(":") || address.includes(".")) return address;
   const [head, tail = ""] = address.toLowerCase().split("::");
   const groups = head.split(":").filter(Boolean);
-  const missing = 8 - groups.length - tail.split(":").filter(Boolean).length;
-  return [...groups, ...Array(Math.max(missing, 0)).fill("0")].slice(0, 4).join(":");
+  const rest = tail.split(":").filter(Boolean);
+  const missing = 8 - groups.length - rest.length;
+  return [...groups, ...Array(Math.max(missing, 0)).fill("0"), ...rest].slice(0, 4).join(":");
 }
 
 /**
