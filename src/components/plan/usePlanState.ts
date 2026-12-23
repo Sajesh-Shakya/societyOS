@@ -6,7 +6,7 @@ import { checklistEntrySchema, planContentSchema, type ChecklistEntry, type Plan
 
 export type Checklist = Record<string, ChecklistEntry>;
 
-const savedSchema = z.object({ content: planContentSchema, checklist: z.record(checklistEntrySchema) });
+const savedSchema = z.object({ content: planContentSchema, checklist: z.record(z.string().max(80), checklistEntrySchema) });
 
 /**
  * Sandbox plans are public and read-only on the server, so edits live in this browser only.
