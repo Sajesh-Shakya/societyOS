@@ -211,6 +211,15 @@ function rules(f: EventFacts, spendGbp: number): RuleOutput {
       confidence: verified,
       source: ARTICLE_222,
     });
+  } else if (f.isTicketed && f.introducesNewHazards) {
+    notices.push({
+      id: "exeter.fixr-new-hazards",
+      tone: "warning",
+      title: "Hold the FIXR listing until the new hazards are covered",
+      body: "Your annual risk assessment does not cover this event yet. List it on FIXR only after the Activities Team confirms how the new hazards are assessed.",
+      confidence: "policy-check",
+      source: ARTICLE_33,
+    });
   } else if (f.isTicketed) {
     notices.push({
       id: "exeter.fixr-annual",
