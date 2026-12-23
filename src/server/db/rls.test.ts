@@ -1,0 +1,321 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+import { beforeAll, describe, expect, it } from "vitest";
+
+/**
+ * Loads the real migrations into an in-process Postgres and proves tenant isolation offline.
+ * The `auth` schema and the three Supabase roles are stubbed the way Supabase defines them.
+ */
+const SUPABASE_STUB = `
+  create role anon nologin;
+  create role authenticated nologin;
+  create role service_role nologin bypassrls;
+  create schema auth;
+  create table auth.users (id uuid primary key, email text);
+  create function auth.uid() returns uuid language sql stable
+    as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  grant usage on schema public, auth to anon, authenticated, service_role;
+  grant execute on function auth.uid() to anon, authenticated, service_role;
+`;
+
+const ALICE = "00000000-0000-4000-8000-00000000000a"; // owner of society A
+const BOB = "00000000-0000-4000-8000-00000000000b"; // owner of society B
+const CARA = "00000000-0000-4000-8000-00000000000c"; // committee in A
+const VIC = "00000000-0000-4000-8000-00000000000d"; // viewer in A
+const DAN = "00000000-0000-4000-8000-00000000000e"; // no society
+
+const CONTENT = JSON.stringify({ facts: {}, riskItems: [], budgetItems: [], faqItems: [] });
+const sha256 = async (text: string) =>
+  Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))).toString("hex");
+
+let db: PGlite;
+let societyA: string;
+let societyB: string;
+let eventA: string;
+let eventB: string;
+let demoEvent: string;
+
+type Actor = string | "anon" | "service";
+
+/** Runs SQL as a Supabase role inside a transaction that is always rolled back unless `commit` is set. */
+async function as<T = Record<string, unknown>>(actor: Actor, sql: string, params: unknown[] = [], commit = false) {
+  await db.exec("begin");
+  try {
+    if (actor === "service") await db.exec("set local role service_role");
+    else if (actor === "anon") await db.exec("set local role anon");
+    else {
+      await db.exec("set local role authenticated");
+      await db.query("select set_config('request.jwt.claim.sub', $1, true)", [actor]);
+    }
+    const result = await db.query<T>(sql, params);
+    await db.exec(commit ? "commit" : "rollback");
+    return result;
+  } catch (error) {
+    await db.exec("rollback");
+    throw error;
+  }
+}
+const write = <T = Record<string, unknown>>(actor: Actor, sql: string, params: unknown[] = []) =>
+  as<T>(actor, sql, params, true);
+const count = async (actor: Actor, table: string) =>
+  Number((await as<{ n: number }>(actor, `select count(*)::int as n from public.${table}`)).rows[0].n);
+
+const insertEvent = (societyId: string, userId: string) =>
+  `insert into public.events (society_id, university_id, body_id, title, academic_year, content, created_by)
+   values ('${societyId}', 'imperial', 'icu', 'Trip', '2026/27', '${CONTENT}', '${userId}') returning id`;
+
+beforeAll(async () => {
+  db = new PGlite();
+  await db.exec(SUPABASE_STUB);
+  const dir = join(process.cwd(), "supabase", "migrations");
+  for (const file of readdirSync(dir).sort()) await db.exec(readFileSync(join(dir, file), "utf8"));
+
+  for (const [id, email] of [
+    [ALICE, "alice@example.test"],
+    [BOB, "bob@example.test"],
+    [CARA, "cara@example.test"],
+    [VIC, "vic@example.test"],
+    [DAN, "dan@example.test"],
+  ]) {
+    await db.query("insert into auth.users (id, email) values ($1, $2)", [id, email]);
+  }
+
+  const created = (name: string, user: string) =>
+    write<{ id: string }>(user, "select public.create_society($1, 'imperial', 'icu') as id", [name]);
+  societyA = (await created("Society A", ALICE)).rows[0].id;
+  societyB = (await created("Society B", BOB)).rows[0].id;
+
+  await write("service", "insert into public.society_members (society_id, user_id, role) values ($1, $2, 'committee')", [societyA, CARA]);
+  await write("service", "insert into public.society_members (society_id, user_id, role) values ($1, $2, 'viewer')", [societyA, VIC]);
+
+  eventA = (await write<{ id: string }>(ALICE, insertEvent(societyA, ALICE))).rows[0].id;
+  eventB = (await write<{ id: string }>(BOB, insertEvent(societyB, BOB))).rows[0].id;
+  demoEvent = (
+    await write<{ id: string }>(
+      "service",
+      `insert into public.events (is_demo, university_id, body_id, title, academic_year, content)
+       values (true, 'exeter', 'guild', 'Demo ball', '2026/27', '${CONTENT}') returning id`,
+    )
+  ).rows[0].id;
+  await write("service", "insert into public.faq_questions (event_id, question) values ($1, 'Is there parking?')", [eventA]);
+  await write("service", "insert into public.faq_questions (event_id, question) values ($1, 'What time?')", [eventB]);
+}, 60_000);
+
+describe("schema hygiene", () => {
+  it("has RLS enabled on every public table", async () => {
+    const { rows } = await db.query<{ relname: string }>(
+      `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity`,
+    );
+    expect(rows).toEqual([]);
+  });
+
+  it("has no policy that grants anon anything except reading demo events", async () => {
+    const { rows } = await db.query<{ tablename: string; cmd: string; qual: string }>(
+      "select tablename, cmd, qual from pg_policies where schemaname = 'public' and 'anon' = any (roles)",
+    );
+    expect(rows).toEqual([{ tablename: "events", cmd: "SELECT", qual: "is_demo" }]);
+  });
+
+  it("pins search_path on every function it defines", async () => {
+    const { rows } = await db.query<{ proname: string }>(
+      `select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname in ('public', 'private')
+         and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')`,
+    );
+    expect(rows).toEqual([]);
+  });
+
+  it("creates a profile for every new auth user", async () => {
+    expect(await count("service", "profiles")).toBe(5);
+  });
+});
+
+describe("anonymous visitors", () => {
+  it("see demo events only", async () => {
+    const { rows } = await as<{ id: string }>("anon", "select id from public.events");
+    expect(rows.map((r) => r.id)).toEqual([demoEvent]);
+  });
+
+  it.each(["profiles", "societies", "society_members", "society_invites", "faq_questions", "reminder_log", "email_outbox", "rate_limits", "ai_telemetry"])(
+    "cannot read %s",
+    async (table) => {
+      await expect(count("anon", table)).rejects.toThrow(/permission denied/);
+    },
+  );
+
+  it("cannot write events, even demo ones", async () => {
+    await expect(
+      as("anon", `insert into public.events (is_demo, university_id, body_id, title, academic_year, content)
+                  values (true, 'imperial', 'icu', 'x', '2026/27', '${CONTENT}')`),
+    ).rejects.toThrow(/permission denied/);
+    await expect(as("anon", "update public.events set title = 'x'")).rejects.toThrow(/permission denied/);
+    await expect(as("anon", "delete from public.events")).rejects.toThrow(/permission denied/);
+  });
+
+  it("cannot call the RPCs", async () => {
+    await expect(as("anon", "select public.create_society('Nope', 'imperial', 'icu')")).rejects.toThrow(/permission denied/);
+    await expect(as("anon", "select public.accept_invite('x')")).rejects.toThrow(/permission denied/);
+    await expect(as("anon", "select public.take_rate_limit('k', 60, 1)")).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe("tenant isolation", () => {
+  it("shows each member only their own society, members, events and questions", async () => {
+    expect((await as<{ id: string }>(ALICE, "select id from public.societies")).rows.map((r) => r.id)).toEqual([societyA]);
+    expect((await as<{ id: string }>(BOB, "select id from public.societies")).rows.map((r) => r.id)).toEqual([societyB]);
+    expect(await count(ALICE, "society_members")).toBe(3);
+    expect(await count(BOB, "society_members")).toBe(1);
+    const aliceEvents = (await as<{ id: string }>(ALICE, "select id from public.events order by is_demo")).rows.map((r) => r.id);
+    expect(aliceEvents).toEqual([eventA, demoEvent]);
+    expect((await as<{ question: string }>(BOB, "select question from public.faq_questions")).rows).toEqual([{ question: "What time?" }]);
+  });
+
+  it("shows a user with no society nothing but demos and their own profile", async () => {
+    expect(await count(DAN, "societies")).toBe(0);
+    expect(await count(DAN, "society_members")).toBe(0);
+    expect(await count(DAN, "faq_questions")).toBe(0);
+    expect((await as<{ id: string }>(DAN, "select id from public.events")).rows.map((r) => r.id)).toEqual([demoEvent]);
+    expect((await as<{ id: string }>(DAN, "select id from public.profiles")).rows.map((r) => r.id)).toEqual([DAN]);
+  });
+
+  it("shows profiles of co-members only", async () => {
+    const ids = (await as<{ id: string }>(ALICE, "select id from public.profiles order by id")).rows.map((r) => r.id);
+    expect(ids).toEqual([ALICE, CARA, VIC]);
+  });
+
+  it("blocks writes into another society", async () => {
+    await expect(as(ALICE, insertEvent(societyB, ALICE))).rejects.toThrow(/row-level security/);
+    expect((await as(ALICE, "update public.events set title = 'Hacked' where id = $1", [eventB])).affectedRows).toBe(0);
+    expect((await as(ALICE, "delete from public.events where id = $1", [eventB])).affectedRows).toBe(0);
+    expect((await as(ALICE, "update public.societies set name = 'Hacked' where id = $1", [societyB])).affectedRows).toBe(0);
+    expect((await as(ALICE, "delete from public.society_members where society_id = $1", [societyB])).affectedRows).toBe(0);
+    expect((await as(ALICE, "update public.faq_questions set resolved_at = now()")).affectedRows).toBe(1);
+  });
+
+  it("does not let anyone move an event to another society or turn it into a demo", async () => {
+    await expect(as(ALICE, "update public.events set society_id = $1 where id = $2", [societyB, eventA])).rejects.toThrow(/permission denied/);
+    await expect(as(ALICE, "update public.events set is_demo = true where id = $1", [eventA])).rejects.toThrow(/permission denied/);
+    await expect(as("service", "update public.events set society_id = $1 where id = $2", [societyB, eventA])).rejects.toThrow(/immutable/);
+  });
+
+  it("does not let signed-in users edit or delete demo events", async () => {
+    expect((await as(ALICE, "update public.events set title = 'x' where id = $1", [demoEvent])).affectedRows).toBe(0);
+    expect((await as(ALICE, "delete from public.events where id = $1", [demoEvent])).affectedRows).toBe(0);
+  });
+
+  it("does not let users insert themselves into a society", async () => {
+    await expect(
+      as(DAN, "insert into public.society_members (society_id, user_id, role) values ($1, $2, 'owner')", [societyA, DAN]),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it("keeps service tables closed to signed-in users", async () => {
+    for (const table of ["reminder_log", "email_outbox", "rate_limits", "ai_telemetry"]) {
+      await expect(count(ALICE, table)).rejects.toThrow(/permission denied/);
+    }
+    await expect(as(ALICE, "select public.take_rate_limit('k', 60, 1)")).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe("roles", () => {
+  it("lets committee create and edit events", async () => {
+    await expect(as(CARA, insertEvent(societyA, CARA))).resolves.toBeTruthy();
+    expect((await as(CARA, "update public.events set title = 'Renamed' where id = $1", [eventA])).affectedRows).toBe(1);
+  });
+
+  it("keeps viewers read-only", async () => {
+    expect(await count(VIC, "events")).toBe(2);
+    await expect(as(VIC, insertEvent(societyA, VIC))).rejects.toThrow(/row-level security/);
+    expect((await as(VIC, "update public.events set title = 'x' where id = $1", [eventA])).affectedRows).toBe(0);
+    expect((await as(VIC, "delete from public.events where id = $1", [eventA])).affectedRows).toBe(0);
+    expect((await as(VIC, "update public.faq_questions set resolved_at = now()")).affectedRows).toBe(0);
+  });
+
+  it("stops authors recording someone else as the creator", async () => {
+    await expect(as(CARA, insertEvent(societyA, ALICE))).rejects.toThrow(/row-level security/);
+  });
+
+  it("reserves role changes, renames and invites for owners", async () => {
+    const promote = "update public.society_members set role = 'owner' where society_id = $1 and user_id = $2";
+    expect((await as(CARA, promote, [societyA, CARA])).affectedRows).toBe(0);
+    expect((await as(ALICE, promote, [societyA, CARA])).affectedRows).toBe(1);
+    expect((await as(CARA, "update public.societies set name = 'x1' where id = $1", [societyA])).affectedRows).toBe(0);
+    expect(await count(CARA, "society_invites")).toBe(0);
+    await expect(
+      as(CARA, `insert into public.society_invites (society_id, email, role, token_hash, invited_by, expires_at)
+                values ($1, 'x@example.test', 'owner', $2, $3, now() + interval '1 day')`, [societyA, "a".repeat(64), CARA]),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  it("lets members leave but never removes the last owner", async () => {
+    const leave = "delete from public.society_members where society_id = $1 and user_id = $2";
+    expect((await as(VIC, leave, [societyA, VIC])).affectedRows).toBe(1);
+    expect((await as(VIC, leave, [societyA, CARA])).affectedRows).toBe(0);
+    await expect(as(ALICE, leave, [societyA, ALICE])).rejects.toThrow(/at least one owner/);
+    await expect(
+      as(ALICE, "update public.society_members set role = 'viewer' where society_id = $1 and user_id = $2", [societyA, ALICE]),
+    ).rejects.toThrow(/at least one owner/);
+  });
+
+  it("lets an owner delete the society and cascades its data", async () => {
+    await db.exec("begin");
+    await db.exec("set local role authenticated");
+    await db.query("select set_config('request.jwt.claim.sub', $1, true)", [BOB]);
+    await db.query("delete from public.societies where id = $1", [societyB]);
+    await db.exec("reset role");
+    const left = await db.query<{ n: number }>("select count(*)::int as n from public.events where id = $1", [eventB]);
+    await db.exec("rollback");
+    expect(left.rows[0].n).toBe(0);
+  });
+});
+
+describe("invites", () => {
+  const invite = async (token: string, email: string, expires = "now() + interval '7 days'") =>
+    write(
+      ALICE,
+      `insert into public.society_invites (society_id, email, role, token_hash, invited_by, expires_at)
+       values ($1, $2, 'committee', $3, $4, ${expires})`,
+      [societyA, email, await sha256(token), ALICE],
+    );
+
+  it("joins the invited user once, with the invited role", async () => {
+    await invite("token-for-dan", "dan@example.test");
+    const joined = await write<{ id: string }>(DAN, "select public.accept_invite('token-for-dan') as id");
+    expect(joined.rows[0].id).toBe(societyA);
+    const role = await as<{ role: string }>(DAN, "select role from public.society_members where user_id = $1", [DAN]);
+    expect(role.rows).toEqual([{ role: "committee" }]);
+    await expect(as(DAN, "select public.accept_invite('token-for-dan')")).rejects.toThrow(/invalid or has expired/);
+    await write("service", "delete from public.society_members where user_id = $1", [DAN]);
+  });
+
+  it("rejects a wrong token, the wrong recipient and an expired invite with the same error", async () => {
+    await invite("token-for-bob", "bob@example.test");
+    await invite("token-expired", "dan@example.test", "now() - interval '1 minute'");
+    await expect(as(DAN, "select public.accept_invite('no-such-token')")).rejects.toThrow(/invalid or has expired/);
+    await expect(as(DAN, "select public.accept_invite('token-for-bob')")).rejects.toThrow(/invalid or has expired/);
+    await expect(as(DAN, "select public.accept_invite('token-expired')")).rejects.toThrow(/invalid or has expired/);
+    expect(await count(DAN, "society_members")).toBe(0);
+  });
+});
+
+describe("constraints", () => {
+  it("forbids a demo with a society and a saved event without one", async () => {
+    await expect(
+      as("service", `insert into public.events (is_demo, society_id, university_id, body_id, title, academic_year, content)
+                     values (true, $1, 'imperial', 'icu', 'x', '2026/27', '${CONTENT}')`, [societyA]),
+    ).rejects.toThrow(/events_demo_xor_society/);
+    await expect(
+      as("service", `insert into public.events (is_demo, university_id, body_id, title, academic_year, content)
+                     values (false, 'imperial', 'icu', 'x', '2026/27', '${CONTENT}')`),
+    ).rejects.toThrow(/events_demo_xor_society/);
+  });
+
+  it("counts rate-limit hits per window", async () => {
+    const take = () => write<{ ok: boolean }>("service", "select public.take_rate_limit('test-key', 3600, 2) as ok");
+    expect((await take()).rows[0].ok).toBe(true);
+    expect((await take()).rows[0].ok).toBe(true);
+    expect((await take()).rows[0].ok).toBe(false);
+  });
+});

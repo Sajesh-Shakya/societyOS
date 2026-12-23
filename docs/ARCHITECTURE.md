@@ -59,8 +59,7 @@ constraint forbids any other combination.
 | `societies` | workspace: name, university, sub-body, plan tier | none | read; owner updates |
 | `society_members` | user ↔ society with role `owner` / `committee` / `viewer` | none | read; owner manages |
 | `society_invites` | hashed token, email, role, expiry | none | owner manages |
-| `events` | facts jsonb, academic year, announcement, share slug, `cloned_from` | read where `is_demo` | read; owner/committee write |
-| `risk_items`, `budget_items`, `faq_items`, `checklist_items` | per-event lists | read via demo event | via event |
+| `events` | `content` jsonb (facts, risk items, budget lines, FAQs), `checklist` jsonb, academic year, share slug, `cloned_from` | read where `is_demo` | read; owner/committee write |
 | `faq_questions` | unanswered member questions (saved events only) | none | read; owner/committee resolve |
 | `reminder_log` | dedupe of sent reminders | none | none (service) |
 | `email_outbox` | fallback email store | none | none (service) |
@@ -70,6 +69,15 @@ constraint forbids any other combination.
 RLS is on for every table. Membership checks go through `security definer` helpers in a `private`
 schema with a pinned `search_path`, so policies do not recurse. Anonymous users have **no** write
 policy anywhere: demo plans are written by the server after validation and rate limiting.
+
+An event's editable lists live in one Zod-validated `content` document rather than child tables: a plan
+is always read and saved whole, the lists are small and bounded, and one row means one RLS policy set
+to get right. The cost is last-write-wins when two officers edit the same event at once.
+
+Societies are created and joined only through the `create_society` and `accept_invite` RPCs, so there
+is no insert policy on `societies` or `society_members`. Column-level grants stop signed-in users
+changing `society_id`, `is_demo` or `created_by`. A society always keeps at least one owner (trigger),
+so a sole owner must transfer or delete the society before their account can be removed.
 
 `src/server/db/rls.test.ts` loads the migrations into PGlite and proves isolation offline (tenant A
 cannot read or write tenant B; anon sees demo rows only; viewers cannot write).

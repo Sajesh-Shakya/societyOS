@@ -1,0 +1,86 @@
+import { BANK_HOLIDAYS_ENGLAND_WALES, BANK_HOLIDAY_COVERAGE } from "./bank-holidays";
+
+/** Inclusive ISO date range, e.g. a university closure. */
+export interface DateRange {
+  from: string;
+  to: string;
+  label: string;
+}
+
+export interface WorkingCalendar {
+  /** Days the union office is closed in addition to weekends and bank holidays. */
+  closures: readonly DateRange[];
+}
+
+export const NO_CLOSURES: WorkingCalendar = { closures: [] };
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function isIsoDate(value: unknown): value is string {
+  if (typeof value !== "string" || !ISO_DATE.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+}
+
+function assertIso(iso: string): void {
+  if (!isIsoDate(iso)) throw new RangeError(`Invalid ISO date: ${iso}`);
+}
+
+export function addDays(iso: string, days: number): string {
+  assertIso(iso);
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+export const isWeekend = (iso: string): boolean => {
+  const day = new Date(`${iso}T00:00:00Z`).getUTCDay();
+  return day === 0 || day === 6;
+};
+
+export const isBankHoliday = (iso: string): boolean => iso in BANK_HOLIDAYS_ENGLAND_WALES;
+
+export const closureOn = (iso: string, cal: WorkingCalendar): DateRange | undefined =>
+  cal.closures.find((c) => iso >= c.from && iso <= c.to);
+
+export function isWorkingDay(iso: string, cal: WorkingCalendar = NO_CLOSURES): boolean {
+  assertIso(iso);
+  return !isWeekend(iso) && !isBankHoliday(iso) && !closureOn(iso, cal);
+}
+
+/** True when every day in [from, to] falls inside the verified bank-holiday table. */
+export const isCovered = (from: string, to: string): boolean =>
+  from >= BANK_HOLIDAY_COVERAGE.from && to <= BANK_HOLIDAY_COVERAGE.to;
+
+/**
+ * Latest date that leaves `days` full working days before `eventIso`.
+ * The event day itself never counts. `days = 0` returns the event date.
+ */
+export function subtractWorkingDays(eventIso: string, days: number, cal: WorkingCalendar = NO_CLOSURES): string {
+  assertIso(eventIso);
+  if (!Number.isInteger(days) || days < 0) throw new RangeError(`days must be a non-negative integer: ${days}`);
+  let cursor = eventIso;
+  let remaining = days;
+  while (remaining > 0) {
+    cursor = addDays(cursor, -1);
+    if (isWorkingDay(cursor, cal)) remaining -= 1;
+  }
+  return cursor;
+}
+
+/**
+ * Working days in [from, to): `from` counts, `to` does not. Negative when `to` is before `from`.
+ * Inverse of subtractWorkingDays: workingDaysBetween(subtractWorkingDays(d, n), d) === n.
+ */
+export function workingDaysBetween(fromIso: string, toIso: string, cal: WorkingCalendar = NO_CLOSURES): number {
+  assertIso(fromIso);
+  assertIso(toIso);
+  if (fromIso === toIso) return 0;
+  const sign = fromIso < toIso ? 1 : -1;
+  const [start, end] = sign === 1 ? [fromIso, toIso] : [toIso, fromIso];
+  let count = 0;
+  for (let cursor = start; cursor < end; cursor = addDays(cursor, 1)) {
+    if (isWorkingDay(cursor, cal)) count += 1;
+  }
+  return count * sign;
+}
