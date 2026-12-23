@@ -86,7 +86,11 @@ export function DeadlinesSection({
             <p className="mt-2 text-sm text-mute">
               <span className="font-semibold text-ink">Why: </span>
               {req.because.join("; ")}
-              {req.leadWorkingDays ? `. Needs ${req.leadWorkingDays} working days` : ""}
+              {req.leadCalendar
+                ? `. Needs ${req.leadCalendar.count} ${req.leadCalendar.count === 1 ? req.leadCalendar.unit.slice(0, -1) : req.leadCalendar.unit}`
+                : req.leadWorkingDays
+                  ? `. Needs ${req.leadWorkingDays} working days`
+                  : ""}
               {req.leadConfidence === "policy-check" ? " (recommended buffer, not a published rule)" : ""}.
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">

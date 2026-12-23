@@ -129,6 +129,19 @@ export function Sandbox({ today }: { today: string }) {
                 setDraft({ ...draft, content: { ...draft.content, facts } });
               }}
             />
+            {stillMissing.length > 0 ? (
+              <label className="mt-5 flex min-h-11 items-start gap-3 rounded-[3px] border border-warn/40 bg-warn-soft p-3">
+                <input
+                  type="checkbox"
+                  className="mt-1 h-5 w-5 shrink-0 accent-accent"
+                  checked={false}
+                  onChange={() => setTouched((t) => [...new Set([...t, ...stillMissing])])}
+                />
+                <span className="text-sm font-medium">
+                  The values shown for {stillMissing.map((f) => MISSING_LABEL[f]).join(" and ")} are correct.
+                </span>
+              </label>
+            ) : null}
             {error ? (
               <p role="alert" className="mt-5 rounded-[3px] border border-stop/40 bg-stop-soft px-3 py-2 text-sm font-medium text-stop">
                 {error}

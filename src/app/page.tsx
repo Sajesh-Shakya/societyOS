@@ -146,8 +146,9 @@ export default function LandingPage() {
               <h3 className="font-serif text-2xl font-medium">Imperial College Union</h3>
               <ul className="mt-4 space-y-3 text-[15px] leading-relaxed">
                 <li>
-                  Activity proposal <strong>{IMPERIAL.activityProposalLeadDays} working days</strong> ahead for trips,
-                  competitions, overnight or international travel, external speakers and adventure sport.
+                  Activity proposal <strong>3 weeks to 2 months</strong> ahead, by the Union&rsquo;s published timeframe:
+                  6 weeks for an external speaker, 1 month for a UK trip, 2 months for international travel or{" "}
+                  {IMPERIAL.largeEventHeadcount}+ attendees.
                 </li>
                 <li>
                   Event Budget when spend is <strong>{formatGbp(IMPERIAL.eventBudgetThresholdGbp)} or more</strong>.
