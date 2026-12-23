@@ -152,40 +152,74 @@ def normals(P, I):
     return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
 
 
+def box(cx, cy, cz, w, h, d):
+    """An axis-aligned box as (P, UV, I)."""
+    P = np.array([[cx + sx * w / 2, cy + sy * h / 2, cz + sz * d / 2] for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)])
+    I = np.array([[0, 1, 3], [0, 3, 2], [4, 6, 7], [4, 7, 5], [0, 4, 5], [0, 5, 1], [2, 3, 7], [2, 7, 6], [1, 5, 7], [1, 7, 3], [0, 2, 6], [0, 6, 4]])
+    return P, np.zeros((8, 2)), I
+
+
+def merge(parts):
+    P, UV, I, n = [], [], [], 0
+    for p, uv, i in parts:
+        P.append(p); UV.append(uv); I.append(i + n); n += len(p)
+    return np.vstack(P), np.vstack(UV), np.vstack(I)
+
+
 def quarter_zip_parts(P, front_z):
     """A stand collar and a zip for the crewneck: the only geometry here that is not from the source model."""
     ring = P[(P[:, 1] > 0.80) & (np.abs(P[:, 0]) < 0.3)]
-    a = np.abs(ring[:, 0]).max() * 0.93
-    zc, b = (ring[:, 2].max() + ring[:, 2].min()) / 2, (ring[:, 2].max() - ring[:, 2].min()) / 2 * 0.93
+    a = np.abs(ring[:, 0]).max()
+    zc, b = (ring[:, 2].max() + ring[:, 2].min()) / 2, (ring[:, 2].max() - ring[:, 2].min()) / 2
     y_back, y_front = ring[ring[:, 2] < zc][:, 1].max() - 0.03, ring[ring[:, 2] > zc + b * 0.6][:, 1].min()
-    h = 0.13
+    h, gap, drop = 0.13, 0.03, 0.09
+    # Wide at the base, so it covers the crew neckband and meets the shoulders in a clean seam; narrower at the top.
+    flare = lambda v: 1.25 - 0.4 * v ** 1.5
 
     def collar(u, v, out=1.0):
-        t = (u - 0.5) * 2 * np.pi  # u = 0.5 is the centre front
+        # Open at the centre front, where the zip runs: u goes from one front edge round the back to the other.
+        t = gap + (2 * np.pi - 2 * gap) * u
         f = (np.cos(t) + 1) / 2
-        base = y_front * f + y_back * (1 - f) - 0.02
+        base = y_front * f + y_back * (1 - f) - drop
         top = y_back + h - 0.035 * f
-        r = (1 - 0.16 * v) * out
+        r = flare(v) * out
         return [a * r * np.sin(t), base + (top - base) * v, zc + b * r * np.cos(t)]
 
-    Po, UVo, Io = grid(collar, 48, 6)
-    Pi, UVi, Ii = grid(lambda u, v: collar(u, v, 0.955), 48, 6)
-    cP, cUV, cI = np.vstack([Po, Pi]), np.vstack([UVo, UVi]), np.vstack([Io, Ii[:, ::-1] + len(Po)])
-    top_y, end_y = y_back + h - 0.035, y_front - 0.36
+    Po, UVo, Io = grid(collar, 48, 8)
+    Pi, UVi, Ii = grid(lambda u, v: collar(u, v, 0.95), 48, 8)
+    # Rolled top edge joining the outer and inner faces.
+    Pr, UVr, Ir = grid(lambda u, v: collar(u, 1.0, 1.0 - 0.05 * v), 48, 1)
+    cP, cUV, cI = merge([(Po, UVo, Io), (Pi, UVi, Ii[:, ::-1]), (Pr, UVr, Ir)])
+    top_y, end_y = y_back + h - 0.035 - 0.004, y_front - 0.36
 
-    def zipper(u, v):
+    centre = P[np.abs(P[:, 0]) < 0.04]
+
+    def raw_z(y):
+        v = (y - (y_front - drop)) / (top_y - (y_front - drop))
+        on_collar = zc + b * flare(np.clip(v, 0, 1))
+        near = centre[np.abs(centre[:, 1] - y) < 0.03]
+        return max(on_collar if v > 0 else -1.0, near[:, 2].max() if len(near) else -1.0)
+
+    # Smoothed along its length, so the zip lies flat instead of following every fold.
+    zy = np.linspace(end_y - 0.02, top_y + 0.02, 90)
+    zz = np.convolve(np.pad([raw_z(y) for y in zy], 4, mode="edge"), np.ones(9) / 9, mode="valid")
+    zip_z = lambda y: float(np.interp(y, zy, zz)) + 0.003
+
+    def tape(u, v):
         y = top_y + (end_y - top_y) * v
-        z = front_z(y) + 0.006 if y < y_front - 0.02 else max(front_z(min(y, y_front - 0.02)), zc + b * (1 - 0.16 * np.clip((y - y_front) / (top_y - y_front), 0, 1))) + 0.006
-        return [(u - 0.5) * 0.022, y, z]
+        return [(u - 0.5) * 0.036, y, zip_z(y) + 0.004]
 
-    zP, zUV, zI = grid(zipper, 2, 40)
-    pull_y = top_y - 0.03
-
-    def pull(u, v):
-        return [(u - 0.5) * 0.022, pull_y - 0.07 * v, zipper(0.5, (pull_y - 0.07 * v - top_y) / (end_y - top_y))[2] + 0.008]
-
-    pP, pUV, pI = grid(pull, 1, 3)
-    return {"collar_stand": (cP, cUV, cI), "zipper": (zP, zUV, zI[:, ::-1]), "zipper_pull": (pP, pUV, pI[:, ::-1])}
+    zP, zUV, zI = grid(tape, 2, 48)
+    # Metal parts: a chain of teeth, the slider, its pull tab and the bottom stop.
+    metal, y = [], top_y - 0.012
+    while y > end_y + 0.012:
+        metal.append(box(0, y, zip_z(y) + 0.007, 0.0085, 0.005, 0.005))
+        y -= 0.0085
+    sy = top_y - 0.03
+    metal.append(box(0, sy, zip_z(sy) + 0.011, 0.02, 0.026, 0.01))
+    metal.append(box(0, sy - 0.036, zip_z(sy - 0.036) + 0.014, 0.011, 0.05, 0.003))
+    metal.append(box(0, end_y + 0.008, zip_z(end_y + 0.008) + 0.008, 0.016, 0.01, 0.006))
+    return {"collar_stand": (cP, cUV, cI), "zipper": (zP, zUV, zI[:, ::-1]), "zipper_pull": merge(metal)}
 
 
 def build(name, spec, src_dir):
