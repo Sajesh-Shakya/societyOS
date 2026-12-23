@@ -237,3 +237,29 @@ export function invoiceChase(sentOn: string, todayIso: string): InvoiceChase {
   }
   return { stage: "waiting", chaseOn, escalateOn, next: `Chase the customer if it is still unpaid on ${chaseOn}.` };
 }
+
+export interface MoneyNote {
+  heading: string;
+  text: string;
+}
+
+/**
+ * Pure: the money-specific line for a tracked request, on top of its usual tracking.
+ * A sent sales invoice gets its 30 and 60 day chase dates; a payment being raised gets the next pay-run cut-off.
+ */
+export function moneyNote(processId: string, request: { status: string; submittedOn: string | null }, todayIso: string): MoneyNote | null {
+  if (!isIsoDate(todayIso)) throw new RangeError(`Invalid ISO date: ${todayIso}`);
+  const open = request.status === "submitted" || request.status === "approved";
+  if (processId === "imperial.sales-invoice") {
+    if (!open || !request.submittedOn || !isIsoDate(request.submittedOn) || request.submittedOn > todayIso) return null;
+    return { heading: "If the customer has not paid", text: invoiceChase(request.submittedOn, todayIso).next };
+  }
+  if (["imperial.claim", "imperial.purchase-order", "imperial.credit-card"].includes(processId)) {
+    if (["rejected", "closed"].includes(request.status)) return null;
+    const run = payRun(todayIso, 0);
+    // On a Wednesday the time of day decides, which a date alone cannot tell.
+    const day = run.cutoff === todayIso ? "today" : run.cutoff;
+    return { heading: "Next pay run", text: `Fully approved by 12:00 midday ${day}, it is paid on ${run.paid} and should reach the account by ${run.clears}.` };
+  }
+  return null;
+}

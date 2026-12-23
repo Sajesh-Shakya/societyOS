@@ -37,6 +37,13 @@ export default function ProcessesPage() {
       {groups.map(({ area, processes }) => (
         <section key={area} aria-labelledby={`area-${area}`} className="mt-10">
           <h2 id={`area-${area}`} className="font-serif text-2xl font-medium">{PROCESS_AREA_LABEL[area]}</h2>
+          {area === "money" ? (
+            <p className="mt-2">
+              <Link href="/money" className="text-accent underline decoration-accent/40 underline-offset-4 hover:decoration-accent">
+                Money helper: how to pay, who approves, when it is paid
+              </Link>
+            </p>
+          ) : null}
           <ul className="mt-3 divide-y divide-line border-y border-line">
             {processes.map((p) => (
               <li key={p.id} className="py-4">

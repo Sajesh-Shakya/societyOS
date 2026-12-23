@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { deleteRequestAction, updateRequestAction } from "@/app/app/request-actions";
 import { ProcessGuide, RequestStatePill } from "@/components/processes/ProcessParts";
 import { RequestForm } from "@/components/processes/RequestForm";
+import { moneyNote } from "@/domain/finance/imperial";
 import { checkAnswers } from "@/domain/forms/check";
 import { formsForProcess } from "@/domain/forms/registry";
 import { trackRequest } from "@/domain/processes/request";
@@ -25,6 +26,7 @@ export default async function RequestPage({ params }: { params: Promise<{ societ
   const editor = canEdit(society.role);
   const event = request.eventId ? await getEvent(session, society.id, request.eventId) : null;
   const forms = formsForProcess(process.id);
+  const money = moneyNote(process.id, request, todayIso());
   const calendar = getRulebook(society.universityId)?.calendar;
   const pack = request.form ? checkAnswers(request.form, request.answers, { today: todayIso(), calendar }) : null;
 
@@ -54,6 +56,16 @@ export default async function RequestPage({ params }: { params: Promise<{ societ
           {tracking.respondBy ? <div><dt className="text-mute">Answer expected by</dt><dd className="font-medium">{formatLongDate(tracking.respondBy)}</dd></div> : null}
         </dl>
       </section>
+
+      {money ? (
+        <section aria-labelledby="money-heading" className="card mt-6 p-4 sm:p-5">
+          <h2 id="money-heading" className="font-serif text-xl font-medium">{money.heading}</h2>
+          <p className="mt-2 max-w-prose leading-relaxed">{money.text.replace(/\d{4}-\d{2}-\d{2}/g, (d) => formatLongDate(d))}</p>
+          <p className="mt-2 text-sm">
+            <Link href="/money" className="text-accent underline decoration-accent/40 underline-offset-4 hover:decoration-accent">Open the money helper</Link>
+          </p>
+        </section>
+      ) : null}
 
       {forms.length > 0 ? (
         <section aria-labelledby="pack-heading" className="card mt-6 p-4 sm:p-5">

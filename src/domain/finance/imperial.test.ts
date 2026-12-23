@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getProcess } from "../processes/registry";
 import { imperialRulebook, IMPERIAL } from "../rules/rulebooks/imperial";
 import { emptyFacts } from "../event";
-import { approvalChain, claimEvidence, IMPERIAL_FINANCE as F, invoiceChase, paymentRoute, payRun, sponsorshipVatCode, VAT_CODES, withVat } from "./imperial";
+import { approvalChain, claimEvidence, IMPERIAL_FINANCE as F, invoiceChase, paymentRoute, payRun, sponsorshipVatCode, VAT_CODES, withVat, moneyNote } from "./imperial";
 
 describe("paymentRoute", () => {
   const route = (amountGbp: number, supplierInvoices = false) => paymentRoute({ amountGbp, supplierInvoices });
@@ -174,5 +174,39 @@ describe("invoiceChase", () => {
 
   it("rejects bad dates", () => {
     expect(() => invoiceChase("nope", "2027-01-01")).toThrow(RangeError);
+  });
+});
+
+describe("moneyNote", () => {
+  const sent = { status: "submitted", submittedOn: "2027-01-04" };
+
+  it("gives a sent sales invoice its chase dates, at the exact boundaries", () => {
+    expect(moneyNote("imperial.sales-invoice", sent, "2027-02-02")?.text).toContain("2027-02-03");
+    expect(moneyNote("imperial.sales-invoice", sent, "2027-02-03")?.text).toMatch(/^Unpaid 30 days/);
+    expect(moneyNote("imperial.sales-invoice", sent, "2027-03-04")?.text).toMatch(/^Unpaid 30 days/);
+    expect(moneyNote("imperial.sales-invoice", sent, "2027-03-05")?.text).toMatch(/^Unpaid 60 days/);
+  });
+
+  it("says nothing about an invoice that has not been sent, is closed, or is dated in the future", () => {
+    expect(moneyNote("imperial.sales-invoice", { status: "preparing", submittedOn: null }, "2027-02-03")).toBeNull();
+    expect(moneyNote("imperial.sales-invoice", { status: "closed", submittedOn: "2027-01-04" }, "2027-03-05")).toBeNull();
+    expect(moneyNote("imperial.sales-invoice", { status: "submitted", submittedOn: "2027-02-04" }, "2027-02-03")).toBeNull();
+    expect(moneyNote("imperial.sales-invoice", { status: "submitted", submittedOn: "not-a-date" }, "2027-02-03")).toBeNull();
+  });
+
+  it("gives a payment the next Wednesday cut-off, and says today on the Wednesday", () => {
+    // 2027-01-04 is a Monday.
+    expect(moneyNote("imperial.claim", { status: "preparing", submittedOn: null }, "2027-01-04")?.text).toBe(
+      "Fully approved by 12:00 midday 2027-01-06, it is paid on 2027-01-07 and should reach the account by 2027-01-11.",
+    );
+    expect(moneyNote("imperial.purchase-order", { status: "submitted", submittedOn: "2027-01-04" }, "2027-01-06")?.text).toContain("midday today");
+    expect(moneyNote("imperial.credit-card", { status: "approved", submittedOn: "2027-01-04" }, "2027-01-07")?.text).toContain("2027-01-13");
+    expect(moneyNote("imperial.claim", { status: "closed", submittedOn: null }, "2027-01-04")).toBeNull();
+    expect(moneyNote("imperial.claim", { status: "rejected", submittedOn: null }, "2027-01-04")).toBeNull();
+  });
+
+  it("has nothing to add for other processes, and refuses a bad date", () => {
+    expect(moneyNote("imperial.room-booking", sent, "2027-02-03")).toBeNull();
+    expect(() => moneyNote("imperial.claim", sent, "tomorrow")).toThrow(RangeError);
   });
 });
