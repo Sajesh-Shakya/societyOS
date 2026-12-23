@@ -28,6 +28,25 @@ describe("contact redaction", () => {
       expect(out).not.toMatch(/@|\d{8}|900123/);
     }
   });
+
+  it("removes numbers, spelled-out emails and handles written informally", () => {
+    for (const text of ["call 447700900123", "ring 7700 900123", "alice at imperial dot ac dot uk", "dm @alice.smith"]) {
+      const out = redactContacts(text);
+      expect(out.length).toBeLessThanOrEqual(text.length);
+      expect(out).not.toMatch(/900123|imperial|alice/);
+    }
+  });
+
+  it("leaves dates, times, prices and headcounts alone", () => {
+    for (const text of [
+      "2027-03-14 19:00 at the Union Bar",
+      "14/03/2027, doors 19.30, 300 guests",
+      "Coach £1,250.00 for 22 players on 6 February 2027",
+      "Meet at Beit Quad, £5 at the door",
+    ]) {
+      expect(redactContacts(text)).toBe(text);
+    }
+  });
 });
 
 describe("heuristic spend", () => {
