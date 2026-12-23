@@ -3,47 +3,67 @@
 /**
  * Procedural 3D garment. Loaded only through GarmentViewer (next/dynamic, ssr: false) so three.js never
  * reaches the server bundle or pages that do not show the designer.
- * Units are metres. The garment is built from lathe/cylinder primitives sized from the catalogue shape.
+ * Units are metres. The surfaces come from garment-geometry.ts, sized from the catalogue shape.
  */
 import { OrbitControls } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { CATALOGUE, resolveShape, type BeanieShape, type PanelId, type TopShape, type ViewId } from "../domain/catalogue";
+import { buildBeanie, buildTop } from "./garment-geometry";
 import { panelColour, type Decoration, type DesignConfig } from "../domain/schema";
 import { FONT_STACK, type ArtworkSources } from "./shared";
 
-const DEPTH = 0.46; // torso front-to-back squash
 const mm = (v: number) => v / 1000;
+const { lerp, smoothstep } = THREE.MathUtils;
 
-function useFabricMaps() {
-  return useMemo(() => {
-    const size = 128;
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = size;
-    const ctx = canvas.getContext("2d")!;
-    const img = ctx.createImageData(size, size);
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        // Woven/knit look: fine cross-hatch plus deterministic noise.
-        const weave = ((x % 4 < 2 ? 1 : 0) + (y % 4 < 2 ? 1 : 0)) * 14;
-        const noise = ((Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1) * 22;
-        const v = 190 + weave + noise;
-        const i = (y * size + x) * 4;
-        img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
-        img.data[i + 3] = 255;
-      }
+type Weave = "knit" | "rib" | "woven";
+
+function greyTexture(size: number, value: (x: number, y: number) => number): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  const img = ctx.createImageData(size, size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = (y * size + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = value(x, y);
+      img.data[i + 3] = 255;
     }
-    ctx.putImageData(img, 0, 0);
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(14, 14);
-    return tex;
-  }, []);
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
 }
 
-function Fabric({ colour, bump, shiny = false }: { colour: string; bump: THREE.Texture; shiny?: boolean }) {
-  return <meshStandardMaterial color={colour} roughness={shiny ? 0.45 : 0.92} metalness={shiny ? 0.35 : 0} bumpMap={bump} bumpScale={shiny ? 0 : 0.6} roughnessMap={shiny ? null : bump} side={THREE.DoubleSide} />;
+const noise = (x: number, y: number) => (Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1;
+
+/** Height maps, one 50 mm tile each: jersey/fleece knit, 1x1 rib, and a fine woven shell. */
+function useFabricMaps(): Record<Weave, THREE.Texture> {
+  const maps = useMemo(() => ({
+    knit: greyTexture(128, (x, y) => 178 + ((x % 4 < 2 ? 1 : 0) + ((y + (x % 8 < 4 ? 0 : 2)) % 4 < 2 ? 1 : 0)) * 16 + noise(x, y) * 26),
+    rib: greyTexture(128, (x, y) => 150 + 90 * Math.pow(Math.abs(Math.sin((x / 128) * Math.PI * 16)), 0.7) + noise(x, y) * 10),
+    woven: greyTexture(128, (x, y) => 205 + ((x + y) % 2) * 10 + noise(x, y) * 8),
+  }), []);
+  useEffect(() => () => Object.values(maps).forEach((t) => t.dispose()), [maps]);
+  return maps;
+}
+
+function Fabric({ colour, maps, weave = "knit" }: { colour: string; maps: Record<Weave, THREE.Texture>; weave?: Weave }) {
+  const woven = weave === "woven";
+  return (
+    <meshStandardMaterial color={colour} roughness={woven ? 0.58 : 0.94} metalness={0} bumpMap={maps[weave]} bumpScale={weave === "rib" ? 2.2 : woven ? 0.25 : 0.7}
+      roughnessMap={woven ? null : maps[weave]} side={THREE.DoubleSide} />
+  );
+}
+
+/** Builds geometry once per dependency change and frees it afterwards. */
+function useGeo<T extends Record<string, THREE.BufferGeometry | null>>(build: () => T, deps: unknown[]): T {
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const geo = useMemo(build, deps);
+  useEffect(() => () => Object.values(geo).forEach((g) => g?.dispose()), [geo]);
+  return geo;
 }
 
 function decorationTexture(d: Decoration, src: string | undefined, onReady: () => void): THREE.Texture {
@@ -85,180 +105,213 @@ function decorationTexture(d: Decoration, src: string | undefined, onReady: () =
   return tex;
 }
 
-/** A decoration wrapped on an elliptical tube (torso, sleeve, hood) so it follows the surface. */
-function CurvedPatch({ d, src, radius, depth = 1, centreY, facing, raised }: { d: Decoration; src?: string; radius: number; depth?: number; centreY: number; facing: number; raised: boolean }) {
+const RAISED = new Set(["3d-puff", "puff-print", "chenille-patch"]);
+
+function Print({ d, src, build }: { d: Decoration; src?: string; build: (lift: number) => THREE.BufferGeometry }) {
   const invalidate = useThree((s) => s.invalidate);
   const tex = useMemo(() => decorationTexture(d, src, invalidate), [d, src, invalidate]);
   useEffect(() => () => tex.dispose(), [tex]);
-  const arc = Math.min(Math.PI * 0.95, mm(d.widthMm) / radius);
-  const r = radius + (raised ? 0.006 : 0.003);
+  const raised = RAISED.has(d.method);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const { geo } = useGeo(() => ({ geo: build(raised ? 0.0045 : 0.002) }), [d.widthMm, d.heightMm, raised, build]);
   return (
-    <mesh position={[0, centreY, 0]} scale={[1, 1, depth]} rotation={[0, facing, 0]}>
-      <cylinderGeometry args={[r, r, mm(d.heightMm), 32, 1, true, -arc / 2, arc]} />
-      <meshStandardMaterial map={tex} transparent alphaTest={0.05} roughness={raised ? 0.75 : 0.95} polygonOffset polygonOffsetFactor={-4} />
+    <mesh geometry={geo} renderOrder={2}>
+      <meshStandardMaterial map={tex} transparent alphaTest={0.05} roughness={raised ? 0.75 : 0.95} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-4} />
     </mesh>
   );
 }
 
-function Band({ radius, depth, y, height, colour, bump, taper = 1 }: { radius: number; depth: number; y: number; height: number; colour: string; bump: THREE.Texture; taper?: number }) {
-  return (
-    <mesh position={[0, y, 0]} scale={[1, 1, depth]}>
-      <cylinderGeometry args={[radius, radius * taper, height, 48, 1, true]} />
-      <Fabric colour={colour} bump={bump} />
-    </mesh>
-  );
+function Metal({ colour }: { colour: string }) {
+  return <meshStandardMaterial color={colour} roughness={0.35} metalness={0.75} />;
 }
 
-function Strip({ radius, y, height, width, colour, facing = 0, lift = 0.004, shiny = false, bump }: { radius: number; y: number; height: number; width: number; colour: string; facing?: number; lift?: number; shiny?: boolean; bump: THREE.Texture }) {
-  const arc = width / radius;
-  return (
-    <mesh position={[0, y, 0]} scale={[1, 1, DEPTH]} rotation={[0, facing, 0]}>
-      <cylinderGeometry args={[radius + lift, radius + lift, height, 12, 1, true, -arc / 2, arc]} />
-      <Fabric colour={colour} bump={bump} shiny={shiny} />
-    </mesh>
-  );
-}
-
-const RAISED = new Set(["3d-puff", "puff-print", "chenille-patch"]);
-
-function Top({ shape, config, artwork, bump }: { shape: TopShape; config: DesignConfig; artwork: ArtworkSources; bump: THREE.Texture }) {
+function Top({ shape, config, artwork, maps }: { shape: TopShape; config: DesignConfig; artwork: ArtworkSources; maps: Record<Weave, THREE.Texture> }) {
   const c = (p: PanelId) => panelColour(config, p);
-  const a = mm(shape.chestMm) / 2;
-  const L = mm(shape.lengthMm);
-  const rib = shape.hem === "plain" ? 0 : 0.055;
-  const neckR = 0.085;
-  const torso = useMemo(() => {
-    const pts = [
-      new THREE.Vector2(neckR, 0), new THREE.Vector2(a * 0.62, -0.012), new THREE.Vector2(a * 0.9, -0.05),
-      new THREE.Vector2(a, -0.13), new THREE.Vector2(a, -(L - rib) * 0.6), new THREE.Vector2(a * 0.985, -(L - rib)),
-    ];
-    return new THREE.LatheGeometry(pts, 64);
-  }, [a, L, rib]);
-  const yoke = useMemo(() => new THREE.LatheGeometry([
-    new THREE.Vector2(neckR + 0.001, 0.001), new THREE.Vector2(a * 0.62 + 0.002, -0.011), new THREE.Vector2(a * 0.9 + 0.002, -0.049),
-    new THREE.Vector2(a + 0.002, -0.13), new THREE.Vector2(a + 0.002, -0.21),
-  ], 64), [a]);
-  useEffect(() => () => { torso.dispose(); yoke.dispose(); }, [torso, yoke]);
+  const shapeKey = JSON.stringify(shape);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const m = useMemo(() => buildTop(shape), [shapeKey]);
+  const shell: Weave = CATALOGUE[config.styleId].hsChapter === "62" ? "woven" : "knit";
+  const trim: Weave = shape.hem === "rib" ? "rib" : shell;
+  const cuffWeave: Weave = shape.cuffs === "rib" ? "rib" : shell;
+  const bodyEnd = -(m.L - m.hem);
+  const yokeEnd = -0.21;
+  const hood = shape.neck === "hood";
+  const zipTop = shape.neck === "crew" || hood ? 0 : m.collarTop;
+  const zipBottom = shape.opening === "quarter" ? -0.25 : -m.L;
 
-  const sleeveLen = mm(shape.sleeveMm);
-  const short = shape.sleeveMm < 350;
-  const sleeveTop = 0.115;
-  const sleeveEnd = short ? 0.095 : 0.062;
-  const cuff = shape.cuffs === "plain" ? 0 : 0.05;
-  const angle = short ? 0.95 : 0.5;
-  const zipLen = shape.opening === "quarter" ? 0.25 : L - rib - 0.01;
+  const g = useGeo(() => {
+    const fabricEnd = m.sleeveLen - m.cuff;
+    const cord = (sd: 1 | -1) => {
+      const pts = [m.hoodPoint(sd * m.hoodOpen(0.07), 0.07, 0.004)];
+      for (let i = 0; i <= 8; i++) {
+        const s = lerp(-0.035, -0.25, i / 8);
+        pts.push(m.point(s, sd * (0.03 + 0.012 * Math.sin(i * 0.9) + 0.012 * (i / 8)), 1, 0.008));
+      }
+      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.0034, 6);
+    };
+    const welt = (sd: number) => m.patch(1, (u, v) => [sd * (m.W * 0.4 + 0.055 * v) + (u - 0.5) * 0.02, lerp(bodyEnd + 0.24, bodyEnd + 0.1, v)], 0.003, 2, 10);
+    return {
+      yoke: shape.colourBlock ? m.loft(0, yokeEnd, 16) : null,
+      body: m.loft(shape.colourBlock ? yokeEnd : 0, bodyEnd, 56),
+      piping: shape.colourBlock ? m.loft(yokeEnd + 0.007, yokeEnd - 0.007, 2, 0.002) : null,
+      hem: m.hem > 0 ? m.loft(bodyEnd, -m.L, 10) : null,
+      hemStripe: m.hem > 0 && shape.neck === "rib-collar" ? m.loft(-m.L + m.hem * 0.62, -m.L + m.hem * 0.38, 2, 0.0015) : null,
+      collar: m.collarTop > 0 ? m.loft(m.collarTop, 0, 8) : null,
+      collarStripe: shape.neck === "rib-collar" ? m.loft(m.collarTop * 0.66, m.collarTop * 0.4, 2, 0.0015) : null,
+      leaf: shape.neck === "snap-collar" ? m.foldCollar() : null,
+      label: m.patch(-1, (u, v) => [(u - 0.5) * 0.045, lerp(-0.022, -0.05, v)], -0.003, 2, 2),
+      sleeveL: m.sleeve(1, -0.05, fabricEnd, m.short ? 14 : 48),
+      sleeveR: m.sleeve(-1, -0.05, fabricEnd, m.short ? 14 : 48),
+      cuffL: m.cuff > 0 ? m.sleeve(1, fabricEnd, m.sleeveLen, 6) : null,
+      cuffR: m.cuff > 0 ? m.sleeve(-1, fabricEnd, m.sleeveLen, 6) : null,
+      hood: hood ? m.hood() : null,
+      rim: hood ? new THREE.TubeGeometry(new THREE.CatmullRomCurve3(m.hoodRim()), 96, 0.0075, 8) : null,
+      cordL: hood ? cord(1) : null,
+      cordR: hood ? cord(-1) : null,
+      zipTape: shape.opening !== "none" ? m.patch(1, (u, v) => [(u - 0.5) * 0.024, lerp(zipTop, zipBottom, v)], 0.0025, 2, 64) : null,
+      zipTeeth: shape.opening !== "none" ? m.patch(1, (u, v) => [(u - 0.5) * 0.007, lerp(zipTop, zipBottom, v)], 0.0042, 1, 64, true) : null,
+      kangaroo: shape.pocket === "kangaroo"
+        ? m.patch(1, (u, v) => [(u - 0.5) * 2 * m.W * (0.4 + 0.24 * smoothstep(v, 0.1, 0.75)), lerp(bodyEnd + 0.2, bodyEnd + 0.006, v)],
+          (u, v) => 0.004 + 0.008 * Math.sin(Math.PI * u) * Math.sqrt(Math.sin(Math.PI * v)), 28, 14)
+        : null,
+      pocketEdge: shape.pocket === "kangaroo"
+        ? new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 41 }, (_, i) => {
+          // Down one hand opening, across the top, and down the other.
+          const f = i / 40;
+          const v = f < 0.3 ? 0.78 * (1 - f / 0.3) : f > 0.7 ? 0.78 * ((f - 0.7) / 0.3) : 0;
+          const u = f < 0.3 ? 0 : f > 0.7 ? 1 : (f - 0.3) / 0.4;
+          return m.point(lerp(bodyEnd + 0.2, bodyEnd + 0.006, v), (u - 0.5) * 2 * m.W * (0.4 + 0.24 * smoothstep(v, 0.1, 0.75)), 1, 0.0045);
+        })), 80, 0.0022, 5)
+        : null,
+      weltL: shape.pocket === "welt" ? welt(1) : null,
+      weltR: shape.pocket === "welt" ? welt(-1) : null,
+    };
+  }, [m]);
+
+  const teeth = useMemo(() => {
+    const t = greyTexture(8, (_x, y) => (y % 4 < 2 ? 235 : 70));
+    t.repeat.set(1, (zipTop - zipBottom) / 0.012);
+    return t;
+  }, [zipTop, zipBottom]);
+  useEffect(() => () => teeth.dispose(), [teeth]);
+
   const deco = (zone: string) => config.decorations.find((d) => d.zoneId === zone);
   const src = (d?: Decoration) => (d?.artworkId ? artwork[d.artworkId] : undefined);
   const lc = deco("left-chest"), cc = deco("centre-chest"), fb = deco("full-back"), hc = deco("hood-collar");
-  const lcOffset = Math.asin(Math.min(0.9, 0.095 / a));
+  const onBody = (side: 1 | -1, cx: number, top: (h: number) => number) => (d: Decoration) => (lift: number) => {
+    const w = mm(d.widthMm), h = mm(d.heightMm), t = top(h);
+    return m.patch(side, (u, v) => [cx + (u - 0.5) * w, lerp(t - h, t, v)], lift, 24, 16, true);
+  };
+  const onSleeve = (side: 1 | -1) => (d: Decoration) => (lift: number) => {
+    const h = mm(d.heightMm);
+    const t0 = Math.max(0.01, Math.min(0.12, m.sleeveLen - m.cuff - h - 0.01));
+    return m.sleevePatch(side, t0, t0 + h, mm(d.widthMm) / 2 / m.sleeveRadius(t0 + h / 2), lift);
+  };
+  const builders = useMemo(() => ({
+    lc: lc && onBody(1, Math.min(0.095, m.W * 0.5), (h) => -0.19 + h / 2)(lc),
+    cc: cc && onBody(1, 0, () => m.frontNeck - 0.11)(cc),
+    fb: fb && onBody(-1, 0, () => -0.102 - (hood ? 0.03 : 0))(fb),
+    hc: hc && (hood ? (lift: number) => m.hoodPatch(mm(hc.widthMm), mm(hc.heightMm), lift) : onBody(-1, 0, () => -0.035)(hc)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [m, lc, cc, fb, hc, hood]);
+  const sleeveBuilders = useMemo(() => ([1, -1] as const).map((side) => {
+    const d = config.decorations.find((x) => x.zoneId === (side === 1 ? "left-sleeve" : "right-sleeve"));
+    return d ? { d, build: onSleeve(side)(d) } : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [m, config.decorations]);
+
+  const zipHead = shape.opening !== "none" ? m.point(zipTop - 0.014, 0, 1, 0.007) : null;
+  const zipStop = shape.opening === "quarter" ? m.point(zipBottom, 0, 1, 0.006) : null;
+  const eyelet = (sd: 1 | -1) => m.hoodPoint(sd * m.hoodOpen(0.07), 0.07, 0.004);
+  const cordEnd = (sd: 1 | -1) => m.point(-0.25, sd * (0.042 + 0.012 * Math.sin(7.2)), 1, 0.008);
 
   return (
-    <group position={[0, L / 2 + 0.04, 0]}>
-      <mesh geometry={torso} scale={[1, 1, DEPTH]}><Fabric colour={c("body")} bump={bump} /></mesh>
-      {shape.colourBlock && (
-        <>
-          <mesh geometry={yoke} scale={[1, 1, DEPTH]}><Fabric colour={c("yoke")} bump={bump} /></mesh>
-          <Band radius={a + 0.004} depth={DEPTH} y={-0.215} height={0.012} colour={c("piping")} bump={bump} />
-        </>
-      )}
-      {rib > 0 && <Band radius={a * 0.985} depth={DEPTH} y={-(L - rib / 2)} height={rib} colour={c("rib")} bump={bump} taper={0.94} />}
-      {rib > 0 && shape.hem === "rib" && config.styleId === "jacket" && <Band radius={a * 0.975 + 0.003} depth={DEPTH} y={-(L - rib / 2)} height={0.012} colour={c("piping")} bump={bump} />}
+    <group position={[0, m.L / 2 + (hood ? -0.08 : 0.0), 0]}>
+      {g.yoke && <mesh geometry={g.yoke}><Fabric colour={c("yoke")} maps={maps} weave={shell} /></mesh>}
+      <mesh geometry={g.body}><Fabric colour={c("body")} maps={maps} weave={shell} /></mesh>
+      {g.piping && <mesh geometry={g.piping}><Fabric colour={c("piping")} maps={maps} weave="woven" /></mesh>}
+      {g.hem && <mesh geometry={g.hem}><Fabric colour={c("rib")} maps={maps} weave={trim} /></mesh>}
+      {g.hemStripe && <mesh geometry={g.hemStripe}><Fabric colour={c("piping")} maps={maps} weave="rib" /></mesh>}
+      {g.collar && <mesh geometry={g.collar}><Fabric colour={c(shape.neck === "crew" ? "rib" : "collar")} maps={maps} weave={shape.neck === "crew" || shape.neck === "rib-collar" ? "rib" : shell} /></mesh>}
+      {g.collarStripe && <mesh geometry={g.collarStripe}><Fabric colour={c("piping")} maps={maps} weave="rib" /></mesh>}
+      {g.leaf && <mesh geometry={g.leaf}><Fabric colour={c("collar")} maps={maps} weave={shell} /></mesh>}
+      <mesh geometry={g.label}><meshStandardMaterial color="#f4f4f0" roughness={0.8} side={THREE.DoubleSide} /></mesh>
 
-      {[1, -1].map((side) => (
-        <group key={side} position={[side * a * 0.9, -0.06, 0]} rotation={[0, 0, side * angle]}>
-          <mesh position={[0, -(sleeveLen - cuff) / 2, 0]} scale={[1, 1, 0.82]}>
-            <cylinderGeometry args={[sleeveTop, sleeveEnd, sleeveLen - cuff, 32, 1, true]} />
-            <Fabric colour={c("sleeves")} bump={bump} />
-          </mesh>
-          <mesh position={[0, 0.005, 0]} scale={[1, 0.55, 0.82]}>
-            <sphereGeometry args={[sleeveTop, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
-            <Fabric colour={c("sleeves")} bump={bump} />
-          </mesh>
-          {cuff > 0 && (
-            <mesh position={[0, -(sleeveLen - cuff / 2), 0]} scale={[1, 1, 0.82]}>
-              <cylinderGeometry args={[sleeveEnd, sleeveEnd * 0.9, cuff, 32, 1, true]} />
-              <Fabric colour={c("rib")} bump={bump} />
-            </mesh>
-          )}
-          {(() => {
-            const d = deco(side === 1 ? "left-sleeve" : "right-sleeve");
-            if (!d) return null;
-            const y = -Math.min(sleeveLen - cuff - mm(d.heightMm) / 2 - 0.01, 0.12 + mm(d.heightMm) / 2);
-            return <CurvedPatch d={d} src={src(d)} radius={(sleeveTop + sleeveEnd) / 2 + 0.012} depth={0.82} centreY={y} facing={side * (Math.PI / 2)} raised={RAISED.has(d.method)} />;
-          })()}
+      <mesh geometry={g.sleeveL}><Fabric colour={c("sleeves")} maps={maps} weave={shell} /></mesh>
+      <mesh geometry={g.sleeveR}><Fabric colour={c("sleeves")} maps={maps} weave={shell} /></mesh>
+      {g.cuffL && <mesh geometry={g.cuffL}><Fabric colour={c("rib")} maps={maps} weave={cuffWeave} /></mesh>}
+      {g.cuffR && <mesh geometry={g.cuffR}><Fabric colour={c("rib")} maps={maps} weave={cuffWeave} /></mesh>}
+
+      {g.hood && <mesh geometry={g.hood}><Fabric colour={c("hood")} maps={maps} /></mesh>}
+      {g.rim && <mesh geometry={g.rim}><Fabric colour={c("hood")} maps={maps} /></mesh>}
+      {hood && ([1, -1] as const).map((sd) => {
+        const e = eyelet(sd), end = cordEnd(sd);
+        return (
+          <group key={sd}>
+            <mesh geometry={sd === 1 ? g.cordL! : g.cordR!}><meshStandardMaterial color={c("drawcord")} roughness={0.85} /></mesh>
+            <mesh position={e} rotation={[Math.PI / 2, 0, sd * 0.5]}><torusGeometry args={[0.0055, 0.0018, 8, 20]} /><Metal colour="#c9ccd2" /></mesh>
+            <mesh position={[end.x, end.y - 0.009, end.z]}><cylinderGeometry args={[0.0042, 0.0038, 0.02, 10]} /><Metal colour="#c9ccd2" /></mesh>
+          </group>
+        );
+      })}
+
+      {g.zipTape && <mesh geometry={g.zipTape}><Fabric colour={c("zip")} maps={maps} weave="woven" /></mesh>}
+      {g.zipTeeth && <mesh geometry={g.zipTeeth}><meshStandardMaterial color={c("zip")} roughness={0.35} metalness={0.7} map={teeth} side={THREE.DoubleSide} /></mesh>}
+      {zipHead && (
+        <group position={zipHead}>
+          <mesh><boxGeometry args={[0.011, 0.014, 0.005]} /><Metal colour="#c9ccd2" /></mesh>
+          <mesh position={[0, -0.016, 0.003]}><boxGeometry args={[0.007, 0.024, 0.002]} /><Metal colour="#c9ccd2" /></mesh>
         </group>
-      ))}
-
-      {shape.neck === "hood" ? (
-        <>
-          <mesh position={[0, 0.07, -0.075]} scale={[1, 1.15, 0.95]} rotation={[0.25, 0, 0]}>
-            <sphereGeometry args={[0.15, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.72]} />
-            <Fabric colour={c("hood")} bump={bump} />
-          </mesh>
-          <mesh position={[0, 0.0, 0]} scale={[1, 1, 0.75]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[neckR + 0.012, 0.022, 12, 40]} />
-            <Fabric colour={c("hood")} bump={bump} />
-          </mesh>
-          {[1, -1].map((s) => (
-            <mesh key={s} position={[s * 0.035, -0.11, a * DEPTH * 0.62 + 0.03]} rotation={[0.12, 0, s * 0.05]}>
-              <cylinderGeometry args={[0.004, 0.004, 0.2, 8]} />
-              <meshStandardMaterial color={c("drawcord")} roughness={0.8} />
-            </mesh>
-          ))}
-          {hc && (
-            <group position={[0, 0.07, -0.075]} rotation={[0.25, 0, 0]}>
-              <CurvedPatch d={hc} src={src(hc)} radius={0.152} depth={0.95} centreY={0.02} facing={Math.PI} raised={RAISED.has(hc.method)} />
-            </group>
-          )}
-        </>
-      ) : (
-        <>
-          <mesh position={[0, shape.neck === "crew" ? 0.004 : 0.03, 0]} scale={[1, 1, 0.8]}>
-            <cylinderGeometry args={shape.neck === "crew" ? [neckR - 0.004, neckR + 0.006, 0.02, 40, 1, true] : shape.neck === "snap-collar" ? [neckR + 0.03, neckR + 0.004, 0.06, 40, 1, true] : [neckR - 0.006, neckR + 0.004, 0.07, 40, 1, true]} />
-            <Fabric colour={c(shape.neck === "crew" ? "rib" : "collar")} bump={bump} />
-          </mesh>
-          {hc && <CurvedPatch d={hc} src={src(hc)} radius={a * 0.8} depth={DEPTH} centreY={-0.06 - mm(hc.heightMm) / 2} facing={Math.PI} raised={RAISED.has(hc.method)} />}
-        </>
       )}
+      {zipStop && <mesh position={zipStop}><boxGeometry args={[0.014, 0.006, 0.004]} /><Metal colour="#c9ccd2" /></mesh>}
+      {g.kangaroo && <mesh geometry={g.kangaroo}><Fabric colour={c("pocket")} maps={maps} /></mesh>}
+      {g.pocketEdge && <mesh geometry={g.pocketEdge}><meshStandardMaterial color={new THREE.Color(c("pocket")).multiplyScalar(0.55)} roughness={0.9} /></mesh>}
+      {g.weltL && <mesh geometry={g.weltL}><Fabric colour={c("pocket")} maps={maps} weave={shell} /></mesh>}
+      {g.weltR && <mesh geometry={g.weltR}><Fabric colour={c("pocket")} maps={maps} weave={shell} /></mesh>}
 
-      {shape.opening !== "none" && <Strip radius={a} y={-zipLen / 2 + (shape.neck === "crew" ? 0 : 0.03)} height={zipLen + (shape.neck === "crew" ? 0 : 0.06)} width={0.014} colour={c("zip")} shiny bump={bump} />}
-      {shape.pocket === "kangaroo" && <Strip radius={a} y={-(L - rib) + 0.115} height={0.19} width={a * 1.15} colour={c("pocket")} lift={0.006} bump={bump} />}
-      {shape.pocket === "welt" && [1, -1].map((s) => (
-        <group key={s} rotation={[0, 0, s * 0.18]}>
-          <Strip radius={a} y={-(L - rib) + 0.16} height={0.14} width={0.016} colour={c("pocket")} facing={s * 0.62} bump={bump} />
-        </group>
-      ))}
-
-      {lc && <CurvedPatch d={lc} src={src(lc)} radius={a} depth={DEPTH} centreY={-0.19} facing={lcOffset} raised={RAISED.has(lc.method)} />}
-      {cc && <CurvedPatch d={cc} src={src(cc)} radius={a} depth={DEPTH} centreY={-0.11 - mm(cc.heightMm) / 2 - (shape.neck === "hood" ? 0.04 : 0)} facing={0} raised={RAISED.has(cc.method)} />}
-      {fb && <CurvedPatch d={fb} src={src(fb)} radius={a} depth={DEPTH} centreY={-0.09 - mm(fb.heightMm) / 2 - (shape.neck === "hood" ? 0.07 : 0)} facing={Math.PI} raised={RAISED.has(fb.method)} />}
+      {lc && builders.lc && <Print d={lc} src={src(lc)} build={builders.lc} />}
+      {cc && builders.cc && <Print d={cc} src={src(cc)} build={builders.cc} />}
+      {fb && builders.fb && <Print d={fb} src={src(fb)} build={builders.fb} />}
+      {hc && builders.hc && <Print d={hc} src={src(hc)} build={builders.hc} />}
+      {sleeveBuilders.map((b, i) => b && <Print key={i} d={b.d} src={src(b.d)} build={b.build} />)}
     </group>
   );
 }
 
-function Beanie({ shape, config, artwork, bump }: { shape: BeanieShape; config: DesignConfig; artwork: ArtworkSources; bump: THREE.Texture }) {
-  const r = mm(shape.widthMm) / Math.PI * 1.05;
-  const h = mm(shape.heightMm);
+/** Decoration wrapped round the beanie cuff. */
+function CuffPatch({ d, src, radius, centreY }: { d: Decoration; src?: string; radius: number; centreY: number }) {
+  const invalidate = useThree((s) => s.invalidate);
+  const tex = useMemo(() => decorationTexture(d, src, invalidate), [d, src, invalidate]);
+  useEffect(() => () => tex.dispose(), [tex]);
+  const arc = Math.min(Math.PI * 0.95, mm(d.widthMm) / radius);
+  const r = radius + (RAISED.has(d.method) ? 0.004 : 0.002);
+  return (
+    <mesh position={[0, centreY, 0]}>
+      <cylinderGeometry args={[r, r, mm(d.heightMm), 32, 1, true, -arc / 2, arc]} />
+      <meshStandardMaterial map={tex} transparent alphaTest={0.05} roughness={0.9} polygonOffset polygonOffsetFactor={-4} />
+    </mesh>
+  );
+}
+
+function Beanie({ shape, config, artwork, maps }: { shape: BeanieShape; config: DesignConfig; artwork: ArtworkSources; maps: Record<Weave, THREE.Texture> }) {
+  // Shown as worn: the knit stretches wider than its flat measure and sits lower.
+  const r = mm(shape.widthMm) / Math.PI * 1.32;
+  const h = mm(shape.heightMm) * 0.86;
   const cuff = mm(shape.cuffMm);
+  const g = useGeo(() => buildBeanie(r, h, cuff), [r, h, cuff]);
   const d = config.decorations.find((x) => x.zoneId === "beanie-cuff");
   const k = 2.6; // enlarge so the beanie fills the frame like the tops do
   return (
-    <group scale={k} position={[0, -0.06, 0]}>
-      <mesh position={[0, cuff, 0]} scale={[1, (h - cuff) / r, 1]}>
-        <sphereGeometry args={[r, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <Fabric colour={panelColour(config, "body")} bump={bump} />
-      </mesh>
-      <mesh position={[0, cuff / 2, 0]}>
-        <cylinderGeometry args={[r + 0.006, r + 0.006, cuff, 48, 1, true]} />
-        <Fabric colour={panelColour(config, "cuff")} bump={bump} />
-      </mesh>
-      {d && <CurvedPatch d={d} src={d.artworkId ? artwork[d.artworkId] : undefined} radius={r + 0.007} centreY={cuff / 2} facing={0} raised={RAISED.has(d.method)} />}
+    <group scale={k} position={[0, -0.3, 0]}>
+      <mesh geometry={g.crown}><Fabric colour={panelColour(config, "body")} maps={maps} weave="rib" /></mesh>
+      <mesh geometry={g.cuff}><Fabric colour={panelColour(config, "cuff")} maps={maps} weave="rib" /></mesh>
+      {d && <CuffPatch d={d} src={d.artworkId ? artwork[d.artworkId] : undefined} radius={r + 0.009} centreY={cuff / 2} />}
     </group>
   );
 }
 
 const CAMERA: Record<ViewId, [number, number, number]> = {
-  front: [0, 0.05, 1.75], back: [0, 0.05, -1.75], left: [1.75, 0.05, 0.25], right: [-1.75, 0.05, 0.25], collar: [0, 0.75, -1.15],
+  front: [0, 0.05, 2.05], back: [0, 0.05, -2.05], left: [1.9, 0.1, 0.55], right: [-1.9, 0.1, 0.55], collar: [0, 0.8, -1.2],
 };
 
 function CameraRig({ view }: { view: ViewId }) {
@@ -274,7 +327,7 @@ function CameraRig({ view }: { view: ViewId }) {
     controls.current?.update();
     invalidate();
   }, [view, camera, invalidate, aspect]);
-  return <OrbitControls ref={controls} enablePan={false} minDistance={0.8} maxDistance={3.2} minPolarAngle={0.5} maxPolarAngle={2.1} />;
+  return <OrbitControls ref={controls} enablePan={false} minDistance={0.8} maxDistance={3.6} minPolarAngle={0.5} maxPolarAngle={2.1} />;
 }
 
 function Redraw({ signal }: { signal: unknown }) {
@@ -286,15 +339,16 @@ function Redraw({ signal }: { signal: unknown }) {
 export interface Garment3DProps { config: DesignConfig; view: ViewId; artwork: ArtworkSources; onLost?: () => void }
 
 function Scene({ config, view, artwork }: Garment3DProps) {
-  const bump = useFabricMaps();
+  const maps = useFabricMaps();
   const shape = resolveShape(CATALOGUE[config.styleId], config.variantId);
   return (
     <>
-      <hemisphereLight args={["#ffffff", "#b9bcc6", 1.15]} />
-      <directionalLight position={[2, 3, 3]} intensity={1.6} />
-      <directionalLight position={[-2.5, 1.5, -3]} intensity={1.1} />
-      <directionalLight position={[0, -2, 1]} intensity={0.25} />
-      {shape.kind === "top" ? <Top shape={shape} config={config} artwork={artwork} bump={bump} /> : <Beanie shape={shape} config={config} artwork={artwork} bump={bump} />}
+      <hemisphereLight args={["#ffffff", "#a9adb8", 0.95]} />
+      <directionalLight position={[1.6, 2.6, 3]} intensity={1.9} />
+      <directionalLight position={[-2.2, 0.8, 2]} intensity={0.45} />
+      <directionalLight position={[-1.8, 2.4, -3]} intensity={1.7} />
+      <directionalLight position={[2.2, 0.6, -2]} intensity={0.4} />
+      {shape.kind === "top" ? <Top shape={shape} config={config} artwork={artwork} maps={maps} /> : <Beanie shape={shape} config={config} artwork={artwork} maps={maps} />}
       <CameraRig view={view} />
       <Redraw signal={config} />
     </>
