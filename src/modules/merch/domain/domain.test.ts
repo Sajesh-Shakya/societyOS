@@ -251,6 +251,8 @@ describe("kit designer: layouts, placement and team sheet", () => {
     expect(skipped).toBe(1);
     expect(parseRoster("Ali,#7,Small\nBea,8,M").rows).toEqual([{ name: "Ali", number: "7", size: "S", qty: 1 }, { name: "Bea", number: "8", size: "M", qty: 1 }]);
     expect(parseRoster("Size;Surname;Shirt number\nL;Okafor;4").rows).toEqual([{ name: "Okafor", number: "4", size: "L", qty: 1 }]);
+    expect(parseRoster("Player,Jersey Number,Size (UK),Quantity (pcs)\nAli,9,S,3").rows).toEqual([{ name: "Ali", number: "9", size: "S", qty: 3 }]);
+    expect(parseRoster("Full Name,Jersey Number,Size (UK),Quantity (pcs)\nAli,9,S,3").rows).toEqual([{ name: "Ali", number: "9", size: "S", qty: 3 }]);
     expect(parseRoster("Name,No,Size\nAli,9,S").rows).toEqual([{ name: "Ali", number: "9", size: "S", qty: 1 }]);
     expect(parseRoster("A,1,XXS\nB,2,S\nC,3,M", false, 1)).toEqual({ rows: [{ name: "B", number: "2", size: "S", qty: 1 }], skipped: 2 });
     expect(parseRoster("Ali\t4\tXL").rows).toEqual([{ name: "Ali", number: "4", size: "XL", qty: 1 }]);

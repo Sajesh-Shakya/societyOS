@@ -32,10 +32,11 @@ export function parseRoster(text: string, oneSize = false, room = ROSTER_MAX): R
   if (!lines.length) return { rows: [], skipped: 0 };
   const sep = lines[0].includes("\t") ? "\t" : lines[0].includes(";") && !lines[0].includes(",") ? ";" : ",";
   const first = splitLine(lines[0], sep).map((c) => c.toLowerCase());
-  // Whole-cell matches only, so a first person like "Ali,#7,Small" is never mistaken for a header.
   const find = (re: RegExp) => first.findIndex((c) => re.test(c));
-  const NAME = /^(.* )?(sur|first |full |last |player |back )?names?$/, NUMBER = /^((shirt |squad |player |back )?(numbers?|no\.?|num)|#)$/, SIZE = /^(.* )?sizes?$/, QTY = /^(qty|quantity|quantities)$/;
-  const hasHeader = (find(NAME) >= 0 || find(SIZE) >= 0 || find(NUMBER) >= 0) && !first.some((c) => (SIZES as readonly string[]).includes(c.toUpperCase()));
+  const NAME = /name|\bplayer\b|\bmember\b/, NUMBER = /\b(numbers?|no|num)\b|#/, SIZE = /\bsizes?\b/, QTY = /\b(qty|quantity|quantities|pcs)\b/;
+  // A header row names its columns and holds no data: no digits and no size value. So "Ali,#7,Small" is a person.
+  const isData = first.some((c) => /\d/.test(c) || (SIZES as readonly string[]).includes(c.toUpperCase()) || c.toUpperCase().replace(/\s+/g, "") in SIZE_ALIASES);
+  const hasHeader = !isData && (find(NAME) >= 0 || find(SIZE) >= 0 || find(NUMBER) >= 0);
   const col = hasHeader
     ? { name: find(NAME), number: find(NUMBER), size: find(SIZE), qty: find(QTY) }
     : { name: 0, number: 1, size: 2, qty: 3 };
