@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import { BANK_HOLIDAYS_ENGLAND_WALES } from "./bank-holidays";
 import {
   addDays,
+  addWorkingDays,
   isCovered,
   isIsoDate,
   isWorkingDay,
+  lastWorkingDay,
   subtractWorkingDays,
+  workingDayDeadline,
   workingDaysBetween,
   type WorkingCalendar,
 } from "./working-days";
@@ -136,5 +139,48 @@ describe("isCovered", () => {
     expect(isCovered("2026-01-01", "2028-12-31")).toBe(true);
     expect(isCovered("2025-12-31", "2026-01-02")).toBe(false);
     expect(isCovered("2028-12-31", "2029-01-01")).toBe(false);
+  });
+});
+
+describe("workingDayDeadline", () => {
+  it("is subtractWorkingDays for a working day", () => {
+    expect(workingDayDeadline("2027-03-15", 5)).toBe("2027-03-08");
+    expect(workingDayDeadline("2027-03-12", 5)).toBe(subtractWorkingDays("2027-03-12", 5));
+    expect(workingDayDeadline("2027-03-15", 0)).toBe("2027-03-15");
+  });
+
+  it("counts back from the Friday for a weekend date", () => {
+    expect(lastWorkingDay("2027-03-13")).toBe("2027-03-12");
+    expect(lastWorkingDay("2027-03-14")).toBe("2027-03-12");
+    expect(lastWorkingDay("2027-03-12")).toBe("2027-03-12");
+    expect(workingDayDeadline("2027-03-13", 5)).toBe("2027-03-05");
+    expect(workingDayDeadline("2027-03-14", 5)).toBe("2027-03-05");
+    expect(workingDayDeadline("2027-03-13", 0)).toBe("2027-03-12");
+  });
+
+  it("steps over bank holidays and closures at either end", () => {
+    // Monday 3 May 2027 is a bank holiday: the last working day is Friday 30 April.
+    expect(lastWorkingDay("2027-05-03")).toBe("2027-04-30");
+    expect(workingDayDeadline("2027-05-03", 5)).toBe("2027-04-23");
+    const cal = { closures: [{ from: "2027-03-10", to: "2027-03-13", label: "Closed" }] };
+    expect(lastWorkingDay("2027-03-13", cal)).toBe("2027-03-09");
+    expect(workingDayDeadline("2027-03-13", 2, cal)).toBe("2027-03-05");
+  });
+
+  it("always leaves the full notice and never a day more", () => {
+    for (let i = 0; i < 60; i++) {
+      const date = addDays("2027-03-01", i);
+      for (const days of [1, 5, 10]) {
+        const due = workingDayDeadline(date, days);
+        expect(addWorkingDays(due, days) <= date, `${date} ${days}`).toBe(true);
+        expect(addWorkingDays(addWorkingDays(due, 1), days) <= date, `${date} ${days}`).toBe(false);
+      }
+    }
+  });
+
+  it("rejects bad input", () => {
+    expect(() => workingDayDeadline("2027-02-30", 5)).toThrow(RangeError);
+    expect(() => workingDayDeadline("2027-03-15", -1)).toThrow(RangeError);
+    expect(() => lastWorkingDay("nope")).toThrow(RangeError);
   });
 });
