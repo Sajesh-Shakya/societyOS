@@ -13,6 +13,8 @@ export const LIMITS = {
   extract: { scope: "extract", windowSeconds: 600, max: 12 },
   demoPlan: { scope: "demo-plan", windowSeconds: 600, max: 12 },
   faq: { scope: "faq", windowSeconds: 600, max: 40 },
+  signIn: { scope: "sign-in", windowSeconds: 600, max: 5 },
+  invite: { scope: "invite", windowSeconds: 3600, max: 20 },
 } as const satisfies Record<string, RateLimit>;
 
 /** IPv6 clients control a whole /64, so they are counted by prefix. */
@@ -70,6 +72,10 @@ export async function takeRateLimit(limit: RateLimit, headers: Headers): Promise
   const everyone = { ...limit, max: limit.max * GLOBAL_FACTOR };
   return (await take(rateLimitKey(limit.scope, clientAddress(headers)), limit)) && (await take(rateLimitKey(limit.scope, "everyone"), everyone));
 }
+
+/** As `takeRateLimit`, for a subject other than the client address (e.g. a signed-in user id). */
+export const takeRateLimitFor = (limit: RateLimit, subject: string): Promise<boolean> =>
+  take(rateLimitKey(limit.scope, subject), limit);
 
 async function take(key: string, limit: RateLimit): Promise<boolean> {
   const db = adminClient();

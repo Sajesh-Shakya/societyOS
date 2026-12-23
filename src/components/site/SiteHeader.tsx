@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SignInLink } from "./SignInLink";
 
 export function SiteHeader() {
   return (
@@ -15,6 +16,7 @@ export function SiteHeader() {
           <Link href="/#rules" className="hidden rounded-[3px] px-2 py-2 text-sm font-medium text-ink hover:underline sm:inline">
             Rules covered
           </Link>
+          <SignInLink />
           <Link href="/sandbox" className="btn-primary min-h-10 px-3 py-1.5 text-sm">
             Try the sandbox
           </Link>

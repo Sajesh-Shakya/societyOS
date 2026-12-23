@@ -123,10 +123,10 @@ returned to the UI and stored in `ai_telemetry`. Nothing is hardcoded.
 
 `server/email/provider.ts` defines `EmailProvider.send(message)`. `resend` is used when
 `RESEND_API_KEY` and `EMAIL_FROM` are both set; otherwise `outbox` writes to `email_outbox`. Without
-Supabase (local development only) it logs the recipient and subject, never the body or any invite link. Templates are React Email components.
+Supabase (local development only) it logs the recipient and subject, never the body or any invite link. Messages are plain text.
 
 `/api/cron/reminders` evaluates every upcoming saved event, finds outstanding requirements due in 7, 3
-or 1 days (or overdue), and emails owners and committee once per requirement per stage (`reminder_log`
+or 1 days (or overdue), and emails owners and committee once per requirement, deadline and stage (`reminder_log`
 unique key).
 
 ## 7. Extension seams

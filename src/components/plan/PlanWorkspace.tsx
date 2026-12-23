@@ -5,11 +5,10 @@ import Link from "next/link";
 import { ConfidenceBadge, SourceLink, StatusPill } from "@/components/ui/badges";
 import { buildAnnouncement } from "@/domain/announcement";
 import { summariseBudget } from "@/domain/budget";
-import type { ChecklistStatus, PlanContent } from "@/domain/event";
-import { normaliseFacts } from "@/domain/extraction";
+import type { PlanContent } from "@/domain/event";
 import { generateFaqs } from "@/domain/faq";
 import { formatGbp } from "@/domain/money";
-import { evaluate } from "@/domain/rules/evaluate";
+import { evaluatePlan, isOutstanding } from "@/domain/plan-eval";
 import { formatLongDate } from "@/domain/rules/presets";
 import { getRulebook } from "@/domain/rules/registry";
 import { applyFacts } from "@/domain/plan-edit";
@@ -20,7 +19,7 @@ import { FactsForm } from "./FactsForm";
 import { MemberFaq } from "./MemberFaq";
 import { RiskSection } from "./RiskSection";
 import { ShareSection } from "./ShareSection";
-import { usePlanState } from "./usePlanState";
+import { usePlanState, type RemoteStore } from "./usePlanState";
 
 const SECTIONS = [
   ["deadlines", "Deadlines"],
@@ -30,28 +29,29 @@ const SECTIONS = [
   ["exports", "Exports"],
 ] as const;
 
-export function PlanWorkspace({ planId, initial, today, origin }: { planId: string; initial: PlanContent; today: string; origin: string }) {
-  const { content, checklist, setContent, setChecklist, hasLocalEdits, reset } = usePlanState(planId, initial);
+interface Props {
+  planId: string;
+  initial: PlanContent;
+  today: string;
+  origin: string;
+  /** Set for a saved society event: edits go to the database and there is no public page. */
+  remote?: RemoteStore;
+  /** Where "back" leads when the plan cannot be shown. */
+  homePath?: string;
+}
+
+export function PlanWorkspace({ planId, initial, today, origin, remote, homePath = "/sandbox" }: Props) {
+  const { content, checklist, setContent, setChecklist, hasLocalEdits, reset, saveState, saveError } = usePlanState(planId, initial, remote);
   const [editing, setEditing] = useState(false);
   const { facts } = content;
 
   const budget = useMemo(() => summariseBudget(content.budgetItems, facts.headcount), [content.budgetItems, facts.headcount]);
-  const hasCosts = content.budgetItems.some((i) => i.kind === "expense");
-  const evaluation = useMemo(() => {
-    const statuses: Record<string, ChecklistStatus> = {};
-    for (const [id, entry] of Object.entries(checklist)) statuses[id] = entry.status;
-    try {
-      // The live budget total is what the thresholds are tested against once costs are itemised.
-      return evaluate(normaliseFacts(facts), { today, statuses, ...(hasCosts ? { spendGbp: budget.expenses } : {}) });
-    } catch {
-      return null;
-    }
-  }, [facts, today, checklist, hasCosts, budget.expenses]);
+  const evaluation = useMemo(() => evaluatePlan(content, checklist, today), [content, checklist, today]);
 
   const rulebook = getRulebook(facts.universityId);
   const body = rulebook?.bodies.find((b) => b.id === facts.bodyId);
   const faqPath = `/plan/${planId}/faq`;
-  const faqUrl = `${origin}${faqPath}`;
+  const faqUrl = remote ? null : `${origin}${faqPath}`;
 
   /** FAQs and the announcement are derived from the facts, so they follow every edit. */
   const update = (next: PlanContent) => setContent({ ...next, faqItems: generateFaqs(next) });
@@ -60,19 +60,16 @@ export function PlanWorkspace({ planId, initial, today, origin }: { planId: stri
     return (
       <div className="mx-auto max-w-page px-4 py-12 sm:px-6">
         <h1 className="font-serif text-3xl font-medium">This plan could not be checked</h1>
-        <p className="mt-3 max-w-prose text-mute">Its details are incomplete. Start again in the sandbox to rebuild it.</p>
+        <p className="mt-3 max-w-prose text-mute">Its details are incomplete. Start again to rebuild it.</p>
         <div className="mt-6 flex flex-wrap gap-3">
           {hasLocalEdits ? <button type="button" className="btn-secondary" onClick={reset}>Discard my edits</button> : null}
-          <Link href="/sandbox" className="btn-primary">Open the sandbox</Link>
+          <Link href={homePath} className="btn-primary">{remote ? "Back to events" : "Open the sandbox"}</Link>
         </div>
       </div>
     );
   }
 
-  const outstanding = evaluation.requirements.filter((r) => {
-    const s = checklist[r.id]?.status ?? "todo";
-    return s !== "submitted" && s !== "approved";
-  }).length;
+  const outstanding = evaluation.requirements.filter((r) => isOutstanding(checklist, r.id)).length;
   const thresholdNote = `Thresholds are tested against ${formatGbp(evaluation.spendGbp)} of spend. ${evaluation.payment.label}: ${evaluation.payment.rationale}`;
 
   return (
@@ -106,6 +103,19 @@ export function PlanWorkspace({ planId, initial, today, origin }: { planId: stri
             <button type="button" className="btn-quiet" onClick={reset}>Discard my edits</button>
           ) : null}
         </div>
+        {remote ? (
+          <p className="no-print mt-3 text-sm text-mute" role="status">
+            {!remote.save
+              ? "You have view access. Changes you make here are not saved."
+              : saveState === "error"
+                ? saveError
+                : saveState === "saving" || saveState === "pending"
+                  ? "Saving…"
+                  : saveState === "saved"
+                    ? "All changes saved."
+                    : "Changes save automatically for the whole committee."}
+          </p>
+        ) : null}
         {hasLocalEdits ? (
           <p className="no-print mt-3 text-sm text-mute">
             Your edits and checklist are saved in this browser only. The shared link shows the original plan.
@@ -186,13 +196,14 @@ export function PlanWorkspace({ planId, initial, today, origin }: { planId: stri
         <h2 id="share-h" className="font-serif text-2xl font-medium">Announcement and member FAQ</h2>
         <div className="mt-4">
           <ShareSection
-            announcement={buildAnnouncement(content, faqUrl)}
+            announcement={buildAnnouncement(content, faqUrl ?? undefined)}
             faqItems={content.faqItems}
             faqPath={faqPath}
             faqUrl={faqUrl}
             hasLocalEdits={hasLocalEdits}
           />
         </div>
+        {remote ? null : (
         <div className="no-print mt-8 max-w-prose">
           <h3 className="font-serif text-xl font-medium">Try a member question</h3>
           <p className="mt-1 text-sm text-mute">
@@ -200,6 +211,7 @@ export function PlanWorkspace({ planId, initial, today, origin }: { planId: stri
           </p>
           <div className="mt-3"><MemberFaq planId={planId} /></div>
         </div>
+        )}
       </section>
 
       <section id="exports" aria-labelledby="exports-h" className="no-print scroll-mt-16 pt-12">
