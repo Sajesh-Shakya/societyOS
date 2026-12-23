@@ -316,7 +316,10 @@ grant execute on function public.take_rate_limit(text, int, int) to service_role
 -- Grants and RLS
 -- ---------------------------------------------------------------------------------------------------
 
-revoke all on all tables in schema public from anon, authenticated;
+-- Only the tables created here: the legacy demo tables keep their grants until they are dropped.
+revoke all on public.profiles, public.societies, public.society_members, public.society_invites, public.events,
+  public.faq_questions, public.reminder_log, public.email_outbox, public.rate_limits, public.ai_telemetry
+  from anon, authenticated;
 grant all on all tables in schema public to service_role;
 grant usage, select on all sequences in schema public to service_role;
 

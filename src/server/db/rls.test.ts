@@ -16,6 +16,8 @@ const SUPABASE_STUB = `
   create function auth.uid() returns uuid language sql stable
     as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema public, auth to anon, authenticated, service_role;
+  -- Supabase grants table privileges on everything in public by default; RLS is the gate.
+  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
   grant execute on function auth.uid() to anon, authenticated, service_role;
 `;
 
@@ -144,6 +146,10 @@ describe("anonymous visitors", () => {
       await expect(count("anon", table)).rejects.toThrow(/permission denied/);
     },
   );
+
+  it("still read the legacy demo plans until those tables are dropped", async () => {
+    expect(await count("anon", "event_plans")).toBe(0);
+  });
 
   it("cannot write events, even demo ones", async () => {
     await expect(
