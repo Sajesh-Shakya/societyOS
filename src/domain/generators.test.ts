@@ -1,3 +1,4 @@
+import { redactContacts } from "./redact";
 import { describe, expect, it } from "vitest";
 import { buildAnnouncement } from "./announcement";
 import { buildSubmissionDraft } from "./drafts";
@@ -18,6 +19,16 @@ const draft = (text: string, uni = "imperial", body = "icu", mode: "describe" | 
 
 const BUCS =
   "Hockey club BUCS away fixture at Nottingham on 6 February 2027 for 22 players. Coach hire £780, hostel £620. Each player pays £35.";
+
+describe("contact redaction", () => {
+  it("never lengthens the text", () => {
+    for (const text of ["a@b.co", "CID 01234567", "ring 07700 900123", "x ".repeat(290) + "a@b.co 01234567"]) {
+      const out = redactContacts(text);
+      expect(out.length).toBeLessThanOrEqual(text.length);
+      expect(out).not.toMatch(/@|\d{8}|900123/);
+    }
+  });
+});
 
 describe("heuristic extraction", () => {
   it("finds dates in common UK formats and never returns an invalid date", () => {
