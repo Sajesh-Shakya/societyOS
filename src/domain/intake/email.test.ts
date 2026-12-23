@@ -119,4 +119,14 @@ describe("readUnionEmail", () => {
     expect(readUnionEmail("If you have questions, reply here. Your grant has been approved.").outcome).toBe("approved");
     expect(readUnionEmail("Your event has been approved, so you can book once you are ready.").outcome).toBe("approved");
   });
+
+  it("reads a decision that follows a plain 'after' or 'before' phrase", () => {
+    expect(readUnionEmail("After careful consideration your application has been approved.").outcome).toBe("approved");
+    expect(readUnionEmail("After careful consideration your application has been rejected.").outcome).toBe("rejected");
+    expect(readUnionEmail("After the committee meeting on Tuesday your event has been approved.").outcome).toBe("approved");
+    expect(readUnionEmail("We have received your request. After review by the panel your grant was unsuccessful.").outcome).toBe("rejected");
+    // Still a condition when the decision's subject follows directly.
+    expect(readUnionEmail("You can pay the deposit after your event has been approved.").outcome).toBeNull();
+    expect(readUnionEmail("Do not spend anything before it has been approved.").outcome).toBeNull();
+  });
 });

@@ -77,13 +77,16 @@ const quote = (text: string, at: number, length: number): string => {
   return text.slice(from, to).replace(/\s+/g, " ").trim();
 };
 
-const CONDITION = /\b(?:once|when|if|until|unless|after|before|as\s+soon\s+as|whether|should|in\s+case)\b/i;
+const CONDITION = /\b(?:once|when|if|until|unless|as\s+soon\s+as|whether|should|in\s+case)\b/i;
+// "After" and "before" also open plain phrases ("after careful consideration, ..."), so they only count
+// when the decision's own subject follows them directly: "after your event has been approved".
+const TIMED = /\b(?:after|before)\s+(?:it|they|this|that|(?:your|the|this|that)\s+[\w-]+)\s*$/i;
 
 /** "Once it has been approved" or "if it is rejected" says what may happen, not what has. */
 function isConditional(text: string, at: number): boolean {
   const before = text.slice(Math.max(0, at - 160), at);
   const clause = before.slice(Math.max(before.lastIndexOf("."), before.lastIndexOf(","), before.lastIndexOf(";"), before.lastIndexOf("!"), before.lastIndexOf("?"), before.lastIndexOf("\n")) + 1);
-  return CONDITION.test(clause);
+  return CONDITION.test(clause) || TIMED.test(clause);
 }
 
 /**
