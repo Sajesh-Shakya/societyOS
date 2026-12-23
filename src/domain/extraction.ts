@@ -13,6 +13,7 @@ import {
   type FactFlag,
   type PlanContent,
 } from "./event";
+import { summariseBudget } from "./budget";
 import { generateFaqs } from "./faq";
 import { roundGbp } from "./money";
 import { starterRiskItems } from "./risk-library";
@@ -83,16 +84,17 @@ export function toDraftPlan(raw: unknown, universityId: string, bodyId: string, 
   const base = emptyFacts(universityId, bodyId);
 
   const budgetItems = keepValid<BudgetItem>(budgetItemSchema, x.budgetItems, MAX_BUDGET_ITEMS);
-  const expenseTotal = roundGbp(
-    budgetItems.filter((i) => i.kind === "expense").reduce(
-      (sum, i) => sum + (i.basis === "per_head" ? i.amountGbp * (x.headcount ?? 0) : i.amountGbp),
-      0,
-    ),
-  );
-  const spend = x.estimatedSpendGbp ?? (expenseTotal > 0 ? expenseTotal : null);
   const ticketLine = budgetItems.find((i) => i.kind === "income" && i.isTicket);
   const eventDate = isIsoDate(x.eventDate) ? x.eventDate : null;
   const headcount = x.headcount !== null && x.headcount >= 1 ? Math.min(20_000, Math.round(x.headcount)) : null;
+
+  // Itemised costs are the spend the thresholds are tested against, matching the live budget in the
+  // workspace. The extractor's own total is only used when there are no cost lines, and per-head
+  // costs cannot be totalled until the headcount is known.
+  const expenses = budgetItems.filter((i) => i.kind === "expense");
+  const needsHeadcount = headcount === null && expenses.some((i) => i.basis === "per_head");
+  const itemised = expenses.length > 0 && !needsHeadcount ? summariseBudget(budgetItems, headcount ?? 1).expenses : null;
+  const spend = itemised ?? (needsHeadcount ? null : x.estimatedSpendGbp);
 
   const missing: CriticalField[] = [];
   if (!eventDate) missing.push("eventDate");

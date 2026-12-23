@@ -132,6 +132,16 @@ describe("toDraftPlan with untrusted extractor output", () => {
     expect(content.riskItems.length).toBeGreaterThanOrEqual(2); // starter library replaced the bad rows
   });
 
+  it("tests thresholds against itemised costs, and asks for spend when they cannot be totalled", () => {
+    const line = (amountGbp: number, basis: string) => ({ kind: "expense", basis, label: "Cost", amountGbp, isTicket: false });
+    const low = toDraftPlan({ headcount: 10, estimatedSpendGbp: 100, budgetItems: [line(600, "fixed")] }, "imperial", "icu");
+    expect(low.content.facts.estimatedSpendGbp).toBe(600);
+    const perHead = toDraftPlan({ headcount: 10, budgetItems: [line(100, "fixed"), line(45, "per_head")] }, "imperial", "icu");
+    expect(perHead.content.facts.estimatedSpendGbp).toBe(550);
+    const unknown = toDraftPlan({ estimatedSpendGbp: 100, budgetItems: [line(100, "fixed"), line(45, "per_head")] }, "imperial", "icu");
+    expect(unknown.missing).toEqual(["eventDate", "headcount", "estimatedSpendGbp"]);
+  });
+
   it("applies implied facts", () => {
     const { content } = toDraftPlan({ isInternational: true, usesExternalTicketing: true }, "imperial", "icu");
     expect(content.facts.isOffCampus).toBe(true);
