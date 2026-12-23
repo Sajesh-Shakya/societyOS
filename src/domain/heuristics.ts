@@ -80,7 +80,7 @@ export function findDate(text: string, today: string): string | null {
 const PEOPLE = "guests?|members?|people|players?|attendees|students|participants|freshers|tickets|fleeces|hoodies|shirts|of us";
 
 export function findHeadcount(text: string): number | null {
-  const counted = text.match(new RegExp(`(?<![a-wyz\\d_,.£]|[a-z]x|\\bunder[ -])(\\d{1,3}(?:,\\d{3})+|\\d{1,5})\\s+(?:[a-z-]+\\s+){0,2}(?:${PEOPLE})\\b`, "i"));
+  const counted = text.match(new RegExp(`(?<![a-wyz\\d_,.£]|[a-z\\d]x|\\bunder[ -])(\\d{1,3}(?:,\\d{3})+|\\d{1,5})\\s+(?:[a-z-]+\\s+){0,2}(?:${PEOPLE})\\b`, "i"));
   if (counted) return Number(counted[1].replace(/,/g, ""));
   const approx = text.match(/\b(?:about|around|roughly|approx(?:imately)?|for|expecting|capacity(?: of)?)\s+(\d{1,5})\b(?!\s*(?:each|per|pounds|quid|[ap]m|working|days?|weeks?|hours?|nights?))/i);
   return approx ? Number(approx[1]) : null;
