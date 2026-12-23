@@ -64,10 +64,17 @@ export type RequestInput = z.infer<typeof RequestInputSchema>;
 
 /** Latest working day a request can go in and still meet the union's published lead time. */
 export function submitByDate(lead: ProcessLead, neededBy: string, cal: WorkingCalendar = NO_CLOSURES): string {
-  let day = "workingDays" in lead ? subtractWorkingDays(neededBy, lead.workingDays, cal) : subtractCalendarLead(neededBy, lead.calendar, cal);
-  // A deadline that falls on a closed day moves back to the last working day before it.
-  while (!isWorkingDay(day, cal)) day = addDays(day, -1);
-  return day;
+  const lastWorkingDay = (iso: string): string => {
+    let day = iso;
+    while (!isWorkingDay(day, cal)) day = addDays(day, -1);
+    return day;
+  };
+  // Working days are counted back from the last working day on or before the date, so that
+  // submitting on the result always leaves the full lead time: addWorkingDays(result, n) <= neededBy.
+  // A deadline that itself falls on a closed day moves back to the working day before it.
+  return "workingDays" in lead
+    ? subtractWorkingDays(lastWorkingDay(neededBy), lead.workingDays, cal)
+    : lastWorkingDay(subtractCalendarLead(neededBy, lead.calendar, cal));
 }
 
 type Timed = Pick<ProcessDefinition, "lead" | "leadVariants" | "responseWorkingDays">;
