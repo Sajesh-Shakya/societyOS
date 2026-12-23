@@ -172,7 +172,11 @@ describe("requestAfterEvent", () => {
     expect(after(request(), imperial({ isOffCampus: true, eventDate: "2027-05-07" }))).toEqual({ neededBy: "2027-05-07" });
     expect(after(request(), imperial({ isOffCampus: true, isInternational: true }))).toEqual({ variant: "large-or-international" });
     expect(after(request({ variant: "uk-trip" }), imperial({ isOffCampus: true }))).toEqual({ variant: "" });
-    expect(after(request(), imperial({ isOffCampus: true, eventDate: null }))).toEqual({ neededBy: null });
+  });
+
+  it("keeps a date already on the request when the event has none", () => {
+    expect(after(request(), imperial({ isOffCampus: true, eventDate: null }))).toBeNull();
+    expect(after(request({ processId: "imperial.food", neededBy: "2027-03-01" }), imperial({ eventDate: null, title: "Renamed" }))).toBeNull();
   });
 
   it("moves with a checklist row marked submitted or approved, but not drafted", () => {

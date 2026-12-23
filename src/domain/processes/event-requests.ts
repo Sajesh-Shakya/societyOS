@@ -112,7 +112,8 @@ export function requestAfterEvent(
   const needed = plan.needed.find((n) => n.processId === request.processId);
   const patch: RequestPatch = {};
   const neededBy = needed ? needed.neededBy : facts.eventDate;
-  if (neededBy !== request.neededBy) patch.neededBy = neededBy;
+  // An event with no date yet says nothing about when: a date set on the request by hand stays.
+  if (neededBy && neededBy !== request.neededBy) patch.neededBy = neededBy;
   const variant = needed?.variant ?? "";
   if (needed && variant !== request.variant) patch.variant = variant;
   if (needed && (checklistStatus === "submitted" || checklistStatus === "approved")) {
