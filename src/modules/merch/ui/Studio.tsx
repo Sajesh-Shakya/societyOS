@@ -121,7 +121,8 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
   const setRoster = (roster: RosterRow[]) => update((c) => ({ ...c, roster: roster.slice(0, ROSTER_MAX) }));
   const patchRow = (i: number, patch: Partial<RosterRow>) => setRoster(config.roster.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const importRoster = async (file: File) => {
-    const { rows, skipped } = parseRoster(await file.text(), isOneSize(style), ROSTER_MAX - config.roster.length);
+    const { rows, skipped, error: problem } = parseRoster(await file.text(), isOneSize(style), ROSTER_MAX - config.roster.length);
+    if (problem) return setRosterNote(`Nothing was imported. ${problem}`);
     if (rows.length) setRoster([...config.roster, ...rows]);
     setRosterNote(`${rows.length} ${rows.length === 1 ? "person" : "people"} added${skipped ? `, ${skipped} ${skipped === 1 ? "row" : "rows"} skipped (no recognised size, or over the ${ROSTER_MAX}-line limit)` : ""}.`);
   };
@@ -471,7 +472,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                 </label>
                 {previewRow !== null && <button type="button" className={btnGhost} onClick={() => setPreviewRow(null)}>Show sample text</button>}
               </div>
-              <p className="mt-2 text-xs text-mute">Columns: name, number, size, quantity. Export from Excel or Google Sheets as CSV. Click a row to preview that person&apos;s garment.</p>
+              <p className="mt-2 text-xs text-mute">Export from Excel or Google Sheets as CSV with the column headings name, number, size, qty (or no heading row, in that order). Click a row to preview that person&apos;s garment.</p>
               {rosterNote && <p className="mt-2 text-sm" role="status">{rosterNote}</p>}
               {rosterGaps(config) > 0 && <p className="mt-2 text-sm text-stop" role="alert">{rosterGaps(config)} {rosterGaps(config) === 1 ? "line is" : "lines are"} missing a name or number that this design prints. Fill them in, or the factory is told to check with you.</p>}
               {config.roster.length > 0 && (
