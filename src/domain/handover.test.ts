@@ -45,4 +45,12 @@ describe("reminders", () => {
     expect(dueReminders(plan, done, today).map((d) => d.requirement.id)).not.toContain(first!.id);
     expect(dueReminders(plan, {}, "2027-03-14")).toEqual([]);
   });
+
+describe("handover across the August boundary", () => {
+  it("moves an early-August event into the next academic year", () => {
+    const facts = { ...emptyFacts("imperial", "icu"), title: "Welcome picnic", eventDate: "2026-08-01" };
+    const next = cloneForNextYear({ facts, riskItems: [], budgetItems: [], faqItems: [] }, {});
+    expect(next.content.facts.eventDate).toBe("2027-08-07");
+  });
+});
 });

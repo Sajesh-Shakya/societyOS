@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
-import { academicYearOf } from "@/domain/academic-year";
+import { academicYearOf, nextAcademicYear } from "@/domain/academic-year";
 import { checklistEntrySchema, planContentSchema, type PlanContent } from "@/domain/event";
 import { cloneForNextYear } from "@/domain/handover";
 import type { Checklist } from "@/domain/plan-eval";
@@ -123,10 +123,11 @@ export async function getEvent({ db }: Session, societyId: string, eventId: stri
   return data ? toEvent(data) : null;
 }
 
+/** A dated event belongs to the year of its date; an undated one keeps the year it was filed under. */
 const eventColumns = (content: PlanContent, checklist: Checklist) => ({
   title: content.facts.title,
   event_date: content.facts.eventDate,
-  academic_year: academicYearOf(content.facts.eventDate ?? todayIso()),
+  ...(content.facts.eventDate ? { academic_year: academicYearOf(content.facts.eventDate) } : {}),
   content,
   checklist,
 });
@@ -141,6 +142,7 @@ export async function createEvent(
   content: PlanContent,
   checklist: Checklist = {},
   clonedFrom: string | null = null,
+  undatedYear: string = academicYearOf(todayIso()),
 ): Promise<string> {
   const valid = forSociety(content, society);
   const { data, error } = await db
@@ -151,6 +153,7 @@ export async function createEvent(
       body_id: society.bodyId,
       created_by: user.id,
       cloned_from: clonedFrom,
+      academic_year: undatedYear,
       ...eventColumns(valid, checklistSchema.parse(checklist)),
     })
     .select("id")
@@ -181,7 +184,7 @@ export async function cloneEvent(session: Session, society: Society, eventId: st
   const source = await getEvent(session, society.id, eventId);
   if (!source) return null;
   const next = cloneForNextYear(source.content, source.checklist);
-  return createEvent(session, society, next.content, next.checklist, source.id);
+  return createEvent(session, society, next.content, next.checklist, source.id, nextAcademicYear(source.academicYear));
 }
 
 export async function listMembers({ db }: Session, societyId: string): Promise<Member[]> {
