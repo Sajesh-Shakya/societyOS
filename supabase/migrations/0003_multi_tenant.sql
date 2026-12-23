@@ -359,7 +359,8 @@ grant usage, select on all sequences in schema public to service_role;
 grant select on public.profiles, public.societies, public.society_members, public.society_invites,
   public.faq_questions to authenticated;
 grant update (display_name) on public.profiles to authenticated;
-grant update (name, body_id) on public.societies to authenticated;
+-- The union and sub-body are fixed at creation: saved events are evaluated against them.
+grant update (name) on public.societies to authenticated;
 grant delete on public.societies to authenticated;
 grant update (role), delete on public.society_members to authenticated;
 grant insert (society_id, email, role, token_hash, invited_by, expires_at), delete on public.society_invites
