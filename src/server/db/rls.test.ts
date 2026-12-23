@@ -318,6 +318,38 @@ describe("invites", () => {
   });
 });
 
+describe("invite hardening", () => {
+  const insert = (token: string, email: string, role: string, expires: string) =>
+    sha256(token).then((hash) =>
+      write(ALICE, `insert into public.society_invites (society_id, email, role, token_hash, invited_by, expires_at)
+                    values ($1, $2, '${role}', $3, $4, ${expires})`, [societyA, email, hash, ALICE]),
+    );
+
+  it("rejects invites that outlive 14 days", async () => {
+    await expect(insert("long", "dan@example.test", "owner", "now() + interval '100 years'")).rejects.toThrow(/society_invites_short_lived/);
+  });
+
+  it("raises an existing member's role but never lowers it", async () => {
+    await insert("vic-up", "vic@example.test", "committee", "now() + interval '1 day'");
+    await write(VIC, "select public.accept_invite('vic-up')");
+    await insert("cara-down", "cara@example.test", "viewer", "now() + interval '1 day'");
+    await write(CARA, "select public.accept_invite('cara-down')");
+    const roles = await as<{ user_id: string; role: string }>("service", "select user_id, role from public.society_members where user_id in ($1, $2) order by user_id", [CARA, VIC]);
+    expect(roles.rows.map((r) => r.role)).toEqual(["committee", "committee"]);
+    await write("service", "update public.society_members set role = 'viewer' where user_id = $1", [VIC]);
+  });
+
+  it("voids an invite once its sender is no longer an owner", async () => {
+    await write("service", "insert into public.society_members (society_id, user_id, role) values ($1, $2, 'owner')", [societyA, BOB]);
+    await insert("alice-back", "alice@example.test", "owner", "now() + interval '10 days'");
+    await write(BOB, "delete from public.society_members where society_id = $1 and user_id = $2", [societyA, ALICE]);
+    await expect(as(ALICE, "select public.accept_invite('alice-back')")).rejects.toThrow(/invalid or has expired/);
+    // Restore the fixture.
+    await write("service", "insert into public.society_members (society_id, user_id, role) values ($1, $2, 'owner')", [societyA, ALICE]);
+    await write("service", "delete from public.society_members where society_id = $1 and user_id = $2", [societyA, BOB]);
+  });
+});
+
 describe("constraints", () => {
   it("forbids a demo with a society and a saved event without one", async () => {
     await expect(
