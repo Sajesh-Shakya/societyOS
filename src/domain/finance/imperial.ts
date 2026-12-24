@@ -119,7 +119,7 @@ export interface Approver {
 
 const APPROVERS: readonly Approver[] = [
   { role: "Chair or Treasurer", aboveGbp: -1 },
-  { role: "Management Group Chair (the Activities Team if your group has no Management Group)", aboveGbp: 50 },
+  { role: "Management Group Chair", aboveGbp: 50 },
   { role: "Activities Team", aboveGbp: 1000 },
   { role: "Director of Finance", aboveGbp: 10_000 },
   { role: "Board of Trustees", aboveGbp: 50_000 },
