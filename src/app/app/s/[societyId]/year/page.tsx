@@ -4,7 +4,7 @@ import { CopyButton } from "@/components/plan/CopyButton";
 import { YearPlanView } from "@/components/processes/YearPlanView";
 import { handoverMarkdown } from "@/domain/exports/handover";
 import { trackRequest } from "@/domain/processes/request";
-import { yearAttention, yearPlan } from "@/domain/processes/year";
+import { yearAttention, trackedDay, yearPlan } from "@/domain/processes/year";
 import { getRulebook } from "@/domain/rules/registry";
 import { requireSession } from "@/server/db/session";
 import { todayIso } from "@/server/env";
@@ -22,7 +22,7 @@ export default async function SocietyYearPage({ params }: { params: Promise<{ so
   const plan = yearPlan(
     society.universityId,
     today,
-    requests.map((r) => ({ id: r.id, processId: r.process.id, status: r.status, on: r.neededBy ?? r.submittedOn ?? r.createdOn })),
+    requests.map((r) => ({ id: r.id, processId: r.process.id, status: r.status, ...trackedDay(r) })),
   );
   const attention = yearAttention(plan);
   const handover = handoverMarkdown({

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { academicYearOf } from "../academic-year";
 import { handoverMarkdown } from "../exports/handover";
 import { getProcess, KEY_DATES } from "./registry";
-import { academicYear, trackingDate, yearAttention, yearPlan, type TrackedSummary } from "./year";
+import { academicYear, trackingDate, yearAttention, trackedDay, yearPlan, type TrackedSummary } from "./year";
 
 const state = (plan: ReturnType<typeof yearPlan>, id: string) => plan.items.find((i) => i.keyDate.id === id)?.state;
 
@@ -98,6 +98,19 @@ describe("yearPlan", () => {
     // The last day itself still counts.
     const onTheDay = yearPlan("imperial", "2026-11-10", [{ id: "e", processId: "imperial.elections", status: "preparing", on: "2026-10-22" }]);
     expect(onTheDay.items.find((i) => i.keyDate.id === "imperial.autumn-voting-2026")?.requestId).toBe("e");
+  });
+
+  it("dates an undated request by when it was first made, and never reads that day as a chosen deadline", () => {
+    expect(trackedDay({ neededBy: "2027-05-14", submittedOn: "2027-04-01", createdOn: "2027-03-01" })).toEqual({ on: "2027-05-14" });
+    // Logged after the deadline but sent before it: the day it was sent counts.
+    expect(trackedDay({ submittedOn: "2026-10-20", createdOn: "2026-11-02" })).toEqual({ on: "2026-10-20", undated: true });
+    // Started before the deadline and sent late: it is still for the deadline it missed, not the next one.
+    expect(trackedDay({ submittedOn: "2026-11-02", createdOn: "2026-10-01" })).toEqual({ on: "2026-10-01", undated: true });
+    expect(trackedDay({ neededBy: null, submittedOn: null, createdOn: "2026-10-01" })).toEqual({ on: "2026-10-01", undated: true });
+    // A day that happens to be one fund's closing day does not pick that fund over a rival in the same round.
+    const g = { id: "g", processId: "imperial.grants", status: "submitted" as const, on: "2027-05-05" };
+    expect(yearPlan("imperial", "2027-05-20", [g]).items.filter((i) => i.requestId === "g")).toHaveLength(1);
+    expect(yearPlan("imperial", "2027-05-20", [{ ...g, undated: true }]).items.filter((i) => i.requestId === "g")).toHaveLength(0);
   });
 
   it("covers an election's nominations and voting with one request", () => {

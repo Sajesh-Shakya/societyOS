@@ -143,7 +143,7 @@ const CHECKLIST_FOR: Partial<Record<RequestStatus, ChecklistStatus>> = {
 
 /**
  * Pure: the event checklist row to write after a linked request changes status, or null when there is
- * nothing to change. Only rows for submissions the plan actually requires are touched, and a row
+ * nothing to change. A row is only added for a submission the plan actually requires, and a row
  * already marked drafted is not pushed back to "to do".
  */
 export function checklistAfterRequest(
@@ -154,8 +154,11 @@ export function checklistAfterRequest(
 ): ChecklistEntry | null {
   const requirement = evaluation.requirements.find((r) => r.id === processId);
   const next = CHECKLIST_FOR[status];
-  if (!requirement || !next) return null;
+  // A row left over from when the plan needed this submission still follows the request: left saying
+  // "submitted" under a rejected request, it would read as a resubmission once the plan needs it again.
+  const defaultOwner = requirement?.defaultOwner ?? current?.ownerRole;
+  if (!defaultOwner || !next) return null;
   const before = current?.status ?? "todo";
   if (before === next || (next === "todo" && before === "drafted")) return null;
-  return { requirementId: processId, ownerRole: current?.ownerRole ?? requirement.defaultOwner, status: next, notes: current?.notes ?? "" };
+  return { requirementId: processId, ownerRole: current?.ownerRole ?? defaultOwner, status: next, notes: current?.notes ?? "" };
 }
