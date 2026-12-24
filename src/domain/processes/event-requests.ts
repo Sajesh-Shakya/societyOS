@@ -99,7 +99,8 @@ export type RequestPatch = Partial<Pick<LinkedRequest, "neededBy" | "variant" | 
 /**
  * Pure: what a request linked to an event must change to after the event is saved, or null when it is
  * already in step. Only a request still being prepared follows the event: once it has been submitted
- * the dates are history. A checklist row marked submitted or approved moves the request with it.
+ * the dates are history. A checklist row marked submitted or approved moves the request with it, and
+ * does the same for a rejected request, which is then being sent again.
  */
 export function requestAfterEvent(
   request: LinkedRequest,
@@ -108,8 +109,11 @@ export function requestAfterEvent(
   checklistStatus: ChecklistStatus | undefined,
   todayIso: string,
 ): RequestPatch | null {
-  if (request.status !== "preparing") return null;
   const needed = plan.needed.find((n) => n.processId === request.processId);
+  const sent = checklistStatus === "submitted" || checklistStatus === "approved";
+  // Rejecting a request puts its checklist row back to do, so the row ticked again is a resubmission.
+  if (request.status === "rejected") return needed && sent ? { status: checklistStatus, submittedOn: todayIso } : null;
+  if (request.status !== "preparing") return null;
   const patch: RequestPatch = {};
   const neededBy = needed ? needed.neededBy : facts.eventDate;
   // An event with no date yet says nothing about when: a date set on the request by hand stays.
@@ -118,7 +122,7 @@ export function requestAfterEvent(
   // The facts cannot tell a Union venue, so that case, picked by hand, stays unless the event needs a longer one.
   const keepsOwn = request.variant === "union-venue" && (variant === "" || variant === "uk-trip");
   if (needed && !keepsOwn && variant !== request.variant) patch.variant = variant;
-  if (needed && (checklistStatus === "submitted" || checklistStatus === "approved")) {
+  if (needed && sent) {
     patch.status = checklistStatus;
     patch.submittedOn = todayIso;
   }
