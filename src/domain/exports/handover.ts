@@ -1,4 +1,4 @@
-import { getProcess } from "../processes/registry";
+import { processesFor } from "../processes/registry";
 import type { RequestTracking } from "../processes/request";
 import type { YearPlan } from "../processes/year";
 import { YEAR_STATE_LABEL } from "../processes/year";
@@ -21,11 +21,13 @@ export interface HandoverInput {
  * people are deliberately left as headings for the outgoing committee to pass on in person.
  */
 export function handoverMarkdown({ societyName, todayIso, plan, openRequests, events }: HandoverInput): string {
-  const handover = getProcess("imperial.handover");
+  // The handover process and its date belong to the society's own union: nothing here names one.
+  const handover = processesFor(plan.universityId).find((p) => p.id.endsWith(".handover"));
+  const takesOffice = plan.items.find((i) => handover && i.keyDate.processId === handover.id)?.keyDate.action;
   const out: string[] = [
     `# ${mdCell(societyName)}: handover`,
     "",
-    `Prepared on ${formatLongDate(todayIso)} for the committee year ${plan.year.label}. The new committee takes office on 1 August.`,
+    `Prepared on ${formatLongDate(todayIso)} for the committee year ${plan.year.label}.${takesOffice ? ` ${mdCell(takesOffice)}` : ""}`,
     "",
     "## Still open with the Union",
     "",
