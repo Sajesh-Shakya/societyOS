@@ -25,7 +25,8 @@ export function DeadlineRunway({ today, eventDate, marks, onDark = false }: { to
     <div>
       <div className={`relative h-3 rounded-full ${track}`} aria-hidden>
         <div className="absolute inset-y-0 left-0 rounded-full bg-accent/50" style={{ width: `${pct(today)}%` }} />
-        {dated.map((m) => (
+        {/* Unfinished marks are drawn last so a finished one on the same day never covers them. */}
+          {[...dated].sort((a, b) => Number(!!b.done) - Number(!!a.done)).map((m) => (
           <span
             key={m.id}
             className={`absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] ${onDark ? "border-tile-ink" : "border-card"} ${
@@ -40,7 +41,7 @@ export function DeadlineRunway({ today, eventDate, marks, onDark = false }: { to
         <span>Event {short(eventDate)}</span>
       </div>
       <p className="sr-only">
-        {dated.map((m) => `${m.title}: submit by ${formatLongDate(m.dueDate)}`).join(". ")}. Event on {formatLongDate(eventDate)}.
+        {dated.map((m) => (m.done ? `${m.title}: done` : `${m.title}: submit by ${formatLongDate(m.dueDate)}`)).join(". ")}. Event on {formatLongDate(eventDate)}.
       </p>
     </div>
   );
