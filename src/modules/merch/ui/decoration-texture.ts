@@ -19,8 +19,8 @@ function artworkImage(src: string): HTMLImageElement {
 export const STITCHED = new Set(Object.values(METHODS).filter((m) => m.stitched).map((m) => m.id));
 
 /** Side of the square that holds the artwork at any rotation, mm. Projected decals and rotated prints are this size. */
-export function decorationExtentMm(d: Pick<Decoration, "widthMm" | "heightMm" | "rotationDeg">): number {
-  return d.rotationDeg ? Math.ceil(Math.hypot(d.widthMm, d.heightMm)) : Math.max(d.widthMm, d.heightMm);
+export function decorationExtentMm(d: Pick<Decoration, "widthMm" | "heightMm" | "rotationDeg">, stretch = 1): number {
+  return d.rotationDeg ? Math.ceil(Math.hypot(d.widthMm, d.heightMm) * Math.max(stretch, 1 / stretch)) : Math.max(d.widthMm, d.heightMm);
 }
 
 /** What changes a decoration's pixels. Moving it does not, so a texture memoised on this survives a drag. */
@@ -45,13 +45,14 @@ function stitch(ctx: CanvasRenderingContext2D, size: number, pxPerMm: number) {
 /**
  * Draws a logo or text onto a transparent canvas texture. With `square` the canvas is 1024 x 1024, spans
  * `decorationExtentMm` and holds the artwork already rotated (used by projected decals and rotated prints);
- * otherwise the canvas matches the artwork's aspect and is unrotated.
+ * otherwise the canvas matches the artwork's aspect and is unrotated. `stretch` is how much wider than tall the
+ * surface draws a square of this texture; the rotation is pre-skewed by it so the artwork turns without shearing.
  */
-export function decorationTexture(d: Decoration, src: string | undefined, onReady: () => void, square = false): THREE.CanvasTexture {
+export function decorationTexture(d: Decoration, src: string | undefined, onReady: () => void, square = false, stretch = 1): THREE.CanvasTexture {
   const aspect = d.heightMm / d.widthMm;
   const cw = square ? 1024 : 512;
   const ch = square ? 1024 : Math.max(64, Math.round(cw * aspect));
-  const pxPerMm = square ? cw / decorationExtentMm(d) : cw / d.widthMm;
+  const pxPerMm = square ? cw / decorationExtentMm(d, stretch) : cw / d.widthMm;
   const w = square ? Math.round(d.widthMm * pxPerMm) : cw;
   const h = square ? Math.round(d.heightMm * pxPerMm) : ch;
   const x0 = (cw - w) / 2, y0 = (ch - h) / 2;
@@ -64,7 +65,9 @@ export function decorationTexture(d: Decoration, src: string | undefined, onRead
   tex.anisotropy = square ? 16 : 4;
   if (square && d.rotationDeg) {
     ctx.translate(cw / 2, ch / 2);
+    ctx.scale(1 / stretch, 1);
     ctx.rotate((d.rotationDeg * Math.PI) / 180);
+    ctx.scale(stretch, 1);
     ctx.translate(-cw / 2, -ch / 2);
   }
   const finish = () => {

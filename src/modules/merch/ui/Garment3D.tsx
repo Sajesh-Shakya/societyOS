@@ -80,7 +80,7 @@ function Print({ d, src, build }: { d: Decoration; src?: string; build: (lift: n
   const { geo } = useGeo(() => ({ geo: build(raised ? 0.0055 : 0.003) }), [raised, build]);
   return (
     <mesh geometry={geo} renderOrder={2}>
-      <meshStandardMaterial map={tex} bumpMap={STITCHED.has(d.method) ? tex : null} bumpScale={3} transparent alphaTest={0.05} roughness={STITCHED.has(d.method) ? 0.6 : raised ? 0.75 : 0.95} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-4} />
+      <meshStandardMaterial key={STITCHED.has(d.method) ? "thread" : "ink"} map={tex} bumpMap={STITCHED.has(d.method) ? tex : null} bumpScale={3} transparent alphaTest={0.05} roughness={STITCHED.has(d.method) ? 0.6 : raised ? 0.75 : 0.95} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-4} />
     </mesh>
   );
 }
@@ -322,7 +322,7 @@ function CuffPatch({ d, src, radius, centreY }: { d: Decoration; src?: string; r
   return (
     <mesh position={[0, centreY - mm(d.offsetYMm), 0]}>
       <cylinderGeometry args={[r, r, mm(side || d.heightMm), 32, 1, true, -arc / 2 + mm(d.offsetXMm) / radius, arc]} />
-      <meshStandardMaterial map={tex} bumpMap={STITCHED.has(d.method) ? tex : null} bumpScale={3} transparent alphaTest={0.05} roughness={STITCHED.has(d.method) ? 0.6 : 0.9} polygonOffset polygonOffsetFactor={-4} />
+      <meshStandardMaterial key={STITCHED.has(d.method) ? "thread" : "ink"} map={tex} bumpMap={STITCHED.has(d.method) ? tex : null} bumpScale={3} transparent alphaTest={0.05} roughness={STITCHED.has(d.method) ? 0.6 : 0.9} polygonOffset polygonOffsetFactor={-4} />
     </mesh>
   );
 }

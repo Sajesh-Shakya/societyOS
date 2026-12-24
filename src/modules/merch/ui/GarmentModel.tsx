@@ -205,15 +205,15 @@ function PrintDecal({ d, src, frame, zone, geo, k, kx }: { d: Decoration; src?: 
   const invalidate = useThree((s) => s.invalidate);
   // Keyed on what changes the pixels, so moving the artwork does not rebuild its texture.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const tex = useMemo(() => decorationTexture(d, src, invalidate, true), [decorationTextureKey(d), src, invalidate]);
+  const tex = useMemo(() => decorationTexture(d, src, invalidate, true, kx / k), [decorationTextureKey(d), src, invalidate, kx, k]);
   useEffect(() => () => tex.dispose(), [tex]);
   const [a, b] = decalCentre(frame, zone, d, k, kx);
   const p = useMemo(() => surfacePoint(geo, frame, a, b), [geo, frame, a, b]);
-  const size = decorationExtentMm(d);
+  const size = decorationExtentMm(d, kx / k);
   const stitched = STITCHED.has(d.method);
   return (
     <Decal position={[p.x, p.y, p.z]} rotation={FACING[frame.facing].rot} scale={[size * kx, size * k, depthFor(frame)]} depthTest polygonOffsetFactor={-6} renderOrder={2}>
-      <meshStandardMaterial map={tex} bumpMap={stitched ? tex : null} bumpScale={stitched ? 3 : 0} transparent alphaTest={0.05} roughness={stitched ? 0.6 : RAISED.has(d.method) ? 0.7 : 0.9} metalness={0} polygonOffset polygonOffsetFactor={-6} polygonOffsetUnits={-40} />
+      <meshStandardMaterial key={STITCHED.has(d.method) ? "thread" : "ink"} map={tex} bumpMap={stitched ? tex : null} bumpScale={stitched ? 3 : 0} transparent alphaTest={0.05} roughness={stitched ? 0.6 : RAISED.has(d.method) ? 0.7 : 0.9} metalness={0} polygonOffset polygonOffsetFactor={-6} polygonOffsetUnits={-40} />
     </Decal>
   );
 }
