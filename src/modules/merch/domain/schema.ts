@@ -200,7 +200,15 @@ export function rotatedExtent(d: Sized): { widthMm: number; heightMm: number } {
 export function fitToZone<T extends Sized>(zone: PlacementZone, d: T): T {
   const max = zoneMaxSize(zone), e = rotatedExtent(d);
   const k = Math.min(1, max.widthMm / e.widthMm, max.heightMm / e.heightMm);
-  return k < 1 ? { ...d, widthMm: Math.max(10, Math.floor(d.widthMm * k)), heightMm: Math.max(10, Math.floor(d.heightMm * k)) } : d;
+  if (k >= 1) return d;
+  const out = { ...d, widthMm: Math.max(10, Math.floor(d.widthMm * k)), heightMm: Math.max(10, Math.floor(d.heightMm * k)) };
+  // The 10 mm minimum can stop a thin side shrinking in proportion; the long side then gives way until the turned box fits.
+  const fits = () => { const t = rotatedExtent(out); return t.widthMm <= max.widthMm && t.heightMm <= max.heightMm; };
+  while (!fits() && (out.widthMm > 10 || out.heightMm > 10)) {
+    if (out.widthMm >= out.heightMm) out.widthMm -= 1;
+    else out.heightMm -= 1;
+  }
+  return out;
 }
 
 /** Keeps a decoration on its panel: its box, turned to its angle, stays inside the zone's print area widened by how far the zone lets artwork roam. */

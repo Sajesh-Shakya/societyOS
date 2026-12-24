@@ -270,6 +270,8 @@ describe("kit designer: layouts, placement and team sheet", () => {
     const fitted = fitToZone(cuff, word);
     expect(rotatedExtent(fitted).heightMm).toBeLessThanOrEqual(max.heightMm);
     expect(parseDesignConfig({ ...defaultDesignConfig("beanie"), decorations: [fitted] }).decorations).toHaveLength(1);
+    const thin = fitToZone(cuff, { ...word, widthMm: 180, heightMm: 10, rotationDeg: 45 });
+    expect(parseDesignConfig({ ...defaultDesignConfig("beanie"), decorations: [thin] }).decorations).toHaveLength(1);
     // A tall turned box has less room sideways... and more room is needed vertically: the clamp follows the turned box.
     const back = CATALOGUE.hoodie.zones.find((z) => z.id === "full-back")!;
     const flat = clampOffset(back, { widthMm: 300, heightMm: 60 }, 999, 0).x, turned = clampOffset(back, { widthMm: 300, heightMm: 60, rotationDeg: 90 }, 999, 0).x;
