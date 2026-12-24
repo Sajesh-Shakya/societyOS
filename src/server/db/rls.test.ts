@@ -399,6 +399,40 @@ describe("requests", () => {
     await expect(as(ALICE, save, [id, "imperial.caf.room-booking", big])).rejects.toThrow(/check constraint/);
     await write(ALICE, "delete from public.requests where id = $1", [id]);
   });
+
+  it("links a request only to an event of the same society, and keeps it when the event goes", async () => {
+    const link = "update public.requests set event_id = $2 where id = $1";
+    const [{ id }] = (await write<{ id: string }>(ALICE, insertRequest(societyA, ALICE))).rows;
+    const [{ id: ownEvent }] = (await write<{ id: string }>(ALICE, insertEvent(societyA, ALICE))).rows;
+    const [{ id: otherEvent }] = (await write<{ id: string }>(BOB, insertEvent(societyB, BOB))).rows;
+    const [{ id: demo }] = (await as<{ id: string }>("service", "select id from public.events where is_demo limit 1")).rows.concat(
+      (await write<{ id: string }>("service", `insert into public.events (is_demo, university_id, body_id, title, academic_year, content)
+        values (true, 'imperial', 'icu', 'Demo', '2026/27', '{"facts":{},"riskItems":[],"budgetItems":[],"faqItems":[]}') returning id`)).rows,
+    );
+    await expect(as(ALICE, link, [id, otherEvent])).rejects.toThrow(/same society/);
+    await expect(as(ALICE, link, [id, demo])).rejects.toThrow(/same society/);
+    expect((await as(VIC, link, [id, ownEvent])).affectedRows).toBe(0);
+    expect((await write(CARA, link, [id, ownEvent])).affectedRows).toBe(1);
+    await expect(
+      as(BOB, `insert into public.requests (society_id, process_id, title, event_id, created_by) values ($1, 'imperial.room-booking', 'x', $2, $3)`, [societyB, ownEvent, BOB]),
+    ).rejects.toThrow(/same society/);
+    // One request per process for an event; a second process on the same event is fine.
+    await expect(
+      as(ALICE, `insert into public.requests (society_id, process_id, title, event_id, created_by) values ($1, 'imperial.room-booking', 'Copy', $2, $3)`, [societyA, ownEvent, ALICE]),
+    ).rejects.toThrow(/requests_event_process_key/);
+    const [{ id: second }] = (await write<{ id: string }>(ALICE, `insert into public.requests (society_id, process_id, title, event_id, created_by)
+      values ($1, 'imperial.food', 'Food', $2, $3) returning id`, [societyA, ownEvent, ALICE])).rows;
+    await write(ALICE, "delete from public.requests where id = $1", [second]);
+    // A stranger probing with a real event id learns nothing: it fails the same way as a made-up id.
+    const probe = (eventId: string) =>
+      as(DAN, `insert into public.requests (society_id, process_id, title, event_id, created_by) values ($1, 'imperial.room-booking', 'x', $2, $3)`, [societyA, eventId, DAN]).then(() => "ok", (e: Error) => e.message);
+    expect(await probe(ownEvent)).toBe(await probe("00000000-0000-4000-8000-000000000000"));
+    await write(ALICE, "delete from public.events where id = $1", [ownEvent]);
+    const kept = (await as<{ event_id: string | null }>(ALICE, "select event_id from public.requests where id = $1", [id])).rows;
+    expect(kept).toEqual([{ event_id: null }]);
+    await write(ALICE, "delete from public.requests where id = $1", [id]);
+    await write(BOB, "delete from public.events where id = $1", [otherEvent]);
+  });
 });
 
 describe("invites", () => {

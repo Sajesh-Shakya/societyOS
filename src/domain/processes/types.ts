@@ -16,6 +16,13 @@ export type ProcessLead = { workingDays: number } | { calendar: CalendarLead };
  * One union process a committee has to follow. Society OS prepares and tracks it; a committee member
  * always submits it themselves in the union's own system.
  */
+export interface ProcessCutoff {
+  from: string;
+  to: string;
+  dueBy: string;
+  label: string;
+}
+
 export interface LeadVariant {
   id: string;
   label: string;
@@ -40,6 +47,8 @@ export interface ProcessDefinition {
   lead?: ProcessLead;
   /** Cases the union gives a longer lead time for. A request picks one; `lead` applies otherwise. */
   leadVariants?: readonly LeadVariant[];
+  /** Dated cut-offs the union publishes: for a needed-by date in the window, `dueBy` wins when it is earlier. */
+  cutoffs?: readonly ProcessCutoff[];
   /** Working days the union says it takes to answer once submitted. */
   responseWorkingDays?: number;
   steps: readonly string[];

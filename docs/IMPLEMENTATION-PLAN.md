@@ -52,7 +52,7 @@ The agent prepares, checks and tracks; a committee member always submits in the 
 | --- | --- | --- |
 | 1 | Process registry (32 Imperial processes), key dates, tracked requests with reminders | Built |
 | 2 | Committee Admin Form copilot: all 12 request types, missing-answer and rule checks, a copy sheet | Built |
-| 3 | Deeper Imperial event rules and requests linked to events | Planned |
+| 3 | Union requests worked out from an event's facts, tracked from the event page and linked to it | Built |
 | 4 | Finance copilot: payment route, evidence checks, pay-run timing | Planned |
 | 5 | People and the yearly cycle: summer checklist, coaches, drivers, handover pack | Planned |
 | 6 | Email intake and source freshness checks | Planned |
@@ -76,3 +76,5 @@ These cannot run without credentials and are listed in each PR they affect:
 - 2026-12-23 — Where the union's own pages disagree (purchase order threshold £200 or £250; budgets "over" or "from" £500), the stricter reading is shown and the difference is stated.
 - 2026-12-23 — Form answers are stored without files or personal details. Questions that ask for a CID, phone number or named person are marked `enterOnForm` and typed on the union's form only.
 - 2026-12-23 — The Committee Admin Form was transcribed from its public definition on 23 December 2026 and is not fetched at run time. The closed "Spring term repeat weekly" booking type and staff-only fields are left out.
+- 2026-12-23 — A working-day deadline counts back from the last working day on or before the date (`workingDayDeadline`). Event plans and tracked requests share it, so a Saturday event's room booking is due the Friday of the week before, not the Monday.
+- 2026-12-23 — No new event facts were added for food, alcohol, fundraising, films, minibuses or equipment. They are offered as questions on the event instead, so the extraction schema and stored plans are unchanged.

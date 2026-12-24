@@ -16,12 +16,14 @@ export interface SavedRequest extends RequestInput {
   id: string;
   societyId: string;
   process: ProcessDefinition;
+  /** The society event this request is for, if any. */
+  eventId: string | null;
   /** The union form being prepared, when one has been started, with its cleaned answers. */
   form: FormDefinition | null;
   answers: Answers;
 }
 
-const COLUMNS = "id, society_id, process_id, title, needed_by, status, submitted_on, reference, notes, variant, form_id, answers";
+const COLUMNS = "id, society_id, process_id, title, needed_by, status, submitted_on, reference, notes, variant, form_id, answers, event_id";
 
 const fail = (what: string, code?: string): never => {
   throw new Error(`${what} (${code ?? "no row"})`);
@@ -50,6 +52,7 @@ export function toRequest(row: Record<string, unknown>): SavedRequest | null {
     id: row.id as string,
     societyId: row.society_id as string,
     process,
+    eventId: typeof row.event_id === "string" ? row.event_id : null,
     form,
     answers: form ? cleanAnswers(form, row.answers) : {},
   };
@@ -79,11 +82,12 @@ export async function getRequest({ db }: Session, societyId: string, requestId: 
 }
 
 /** Null when the process belongs to another union. */
-export async function createRequest({ db, user }: Session, society: Society, input: RequestInput): Promise<string | null> {
+export async function createRequest({ db, user }: Session, society: Society, input: RequestInput, eventId: string | null = null): Promise<string | null> {
   if (getProcess(input.processId)?.universityId !== society.universityId) return null;
+  if (eventId !== null && !isUuid(eventId)) return null;
   const { data, error } = await db
     .from("requests")
-    .insert({ ...columns(input), society_id: society.id, process_id: input.processId, created_by: user.id })
+    .insert({ ...columns(input), society_id: society.id, process_id: input.processId, created_by: user.id, ...(eventId ? { event_id: eventId } : {}) })
     .select("id")
     .single();
   if (error || !data) fail("Could not save request", error?.code);
@@ -122,5 +126,37 @@ export async function saveAnswers({ db }: Session, request: SavedRequest, formId
     .eq("society_id", request.societyId)
     .select("id");
   if (error) fail("Could not save answers", error.code);
+  return (data ?? []).length === 1;
+}
+
+/** The requests linked to one event. Queried directly, so a busy society's other requests never hide them. */
+export async function listEventRequests({ db }: Session, societyId: string, eventId: string): Promise<SavedRequest[]> {
+  if (!isUuid(societyId) || !isUuid(eventId)) return [];
+  const { data, error } = await db.from("requests").select(COLUMNS).eq("society_id", societyId).eq("event_id", eventId).order("created_at").limit(100);
+  if (error) fail("Could not list requests", error.code);
+  return (data ?? []).flatMap((row) => toRequest(row) ?? []);
+}
+
+/**
+ * Changes a linked request's dates or status to follow its event. Only the changed columns are
+ * written, and only while the request still has the status it was read with, so an edit someone saved
+ * in the meantime is never undone. The merged result is validated like any other edit.
+ */
+export async function patchRequest(
+  { db }: Session,
+  request: SavedRequest,
+  patch: Partial<Pick<RequestInput, "neededBy" | "variant" | "status" | "submittedOn">>,
+): Promise<boolean> {
+  const { processId, title, neededBy, variant, status, submittedOn, reference, notes } = request;
+  const parsed = RequestInputSchema.safeParse({ processId, title, neededBy, variant, status, submittedOn, reference, notes, ...patch });
+  if (!parsed.success) return false;
+  const all = columns(parsed.data);
+  const changed: Partial<typeof all> = {};
+  if ("neededBy" in patch) changed.needed_by = all.needed_by;
+  if ("variant" in patch) changed.variant = all.variant;
+  if ("status" in patch) changed.status = all.status;
+  if ("submittedOn" in patch) changed.submitted_on = all.submitted_on;
+  const { data, error } = await db.from("requests").update(changed).eq("id", request.id).eq("society_id", request.societyId).eq("status", request.status).select("id");
+  if (error) fail("Could not save request", error.code);
   return (data ?? []).length === 1;
 }

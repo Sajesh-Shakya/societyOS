@@ -172,7 +172,21 @@ survives. A request's `form_id` is trusted only while that form still belongs to
 The same `PackBuilder` component runs on the public `/forms/[id]` pages, where nothing leaves the
 browser, and in the workspace, where a server action saves the cleaned answers. Neither submits.
 
-## 10. Trade-offs taken
+## 10. Requests an event needs
+
+`suggestRequests(facts, evaluation)` in `src/domain/processes/event-requests.ts` maps an evaluated
+event onto union processes. Rulebook requirement ids are process ids wherever both describe the same
+submission, so the rule engine stays the only place that decides what applies. Each suggestion
+carries the lead-time case and the needed-by date that make a tracked request land on the plan's own
+deadline; a test compares the two. Processes the facts cannot detect (food, alcohol, a minibus) are
+returned as questions for the committee.
+
+`requests.event_id` links a request to one of the same society's events; a trigger refuses any other
+event and deleting the event keeps the request. Tracking from the event page goes through
+`trackEventRequestAction`, which re-derives the suggestion on the server and takes nothing but the
+process id from the browser.
+
+## 11. Trade-offs taken
 
 - Demo plans are immutable server-side; anonymous edits live in `localStorage`. This avoids any public
   write path.

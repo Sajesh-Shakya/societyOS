@@ -11,7 +11,7 @@ import { getRulebook } from "@/domain/rules/registry";
 import { requireSession } from "@/server/db/session";
 import { todayIso } from "@/server/env";
 import { getRequest } from "@/server/store/requests";
-import { canEdit, getSociety } from "@/server/store/workspace";
+import { canEdit, getEvent, getSociety } from "@/server/store/workspace";
 
 export default async function RequestPage({ params }: { params: Promise<{ societyId: string; requestId: string }> }) {
   const { societyId, requestId } = await params;
@@ -23,6 +23,7 @@ export default async function RequestPage({ params }: { params: Promise<{ societ
   const { process } = request;
   const tracking = trackRequest(process, request, todayIso(), getRulebook(society.universityId)?.calendar);
   const editor = canEdit(society.role);
+  const event = request.eventId ? await getEvent(session, society.id, request.eventId) : null;
   const forms = formsForProcess(process.id);
   const calendar = getRulebook(society.universityId)?.calendar;
   const pack = request.form ? checkAnswers(request.form, request.answers, { today: todayIso(), calendar }) : null;
@@ -33,6 +34,12 @@ export default async function RequestPage({ params }: { params: Promise<{ societ
         <Link href={`/app/s/${society.id}`} className="text-accent underline decoration-accent/40 underline-offset-4 hover:decoration-accent">{society.name}</Link>
       </p>
       <p className="eyebrow mt-6">{process.title}</p>
+      {event ? (
+        <p className="mt-2 text-sm">
+          For the event{" "}
+          <Link href={`/app/s/${society.id}/events/${event.id}`} className="text-accent underline decoration-accent/40 underline-offset-4 hover:decoration-accent">{event.content.facts.title}</Link>
+        </p>
+      ) : null}
       <h1 className="mt-3 break-words font-serif text-3xl font-medium tracking-tight sm:text-4xl">{request.title}</h1>
 
       <section aria-labelledby="standing-heading" className="card mt-6 p-4 sm:p-5">
