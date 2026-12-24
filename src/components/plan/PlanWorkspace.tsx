@@ -51,7 +51,10 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
   useEffect(() => {
     const fromHash = () => {
       const id = window.location.hash.slice(1);
-      if (SECTIONS.some(([s]) => s === id)) setTab(id as (typeof SECTIONS)[number][0]);
+      if (!SECTIONS.some(([s]) => s === id)) return;
+      setTab(id as (typeof SECTIONS)[number][0]);
+      // The panel was hidden when the browser tried to scroll to it.
+      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView());
     };
     fromHash();
     window.addEventListener("hashchange", fromHash);
