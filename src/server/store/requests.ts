@@ -139,8 +139,8 @@ export async function listEventRequests({ db }: Session, societyId: string, even
 
 /**
  * Changes a linked request's dates or status to follow its event. Only the changed columns are
- * written, and only while the request is still being prepared, so an edit someone saved in the
- * meantime is never undone. The merged result is validated like any other edit.
+ * written, and only while the request still has the status it was read with, so an edit someone saved
+ * in the meantime is never undone. The merged result is validated like any other edit.
  */
 export async function patchRequest(
   { db }: Session,
@@ -156,7 +156,7 @@ export async function patchRequest(
   if ("variant" in patch) changed.variant = all.variant;
   if ("status" in patch) changed.status = all.status;
   if ("submittedOn" in patch) changed.submitted_on = all.submitted_on;
-  const { data, error } = await db.from("requests").update(changed).eq("id", request.id).eq("society_id", request.societyId).eq("status", "preparing").select("id");
+  const { data, error } = await db.from("requests").update(changed).eq("id", request.id).eq("society_id", request.societyId).eq("status", request.status).select("id");
   if (error) fail("Could not save request", error.code);
   return (data ?? []).length === 1;
 }
