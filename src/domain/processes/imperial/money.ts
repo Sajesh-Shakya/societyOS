@@ -130,7 +130,7 @@ export const IMPERIAL_MONEY_PROCESSES: readonly ProcessDefinition[] = [
     responseWorkingDays: 5,
     steps: [
       "Raise the invoice under Finance, Income, Sales Invoices, quoting the customer's purchase order number if they need one.",
-      "Use VAT code S1 (20%) for UK sponsors and SN for sponsors outside the UK.",
+      "Use VAT code S1 (20%) for UK sponsors. For sponsors outside the UK the Union's guides disagree between SN and S0, both 0%: confirm the code with the Union.",
       "Download the approved invoice and send it to the customer yourself.",
       "If it is unpaid after 30 days, chase; after 60 days ask Union Finance what to do next.",
     ],
