@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getProcess } from "../processes/registry";
 import { imperialRulebook, IMPERIAL } from "../rules/rulebooks/imperial";
 import { emptyFacts } from "../event";
-import { approvalChain, claimEvidence, IMPERIAL_FINANCE as F, invoiceChase, paymentRoute, payRun, sponsorshipVatCode, VAT_CODES, withVat, moneyNote } from "./imperial";
+import { approvalChain, payRunMayMove, claimEvidence, IMPERIAL_FINANCE as F, invoiceChase, paymentRoute, payRun, sponsorshipVatCode, VAT_CODES, withVat, moneyNote } from "./imperial";
 
 describe("paymentRoute", () => {
   const route = (amountGbp: number, supplierInvoices = false) => paymentRoute({ amountGbp, supplierInvoices });
@@ -28,12 +28,13 @@ describe("paymentRoute", () => {
     expect(route(250)).toMatchObject({ route: "credit-card", confidence: "verified", processId: "imperial.credit-card" });
   });
 
-  it("warns about claims over £50 and VAT invoices over £250, on both sides", () => {
+  it("warns about claims over £50 and VAT invoices from £250, on both sides", () => {
     const avoid = (amount: number) => route(amount).warnings.some((w) => w.includes("avoid claims over £50"));
     expect(avoid(50)).toBe(false);
     expect(avoid(50.01)).toBe(true);
     const vat = (amount: number) => route(amount).warnings.some((w) => w.includes("VAT invoice"));
-    expect(vat(250)).toBe(false);
+    expect(vat(249.99)).toBe(false);
+    expect(vat(250)).toBe(true);
     expect(vat(250.01)).toBe(true);
   });
 
@@ -66,11 +67,24 @@ describe("paymentRoute", () => {
   });
 });
 
+describe("payRunMayMove", () => {
+  const cal = imperialRulebook.calendar;
+  it("flags a run that touches the winter closure or a bank holiday, and no ordinary run", () => {
+    expect(payRunMayMove(payRun("2027-03-10", 0), cal)).toBe(false);
+    // Paid on 31 December, inside the closure.
+    expect(payRunMayMove(payRun("2026-12-28", 0), cal)).toBe(true);
+    // Reaches the account on Easter Monday.
+    expect(payRunMayMove(payRun("2027-03-22", 0), cal)).toBe(true);
+    expect(moneyNote("imperial.claim", { status: "preparing" }, "2027-03-22", cal)?.text).toContain("may move");
+    expect(moneyNote("imperial.claim", { status: "preparing" }, "2027-03-08", cal)?.text).not.toContain("may move");
+  });
+});
+
 describe("approvalChain", () => {
   it("adds an approver one penny above each limit", () => {
     const n = (amount: number) => approvalChain(amount).approvers.length;
     expect([n(0), n(50), n(50.01), n(1000), n(1000.01), n(10_000), n(10_000.01), n(50_000), n(50_000.01)]).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 5]);
-    expect(approvalChain(50.01).approvers).toEqual(["Chair or Treasurer", "Management Group Chair"]);
+    expect(approvalChain(50.01).approvers).toEqual(["Chair or Treasurer", "Management Group Chair (the Activities Team if your group has no Management Group)"]);
     expect(approvalChain(60_000).approvers.at(-1)).toBe("Board of Trustees");
   });
 

@@ -91,7 +91,7 @@ export function paymentRoute({ amountGbp, supplierInvoices }: PaymentRouteInput)
       warnings: [
         "A credit card request needs an approved budget, and a basket screenshot or quote.",
         "Card payments are made at the Monday 2pm to 4pm drop-in. Upload the receipt afterwards.",
-        ...(amountGbp > F.claimHardLimitGbp ? ["Over £250 the receipt must be a VAT invoice."] : []),
+        ...(amountGbp >= F.claimHardLimitGbp ? [`From £${F.claimHardLimitGbp} the receipt must be a VAT invoice.`] : []),
       ],
       confidence: disputed ? "policy-check" : "verified",
       sources: [SRC.creditCard, SRC.claims],
@@ -119,7 +119,7 @@ export interface Approver {
 
 const APPROVERS: readonly Approver[] = [
   { role: "Chair or Treasurer", aboveGbp: -1 },
-  { role: "Management Group Chair", aboveGbp: 50 },
+  { role: "Management Group Chair (the Activities Team if your group has no Management Group)", aboveGbp: 50 },
   { role: "Activities Team", aboveGbp: 1000 },
   { role: "Director of Finance", aboveGbp: 10_000 },
   { role: "Board of Trustees", aboveGbp: 50_000 },
@@ -199,9 +199,15 @@ export function payRun(dateIso: string, minutes: number): PayRun {
   return { cutoff, paid: addDays(cutoff, 1), clears: addDays(cutoff, 5) };
 }
 
+/** Pure: whether the Union is shut on any day of this run, so that its dates are likely to move. */
+export const payRunMayMove = (run: PayRun, cal: WorkingCalendar = NO_CLOSURES): boolean =>
+  [run.cutoff, run.paid, run.clears].some((d) => !isWorkingDay(d, cal));
+
+export const PAY_RUN_MAY_MOVE = "The Union is closed or there is a bank holiday in that run, so its dates may move: check the Union's announcement.";
+
 export const VAT_CODES = {
   S1: { rate: 0.2, label: "S1: standard rate, 20%", use: "Sponsorship and most sales to UK customers." },
-  SN: { rate: 0, label: "SN: outside the scope of UK VAT", use: "Sponsorship from an organisation outside the UK." },
+  SN: { rate: 0, label: "SN: outside the scope of UK VAT", use: "Sponsorship from an organisation outside the UK. One Union guide says S0 instead, also 0%: confirm the code with the Union." },
   SE: { rate: 0, label: "SE: exempt", use: "Core sports activity." },
   ST: { rate: 0, label: "ST: trips and tours, 0%", use: "Trips and tours." },
 } as const;
@@ -291,14 +297,15 @@ export function moneyNote(
         ? "A claim that is fully approved"
         : "A purchase order that is approved, with a valid invoice uploaded and the goods receipted,";
     const run = payRun(todayIso, 0);
+    const moves = (...runs: PayRun[]) => (runs.some((r) => payRunMayMove(r, cal)) ? ` ${PAY_RUN_MAY_MOVE}` : "");
     if (run.cutoff !== todayIso) {
-      return { heading: "Next pay run", text: `${ready} by 12:00 midday ${run.cutoff} is paid on ${run.paid} and should reach the account by ${run.clears}.` };
+      return { heading: "Next pay run", text: `${ready} by 12:00 midday ${run.cutoff} is paid on ${run.paid} and should reach the account by ${run.clears}.${moves(run)}` };
     }
     // On a Wednesday the time of day decides, which a date alone cannot tell: give both runs.
     const later = payRun(todayIso, F.payRun.cutoffMinutes + 1);
     return {
       heading: "Next pay run",
-      text: `${ready} by 12:00 midday today is paid on ${run.paid} and should reach the account by ${run.clears}. After midday it waits for the run paid on ${later.paid}.`,
+      text: `${ready} by 12:00 midday today is paid on ${run.paid} and should reach the account by ${run.clears}. After midday it waits for the run paid on ${later.paid}.${moves(run, later)}`,
     };
   }
   return null;

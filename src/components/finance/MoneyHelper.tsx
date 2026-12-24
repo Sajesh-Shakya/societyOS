@@ -11,12 +11,15 @@ import {
   invoiceChase,
   paymentRoute,
   payRun,
+  payRunMayMove,
+  PAY_RUN_MAY_MOVE,
   VAT_CODES,
   withVat,
   type VatCode,
 } from "@/domain/finance/imperial";
 import { formatGbp } from "@/domain/money";
 import { formatLongDate } from "@/domain/rules/presets";
+import { imperialRulebook } from "@/domain/rules/rulebooks/imperial";
 
 const MAX_GBP = 1_000_000;
 
@@ -156,6 +159,7 @@ export function MoneyHelper({ today }: { today: string }) {
             <>
               It makes the cut-off at 12:00 on <strong>{formatLongDate(run.cutoff)}</strong>, is paid on {formatLongDate(run.paid)} and should reach the account by{" "}
               <strong>{formatLongDate(run.clears)}</strong>.
+              {payRunMayMove(run, imperialRulebook.calendar) ? ` ${PAY_RUN_MAY_MOVE}` : ""}
             </>
           ) : (
             <span className="text-mute">Choose a date.</span>
