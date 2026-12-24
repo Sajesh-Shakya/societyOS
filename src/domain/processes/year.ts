@@ -35,7 +35,7 @@ export interface TrackedSummary {
   id: string;
   processId: string;
   status: RequestStatus;
-  /** The day the request belongs to: its needed-by date, or the day it was created. */
+  /** The day the request belongs to: its needed-by date, else the day it was submitted, else the day it was created. */
   on: string;
 }
 
