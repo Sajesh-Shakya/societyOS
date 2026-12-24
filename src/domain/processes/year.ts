@@ -35,9 +35,15 @@ export interface TrackedSummary {
   id: string;
   processId: string;
   status: RequestStatus;
-  /** The day the request belongs to: its needed-by date, else the day it was submitted, else the day it was created. */
+  /** The day the request belongs to: its needed-by date, else the earlier of the day it was submitted and the day it was created. */
   on: string;
+  /** Set when the request has no needed-by date, so `on` only says when it was made, not which deadline it is for. */
+  undated?: boolean;
 }
+
+/** A request with no needed-by date belongs to when it was first made: sent late, it is still for the deadline it missed. */
+export const trackedDay = (r: { neededBy?: string | null; submittedOn?: string | null; createdOn: string }): Pick<TrackedSummary, "on" | "undated"> =>
+  r.neededBy ? { on: r.neededBy } : { on: r.submittedOn && r.submittedOn < r.createdOn ? r.submittedOn : r.createdOn, undated: true };
 
 export interface YearItem {
   keyDate: KeyDate;
@@ -103,7 +109,7 @@ export function yearPlan(universityId: string, todayIso: string, tracked?: reado
     // another fund closes in the same round: then nothing says which it is for, and neither is credited.
     const next = open[0];
     const rivals = next ? open.some((k) => coverKey(k) !== coverKey(next) && lastDay(k) <= addDays(lastDay(next), SAME_ROUND_DAYS)) : false;
-    const target = open.find((k) => lastDay(k) === t.on) ?? (rivals ? undefined : next);
+    const target = (t.undated ? undefined : open.find((k) => lastDay(k) === t.on)) ?? (rivals ? undefined : next);
     if (target) covering.set(coverKey(target), [...(covering.get(coverKey(target)) ?? []), t]);
   }
   const items = keyDates.map((keyDate): YearItem => {
