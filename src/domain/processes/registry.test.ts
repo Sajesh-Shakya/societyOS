@@ -67,7 +67,7 @@ describe("process registry", () => {
         expect(days(v.lead), `${p.id} ${v.id}`).toBeGreaterThan(days(p.lead!));
       }
     }
-    expect(getProcess("imperial.activity-proposal")?.leadVariants?.map((v) => v.id)).toEqual(["external-speaker", "uk-trip", "large-or-international"]);
+    expect(getProcess("imperial.activity-proposal")?.leadVariants?.map((v) => v.id)).toEqual(["external-speaker", "uk-trip", "union-venue", "large-or-international"]);
   });
 
   it("puts a response timer only on single-stage reviews", () => {
