@@ -168,7 +168,8 @@ export const CATALOGUE: Record<StyleId, GarmentStyle> = {
     gsmOptions: [180, 240, 320, 420],
     defaultGsm: 320,
     compositions: ["80% wool / 20% polyamide melton body, PU sleeves", "100% polyester satin, quilted lining", "100% nylon taslan, mesh lining"],
-    zones: TOP_ZONES("Collar / back neck", 100, 50),
+    // A full-length opening splits the front: a chest logo stays on its own half, 10 mm clear of the closure.
+    zones: TOP_ZONES("Collar / back neck", 100, 50).map((z) => (z.id === "left-chest" ? { ...z, roam: { ...z.roam, left: 35 } } : z.id === "right-chest" ? { ...z, roam: { ...z.roam, right: 35 } } : z)),
     moq: { min: 20, default: 25, max: 50 },
     priceTiers: tiers([[20, 1650, 4200], [30, 1500, 3900], [50, 1350, 3600]]),
     glb: { url: null, note: GLB_NOTE },
