@@ -94,7 +94,7 @@ export function AdminDashboard({ campaigns, sandbox, storeMode }: { campaigns: A
         <div className="rounded-tile bg-tile-sky p-5 sm:p-6">
           <p className="text-[13px] font-semibold">Campaigns</p>
           <p className="mt-2 font-display text-4xl font-semibold leading-none">{campaigns.length}</p>
-          <p className="mt-2 text-sm">{campaigns.filter((c) => c.status === "live").length} taking orders</p>
+          <p className="mt-2 text-sm">{campaigns.filter((c) => c.status === "live").length} live</p>
         </div>
         <div className={cx("rounded-tile p-5 sm:p-6", netTotal >= 0 ? "bg-tile-lime" : "bg-stop-soft")}>
           <p className="text-[13px] font-semibold">Platform cut (net), all campaigns</p>
