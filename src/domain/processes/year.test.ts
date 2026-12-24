@@ -82,7 +82,7 @@ describe("yearPlan", () => {
     expect(next.items.find((i) => i.keyDate.id === "imperial.harlington-round2-2027")?.requestId).toBeNull();
   });
 
-  it("credits no fund when an undated grant request could be for several closing in the same round", () => {
+  it("credits no fund when a grant request is dated for none of several closing in the same round", () => {
     const plan = yearPlan("imperial", "2027-04-10", [{ id: "g", processId: "imperial.grants", status: "preparing", on: "2027-04-01" }]);
     for (const id of ["harlington-round3-2027", "trips-round3-2027", "adf-round3-2027"]) {
       expect(plan.items.find((i) => i.keyDate.id === `imperial.${id}`)).toMatchObject({ state: "upcoming", requestId: null });
@@ -90,6 +90,7 @@ describe("yearPlan", () => {
     const dated = yearPlan("imperial", "2027-04-10", [{ id: "g", processId: "imperial.grants", status: "preparing", on: "2027-05-14" }]);
     expect(dated.items.find((i) => i.keyDate.id === "imperial.adf-round3-2027")).toMatchObject({ state: "tracked", requestId: "g" });
     expect(dated.items.find((i) => i.keyDate.id === "imperial.harlington-round3-2027")?.requestId).toBeNull();
+    expect(dated.needDeadline).toEqual([]);
   });
 
   it("does not credit a request made after a process's last deadline to that deadline", () => {
@@ -100,17 +101,36 @@ describe("yearPlan", () => {
     expect(onTheDay.items.find((i) => i.keyDate.id === "imperial.autumn-voting-2026")?.requestId).toBe("e");
   });
 
-  it("dates an undated request by when it was first made, and never reads that day as a chosen deadline", () => {
+  it("dates a request with no needed-by date by when it was sent, else when it was made", () => {
     expect(trackedDay({ neededBy: "2027-05-14", submittedOn: "2027-04-01", createdOn: "2027-03-01" })).toEqual({ on: "2027-05-14" });
-    // Logged after the deadline but sent before it: the day it was sent counts.
     expect(trackedDay({ submittedOn: "2026-10-20", createdOn: "2026-11-02" })).toEqual({ on: "2026-10-20", undated: true });
-    // Started before the deadline and sent late: it is still for the deadline it missed, not the next one.
-    expect(trackedDay({ submittedOn: "2026-11-02", createdOn: "2026-10-01" })).toEqual({ on: "2026-10-01", undated: true });
     expect(trackedDay({ neededBy: null, submittedOn: null, createdOn: "2026-10-01" })).toEqual({ on: "2026-10-01", undated: true });
-    // A day that happens to be one fund's closing day does not pick that fund over a rival in the same round.
-    const g = { id: "g", processId: "imperial.grants", status: "submitted" as const, on: "2027-05-05" };
-    expect(yearPlan("imperial", "2027-05-20", [g]).items.filter((i) => i.requestId === "g")).toHaveLength(1);
-    expect(yearPlan("imperial", "2027-05-20", [{ ...g, undated: true }]).items.filter((i) => i.requestId === "g")).toHaveLength(0);
+  });
+
+  it("matches an undated request only when its process has one deadline this year", () => {
+    const undated = (processId: string, on: string, status: TrackedSummary["status"] = "submitted"): TrackedSummary => ({ id: "u", processId, status, on, undated: true });
+    const covered = (plan: ReturnType<typeof yearPlan>) => plan.items.filter((i) => i.requestId === "u").map((i) => i.keyDate.id);
+    // One round of elections (nominations and voting): matched, whether drafted early or logged after it was sent.
+    const elections = yearPlan("imperial", "2026-11-10", [undated("imperial.elections", "2026-10-20")]);
+    expect(covered(elections)).toEqual(["imperial.autumn-nominations-2026", "imperial.autumn-voting-2026"]);
+    expect(elections.needDeadline).toEqual([]);
+    // Sent after the only deadline closed: it is late, so the deadline stays missed and nothing is asked.
+    const late = yearPlan("imperial", "2026-11-10", [undated("imperial.elections", "2026-11-02")]);
+    expect(covered(late)).toEqual([]);
+    expect(late.needDeadline).toEqual([]);
+    // Drafted last July and sent this August: it belongs to this year by the day it was sent.
+    expect(covered(yearPlan("imperial", "2026-08-20", [undated("imperial.elections", "2026-08-10")]))).toHaveLength(2);
+    // Several grant rounds and funds: none is guessed, and the committee is asked which it is for.
+    for (const on of ["2027-05-05", "2026-10-01", "2027-06-01"]) {
+      const grants = yearPlan("imperial", "2027-05-20", [undated("imperial.grants", on)]);
+      expect(covered(grants)).toEqual([]);
+      expect(grants.needDeadline.map((n) => [n.requestId, n.process.id])).toEqual([["u", "imperial.grants"]]);
+    }
+    // Coaches have a deadline each term, so they are asked about too; a process with none is not.
+    expect(yearPlan("imperial", "2026-10-01", [undated("imperial.coaches", "2026-09-01")]).needDeadline).toHaveLength(1);
+    expect(yearPlan("imperial", "2026-10-01", [undated("imperial.training", "2026-09-01")]).needDeadline).toEqual([]);
+    // A rejected request is not asked about.
+    expect(yearPlan("imperial", "2027-05-20", [undated("imperial.grants", "2027-05-05", "rejected")]).needDeadline).toEqual([]);
   });
 
   it("covers an election's nominations and voting with one request", () => {
