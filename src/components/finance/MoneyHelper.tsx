@@ -96,6 +96,7 @@ export function MoneyHelper({ today }: { today: string }) {
                     {chain.worstCaseWorkingDays === 0
                       ? "Only your own committee has to approve it."
                       : `Each approver after your own committee may take ${IMPERIAL_FINANCE.approverWorkingDays} working days, so allow up to ${chain.worstCaseWorkingDays} working days.`}
+                    {chain.approvers.length > 1 ? " If your group has no Management Group, the Union's staff approve in place of its chair." : ""}
                     {chain.confidence === "policy-check" ? " The Union's guides name the senior approvers differently above £10,000: confirm with the Union." : ""}
                   </p>
                 </>

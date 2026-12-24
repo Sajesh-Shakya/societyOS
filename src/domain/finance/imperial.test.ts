@@ -84,7 +84,7 @@ describe("approvalChain", () => {
   it("adds an approver one penny above each limit", () => {
     const n = (amount: number) => approvalChain(amount).approvers.length;
     expect([n(0), n(50), n(50.01), n(1000), n(1000.01), n(10_000), n(10_000.01), n(50_000), n(50_000.01)]).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 5]);
-    expect(approvalChain(50.01).approvers).toEqual(["Chair or Treasurer", "Management Group Chair (the Activities Team if your group has no Management Group)"]);
+    expect(approvalChain(50.01).approvers).toEqual(["Chair or Treasurer", "Management Group Chair"]);
     expect(approvalChain(60_000).approvers.at(-1)).toBe("Board of Trustees");
   });
 
