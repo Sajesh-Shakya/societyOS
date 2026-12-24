@@ -254,11 +254,11 @@ export function buildFlat(style: GarmentStyle, variantId: string | null | undefi
 }
 
 /** Where a decoration sits inside its zone: centred (top-aligned on large zones), then moved by its offset. */
-export function decorationRect(fz: FlatZone, d: { widthMm: number; heightMm: number; offsetXMm?: number; offsetYMm?: number }) {
+export function decorationRect(fz: FlatZone, d: { widthMm: number; heightMm: number; offsetXMm?: number; offsetYMm?: number; rotationDeg?: number }) {
   const max = zoneMaxSize(fz.zone);
   const w = Math.min(d.widthMm, max.widthMm);
   const h = Math.min(d.heightMm, max.heightMm);
-  const o = clampOffset(fz.zone, { widthMm: w, heightMm: h }, d.offsetXMm ?? 0, d.offsetYMm ?? 0);
+  const o = clampOffset(fz.zone, { widthMm: w, heightMm: h, rotationDeg: d.rotationDeg }, d.offsetXMm ?? 0, d.offsetYMm ?? 0);
   return { x: r(fz.x + (fz.w - w) / 2 + o.x), y: r((topAligned(fz.zone.id) ? fz.y : fz.y + (fz.h - h) / 2) + o.y), w, h };
 }
 

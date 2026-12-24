@@ -132,8 +132,8 @@ describe("design schema", () => {
     expect(bad({ decorations: [{ ...deco, zoneId: "full-back" }] })).toThrow(DesignConfigError);
     expect(bad({ decorations: [{ ...deco, widthMm: 200 }] })).toThrow(DesignConfigError);
     expect(bad({ decorations: [{ ...deco, kind: "logo", text: undefined }] })).toThrow(DesignConfigError);
-    const two = parseDesignConfig({ ...base, decorations: [deco, { ...deco, id: "b", rotationDeg: 45 }] }).decorations;
-    expect(two.map((d) => d.rotationDeg)).toEqual([0, 45]);
+    const two = parseDesignConfig({ ...base, decorations: [deco, { ...deco, id: "b", rotationDeg: 10 }] }).decorations;
+    expect(two.map((d) => d.rotationDeg)).toEqual([0, 10]);
     expect(bad({ decorations: [deco, deco] })).toThrow(DesignConfigError);
     expect(bad({ decorations: [{ ...deco, rotationDeg: 181 }] })).toThrow(DesignConfigError);
     expect(bad({ schemaVersion: 99 })).toThrow(DesignConfigError);
@@ -260,6 +260,23 @@ describe("kit designer: layouts, placement and team sheet", () => {
     expect(parseDesignConfig({ ...defaultDesignConfig("hoodie"), decorations: [deco] }).decorations).toHaveLength(1);
     expect(() => parseDesignConfig({ ...defaultDesignConfig("hoodie"), decorations: [{ ...deco, widthMm: max.widthMm + 1 }] })).toThrow(DesignConfigError);
     expect(CATALOGUE.hoodie.zones.some((z) => z.id === "right-chest")).toBe(true);
+  });
+  it("keeps turned artwork on its panel and the jacket chest clear of the zip", async () => {
+    const { CATALOGUE } = await import("./catalogue");
+    const { clampOffset, fitToZone, rotatedExtent, zoneMaxSize } = await import("./schema");
+    const cuff = CATALOGUE.beanie.zones[0], max = zoneMaxSize(cuff);
+    const word = { id: "a", zoneId: "beanie-cuff", kind: "text", method: "embroidery", text: "ICU", widthMm: 100, heightMm: 28, rotationDeg: 90 };
+    expect(() => parseDesignConfig({ ...defaultDesignConfig("beanie"), decorations: [word] })).toThrow(DesignConfigError);
+    const fitted = fitToZone(cuff, word);
+    expect(rotatedExtent(fitted).heightMm).toBeLessThanOrEqual(max.heightMm);
+    expect(parseDesignConfig({ ...defaultDesignConfig("beanie"), decorations: [fitted] }).decorations).toHaveLength(1);
+    // A tall turned box has less room sideways... and more room is needed vertically: the clamp follows the turned box.
+    const back = CATALOGUE.hoodie.zones.find((z) => z.id === "full-back")!;
+    const flat = clampOffset(back, { widthMm: 300, heightMm: 60 }, 999, 0).x, turned = clampOffset(back, { widthMm: 300, heightMm: 60, rotationDeg: 90 }, 999, 0).x;
+    expect(turned - flat).toBe(120);
+    const jacketChest = CATALOGUE.jacket.zones.find((z) => z.id === "left-chest")!;
+    // Wearer's left chest is centred 95 mm from centre front; moved as far towards the zip as allowed, a 100 mm logo stops 10 mm short.
+    expect(95 + clampOffset(jacketChest, { widthMm: 100, heightMm: 100 }, -999, 0).x - 50).toBe(10);
   });
   it("keeps moved artwork inside its zone", async () => {
     const { CATALOGUE } = await import("./catalogue");

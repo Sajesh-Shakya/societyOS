@@ -4,7 +4,7 @@
  */
 import type { GarmentStyle, ZoneId } from "./catalogue";
 import type { MethodId } from "./decoration";
-import { clampOffset, zoneMaxSize, type Decoration } from "./schema";
+import { clampOffset, fitToZone, zoneMaxSize, type Decoration } from "./schema";
 
 interface PresetItem {
   zone: ZoneId;
@@ -88,15 +88,15 @@ export function presetDecorations(style: GarmentStyle, preset: DesignPreset, log
   return preset.items.flatMap((item, i): Decoration[] => {
     const zone = style.zones.find((z) => z.id === item.zone);
     if (!zone) return [];
-    const max = zoneMaxSize(zone);
-    // A rotated item needs its turned footprint to stay on the panel, so it is sized by its longer side.
-    const k = Math.min(1, max.widthMm / item.w, max.heightMm / item.h, ...(item.rotate ? [max.widthMm / item.h, max.heightMm / item.w] : []));
-    const size = { widthMm: Math.max(10, Math.round(item.w * k)), heightMm: Math.max(10, Math.round(item.h * k)) };
-    const o = clampOffset(zone, size, item.x ?? 0, item.y ?? 0);
+    const max = zoneMaxSize(zone), rotationDeg = item.rotate ?? 0;
+    const k = Math.min(1, max.widthMm / item.w, max.heightMm / item.h);
+    const fitted = fitToZone(zone, { widthMm: Math.max(10, Math.round(item.w * k)), heightMm: Math.max(10, Math.round(item.h * k)), rotationDeg });
+    const size = { widthMm: fitted.widthMm, heightMm: fitted.heightMm };
+    const o = clampOffset(zone, fitted, item.x ?? 0, item.y ?? 0);
     return [{
       id: `${preset.id}-${i}`, zoneId: zone.id, kind: item.kind, method: item.method, font: item.font ?? "block", colour: ink(zone.id),
       ...(item.kind === "logo" ? { artworkId: logoArtworkId } : { text: item.text ?? "TEXT" }),
-      ...size, offsetXMm: o.x, offsetYMm: o.y, rotationDeg: item.rotate ?? 0, personalise: item.personalise ?? "none",
+      ...size, offsetXMm: o.x, offsetYMm: o.y, rotationDeg, personalise: item.personalise ?? "none",
     }];
   });
 }

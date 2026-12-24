@@ -146,8 +146,9 @@ export function parseDesignConfig(raw: unknown): DesignConfig {
   for (const d of cfg.decorations) {
     const z = style.zones.find((x) => x.id === d.zoneId);
     if (!z) { issues.push(`decorations: ${style.name} has no ${d.zoneId} zone`); continue; }
-    const max = zoneMaxSize(z);
+    const max = zoneMaxSize(z), turned = rotatedExtent(d);
     if (d.widthMm > max.widthMm || d.heightMm > max.heightMm) issues.push(`decorations: ${z.label} is limited to ${max.widthMm} x ${max.heightMm} mm`);
+    else if (turned.widthMm > max.widthMm || turned.heightMm > max.heightMm) issues.push(`decorations: ${z.label} artwork is too large for its panel at ${d.rotationDeg} degrees`);
     else {
       const o = clampOffset(z, d, d.offsetXMm, d.offsetYMm);
       if (o.x !== d.offsetXMm || o.y !== d.offsetYMm) issues.push(`decorations: ${z.label} artwork is placed off the panel`);
@@ -186,14 +187,30 @@ export function zoneMaxSize(zone: PlacementZone): { widthMm: number; heightMm: n
   return { widthMm: zone.maxWidthMm + zone.roam.left + zone.roam.right, heightMm: zone.maxHeightMm + zone.roam.up + zone.roam.down };
 }
 
-/** Keeps a decoration of the given size on its panel: inside the zone's print area widened by how far the zone lets artwork roam. */
-export function clampOffset(zone: PlacementZone, size: { widthMm: number; heightMm: number }, x: number, y: number): { x: number; y: number } {
-  // Offsets of the artwork's left and top edges from where the standard position puts them.
-  const left0 = (zone.maxWidthMm - size.widthMm) / 2;
-  const top0 = topAligned(zone.id) ? 0 : (zone.maxHeightMm - size.heightMm) / 2;
+type Sized = { widthMm: number; heightMm: number; rotationDeg?: number };
+
+/** Width and height of the upright box around artwork once it is turned. */
+export function rotatedExtent(d: Sized): { widthMm: number; heightMm: number } {
+  const t = ((d.rotationDeg ?? 0) * Math.PI) / 180, c = Math.abs(Math.cos(t)), s = Math.abs(Math.sin(t));
+  const r = (n: number) => Math.round(n * 1000) / 1000;
+  return { widthMm: r(d.widthMm * c + d.heightMm * s), heightMm: r(d.widthMm * s + d.heightMm * c) };
+}
+
+/** The size scaled down, if needed, so the artwork still fits its panel at the angle it is turned to. */
+export function fitToZone<T extends Sized>(zone: PlacementZone, d: T): T {
+  const max = zoneMaxSize(zone), e = rotatedExtent(d);
+  const k = Math.min(1, max.widthMm / e.widthMm, max.heightMm / e.heightMm);
+  return k < 1 ? { ...d, widthMm: Math.max(10, Math.floor(d.widthMm * k)), heightMm: Math.max(10, Math.floor(d.heightMm * k)) } : d;
+}
+
+/** Keeps a decoration on its panel: its box, turned to its angle, stays inside the zone's print area widened by how far the zone lets artwork roam. */
+export function clampOffset(zone: PlacementZone, size: Sized, x: number, y: number): { x: number; y: number } {
+  const e = rotatedExtent(size);
+  // The artwork turns about its centre, which the standard position puts on the zone's centre line.
+  const centreY0 = topAligned(zone.id) ? size.heightMm / 2 : zone.maxHeightMm / 2;
   const range = (lo: number, hi: number): [number, number] => (lo <= hi ? [Math.ceil(lo), Math.floor(hi)] : [Math.round((lo + hi) / 2), Math.round((lo + hi) / 2)]);
-  const [x0, x1] = range(-zone.roam.left - left0, zone.maxWidthMm + zone.roam.right - size.widthMm - left0);
-  const [y0, y1] = range(-zone.roam.up - top0, zone.maxHeightMm + zone.roam.down - size.heightMm - top0);
+  const [x0, x1] = range(-zone.roam.left - zone.maxWidthMm / 2 + e.widthMm / 2, zone.maxWidthMm / 2 + zone.roam.right - e.widthMm / 2);
+  const [y0, y1] = range(-zone.roam.up + e.heightMm / 2 - centreY0, zone.maxHeightMm + zone.roam.down - e.heightMm / 2 - centreY0);
   const c = (v: number, lo: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, v))) || 0;
   return { x: c(x, x0, x1), y: c(y, y0, y1) };
 }
@@ -203,7 +220,7 @@ export function decorationCentre(zone: PlacementZone, d: { heightMm: number; off
   return { x: d.offsetXMm ?? 0, y: (d.offsetYMm ?? 0) + (topAligned(zone.id) ? d.heightMm : zone.maxHeightMm) / 2 };
 }
 /** The clamped offset that puts a decoration's centre at a point given as in `decorationCentre`. */
-export function offsetForCentre(zone: PlacementZone, d: { widthMm: number; heightMm: number }, x: number, y: number): { x: number; y: number } {
+export function offsetForCentre(zone: PlacementZone, d: Sized, x: number, y: number): { x: number; y: number } {
   return clampOffset(zone, d, x, y - (topAligned(zone.id) ? d.heightMm : zone.maxHeightMm) / 2);
 }
 

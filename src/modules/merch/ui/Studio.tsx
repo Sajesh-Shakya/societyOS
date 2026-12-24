@@ -8,7 +8,7 @@ import { METHODS, METHOD_IDS, PERSONALISE_UNIT_PENCE } from "../domain/decoratio
 import { PLACEHOLDER_LOGO_SVG, presetDecorations, presetsFor, type DesignPreset } from "../domain/presets";
 import { parseRoster } from "../domain/roster";
 import { formatGbp, suggestCampaignTiers } from "../domain/pricing";
-import { DECORATIONS_MAX, FONT_IDS, ROSTER_MAX, clampOffset, defaultDesignConfig, panelColour, personalisedConfig, rosterGaps, rosterUnits, topAligned, zoneMaxSize, type Decoration, type DesignConfig, type RosterRow } from "../domain/schema";
+import { DECORATIONS_MAX, FONT_IDS, ROSTER_MAX, clampOffset, defaultDesignConfig, fitToZone, panelColour, personalisedConfig, rosterGaps, rosterUnits, topAligned, zoneMaxSize, type Decoration, type DesignConfig, type RosterRow } from "../domain/schema";
 import { UK_SIZE_GUIDE, buildSizeChart, sizeLabel, sizesFor } from "../domain/sizing";
 import { FlatSvg } from "./FlatSvg";
 import { GarmentViewer } from "./GarmentViewer";
@@ -174,11 +174,12 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
     setDecoId(d.id);
   };
   const removeDeco = (id: string) => update((c) => ({ ...c, decorations: c.decorations.filter((d) => d.id !== id) }));
-  // Resizing can push artwork past the zone edge, so every change re-clamps the offset.
+  // Resizing or turning can push artwork past the panel edge, so every change re-fits its size and re-clamps the offset.
   const withOffset = (d: Decoration, x: number, y: number): Decoration => {
     const z = style.zones.find((q) => q.id === d.zoneId) ?? activeZone;
-    const o = clampOffset(z, d, x, y);
-    return { ...d, offsetXMm: o.x, offsetYMm: o.y };
+    const fitted = fitToZone(z, d);
+    const o = clampOffset(z, fitted, x, y);
+    return { ...fitted, offsetXMm: o.x, offsetYMm: o.y };
   };
   const moveDeco = (x: number, y: number, id = deco?.id) => update((c) => ({ ...c, decorations: c.decorations.map((d) => (d.id === id ? withOffset(d, x, y) : d)) }));
   const setRoster = (roster: RosterRow[]) => update((c) => ({ ...c, roster: roster.slice(0, ROSTER_MAX) }));
