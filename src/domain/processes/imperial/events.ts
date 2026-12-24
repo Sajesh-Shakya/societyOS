@@ -14,11 +14,12 @@ export const IMPERIAL_EVENT_PROCESSES: readonly ProcessDefinition[] = [
     system: "Activity Proposal form",
     submitUrl: ACTIVITY_PROPOSAL_URL,
     whoSubmits: "A committee member",
-    timing: "3 weeks ahead; 6 weeks with an external speaker; 1 month for a UK trip; 2 months for international travel or 100 or more attendees.",
+    timing: "3 weeks ahead; 6 weeks with an external speaker; 1 month for a UK trip or an event in a Union venue; 2 months for international travel or 100 or more attendees.",
     lead: { calendar: { count: 3, unit: "weeks" } },
     leadVariants: [
       { id: "external-speaker", label: "With an external speaker (6 weeks)", lead: { calendar: { count: 6, unit: "weeks" } } },
       { id: "uk-trip", label: "A trip in the UK (1 month)", lead: { calendar: { count: 1, unit: "months" } } },
+      { id: "union-venue", label: "An event in a Union venue (1 month)", lead: { calendar: { count: 1, unit: "months" } } },
       { id: "large-or-international", label: "International travel, or 100 or more attendees (2 months)", lead: { calendar: { count: 2, unit: "months" } } },
     ],
     // The same dated cut-offs the event rulebook applies.
@@ -211,7 +212,7 @@ export const IMPERIAL_EVENT_PROCESSES: readonly ProcessDefinition[] = [
     ],
     watchOuts: [
       "Crowdfunding sites, PayPal and personal bank accounts are not allowed.",
-      "Only profit can be donated: at most £100 comes off for running costs and at most £500 goes on prizes.",
+      "Only profit can be donated. For a raffle at an event (an incidental lottery), at most £100 comes off for running costs and at most £500 goes on prizes.",
       "A payment someone must make to get something (a cake, entry) is a sale, not a donation.",
     ],
     confidence: "verified",
@@ -253,7 +254,7 @@ export const IMPERIAL_EVENT_PROCESSES: readonly ProcessDefinition[] = [
       "Keep a sign-up list so you know who is attending.",
       "Name sober stewards in advance: one for every 10 people, with a committee member overseeing them.",
       "Ask outside suppliers for proof of public liability insurance: the Union expects £10 million and accepts no less than £5 million.",
-      "Add an event budget if costs reach £500 or tickets are sold.",
+      "Add an event budget if costs reach £500 or tickets are sold. The Union's pages differ on 'over £500' or '£500 or over': treat £500 as needing one.",
     ],
     watchOuts: ["Someone who happens to be sober on the night is not a designated steward."],
     confidence: "verified",
