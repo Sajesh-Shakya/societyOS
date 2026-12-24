@@ -111,7 +111,7 @@ export const orderSchema = z.object({
   size: z.enum(SIZES),
   qty: z.number().int().min(1).max(5),
   sleeveInitials: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{0,4}$/, "Up to 4 letters or digits").default(""),
-  backName: z.string().trim().toUpperCase().regex(/^[A-Z0-9 .'-]{0,14}$/, "Up to 14 letters, digits or spaces").default(""),
+  backName: z.string().trim().toUpperCase().regex(/^[\p{L}\p{M}\p{N} .'-]{0,14}$/u, "Up to 14 letters, digits or spaces").default(""),
 });
 
 /** How long an unpaid checkout holds its units. Stripe sessions expire at the same time (Stripe's minimum is 30 minutes). */

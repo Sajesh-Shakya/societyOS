@@ -32,6 +32,8 @@ describe("order personalisation follows the design", () => {
     await expect(placeOrder(c.slug, buyer)).rejects.toThrow(/name to print/);
     await placeOrder(c.slug, { ...buyer, backName: "shakya" });
     expect((await orders(c.id))[0].back_name).toBe("SHAKYA");
+    await placeOrder(c.slug, { ...buyer, backName: "García" });
+    expect((await orders(c.id))[1].back_name).toBe("GARCÍA");
   });
 });
 
