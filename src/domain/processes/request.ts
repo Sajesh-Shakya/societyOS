@@ -27,8 +27,8 @@ export const REQUEST_STATUS_LABEL: Record<RequestStatus, string> = {
 
 /** Keeps date maths inside the years the calendar can work with. */
 const inRange = (iso: string): boolean => iso >= "2020-01-01" && iso <= "2100-12-31";
-const isoDate = z.string().refine((v) => isIsoDate(v) && inRange(v), "Use a real date between 2020 and 2100");
-const optionalDate = z.union([isoDate, z.literal(""), z.null()]).transform((v) => v || null);
+export const IsoDateSchema = z.string().refine((v) => isIsoDate(v) && inRange(v), "Use a real date between 2020 and 2100");
+const optionalDate = z.union([IsoDateSchema, z.literal(""), z.null()]).transform((v) => v || null);
 
 /** A request a society is preparing or has sent. A committee member submits it; this only tracks it. */
 export const RequestInputSchema = z

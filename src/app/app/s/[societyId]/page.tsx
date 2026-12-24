@@ -42,6 +42,7 @@ export default async function SocietyPage({ params }: { params: Promise<{ societ
       <div className="mt-5 flex flex-wrap gap-3">
         {editor ? <Link href={`/app/s/${society.id}/new`} className="btn-primary">Plan an event</Link> : null}
         {editor && hasProcesses ? <Link href={`/app/s/${society.id}/requests/new`} className="btn-secondary">Track a union request</Link> : null}
+        {hasProcesses ? <Link href={`/app/s/${society.id}/year`} className="btn-secondary">Committee year and handover</Link> : null}
         <Link href={`/app/s/${society.id}/members`} className="btn-secondary">Members</Link>
       </div>
 

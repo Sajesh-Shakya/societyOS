@@ -54,7 +54,7 @@ The agent prepares, checks and tracks; a committee member always submits in the 
 | 2 | Committee Admin Form copilot: all 12 request types, missing-answer and rule checks, a copy sheet | Built |
 | 3 | Union requests worked out from an event's facts, tracked from the event page and linked to it | Built |
 | 4 | Finance copilot: payment route, evidence checks, pay-run timing | Built: `/money` helper, `src/domain/finance`, money note on tracked requests |
-| 5 | People and the yearly cycle: summer checklist, coaches, drivers, handover pack | Planned |
+| 5 | People and the yearly cycle: summer checklist, coaches, drivers, handover pack | Built: `/year`, the society year page with a handover document, `src/domain/processes/year.ts` |
 | 6 | Email intake and source freshness checks | Planned |
 
 Not browser-tested in CI: the signed-in request and pack pages need Supabase, which the Playwright run leaves unset. The same pack builder is browser-tested on the public `/forms/[id]` pages.
