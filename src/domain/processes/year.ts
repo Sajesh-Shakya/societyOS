@@ -35,15 +35,14 @@ export interface TrackedSummary {
   id: string;
   processId: string;
   status: RequestStatus;
-  /** The day the request belongs to: its needed-by date, else the earlier of the day it was submitted and the day it was created. */
+  /** The day the request belongs to: its needed-by date, else the day it was submitted, else the day it was created. */
   on: string;
   /** Set when the request has no needed-by date, so `on` only says when it was made, not which deadline it is for. */
   undated?: boolean;
 }
 
-/** A request with no needed-by date belongs to when it was first made: sent late, it is still for the deadline it missed. */
 export const trackedDay = (r: { neededBy?: string | null; submittedOn?: string | null; createdOn: string }): Pick<TrackedSummary, "on" | "undated"> =>
-  r.neededBy ? { on: r.neededBy } : { on: r.submittedOn && r.submittedOn < r.createdOn ? r.submittedOn : r.createdOn, undated: true };
+  r.neededBy ? { on: r.neededBy } : { on: r.submittedOn ?? r.createdOn, undated: true };
 
 export interface YearItem {
   keyDate: KeyDate;
@@ -60,6 +59,8 @@ export interface YearPlan {
   anyTime: Array<{ process: ProcessDefinition; why: string; requestId: string | null; done: boolean }>;
   /** True when the Union's dates for this committee year are not in Society OS yet. */
   datesMissing: boolean;
+  /** Requests with no needed-by date for a process with several deadlines this year: the committee has to say which. */
+  needDeadline: Array<{ requestId: string; process: ProcessDefinition }>;
 }
 
 export const YEAR_DUE_SOON_DAYS = 14;
@@ -91,7 +92,8 @@ const best = (all: readonly TrackedSummary[]): TrackedSummary | null => all.find
  *
  * A request covers one deadline, not every deadline of its process: the one it is dated for, or else the
  * first that had not closed on its date. One made after the last deadline covers none. An approved
- * round-one grant leaves round two open.
+ * round-one grant leaves round two open. A request with no date is only matched when its process has
+ * one deadline this year; otherwise it is listed in `needDeadline` for the committee to date.
  */
 export function yearPlan(universityId: string, todayIso: string, tracked?: readonly TrackedSummary[]): YearPlan {
   const year = academicYear(todayIso);
@@ -101,15 +103,26 @@ export function yearPlan(universityId: string, todayIso: string, tracked?: reado
     (a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id),
   );
   const covering = new Map<string, TrackedSummary[]>();
+  const needDeadline: YearPlan["needDeadline"] = [];
   // Last year's request says nothing about this year's deadlines.
   for (const t of live.filter((r) => r.on >= year.start && r.on <= year.end)) {
     const own = keyDates.filter((k) => k.processId === t.processId);
+    if (t.undated) {
+      // With no date, a request is only matched when its process has one deadline this year; sent after
+      // it closed, it matches none. With several, guessing credits the wrong round or fund, so it asks.
+      const rounds = new Set(own.map(coverKey));
+      const only = own.find((k) => lastDay(k) >= t.on);
+      if (rounds.size === 1 && only) covering.set(coverKey(only), [...(covering.get(coverKey(only)) ?? []), t]);
+      const process = rounds.size > 1 ? getProcess(t.processId) : undefined;
+      if (process) needDeadline.push({ requestId: t.id, process });
+      continue;
+    }
     const open = own.filter((k) => lastDay(k) >= t.on);
-    // A request started from a date carries that date. Otherwise it is the next one to close, unless
-    // another fund closes in the same round: then nothing says which it is for, and neither is credited.
+    // A request dated for a deadline covers it. Otherwise it is the next one to close, unless another
+    // fund closes in the same round: then nothing says which it is for, and neither is credited.
     const next = open[0];
     const rivals = next ? open.some((k) => coverKey(k) !== coverKey(next) && lastDay(k) <= addDays(lastDay(next), SAME_ROUND_DAYS)) : false;
-    const target = (t.undated ? undefined : open.find((k) => lastDay(k) === t.on)) ?? (rivals ? undefined : next);
+    const target = open.find((k) => lastDay(k) === t.on) ?? (rivals ? undefined : next);
     if (target) covering.set(coverKey(target), [...(covering.get(coverKey(target)) ?? []), t]);
   }
   const items = keyDates.map((keyDate): YearItem => {
@@ -134,7 +147,7 @@ export function yearPlan(universityId: string, todayIso: string, tracked?: reado
     const request = best(live.filter((t) => t.processId === processId && t.on >= from && t.on <= year.end));
     return [{ process, why, requestId: request?.id ?? null, done: Boolean(request && DONE.includes(request.status)) }];
   });
-  return { universityId, year, items, anyTime, datesMissing: items.length === 0 };
+  return { universityId, year, items, anyTime, datesMissing: items.length === 0, needDeadline };
 }
 
 /** Pure: the deadline a new request for this date starts with. A day the Union has not confirmed is not handed on to be reminded about. */

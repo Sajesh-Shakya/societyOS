@@ -27,6 +27,19 @@ export function YearPlanView({ plan, societyId, canTrack = false }: { plan: Year
     <>
       <section aria-labelledby="year-dates" className="mt-10">
         <h2 id="year-dates" className="font-serif text-2xl font-medium">The Union&apos;s dates for {plan.year.label}</h2>
+        {societyId && plan.needDeadline.length > 0 ? (
+          <div className="mt-3 max-w-prose rounded-[3px] border border-warn/40 bg-warn-soft p-3 text-sm">
+            <p className="font-semibold">Which deadline are these for?</p>
+            <p className="mt-1">
+              These requests have no date, and the Union has more than one deadline for them this year, so they are not counted against any date below. Open each one and set the date you need it for to the deadline it is for.
+            </p>
+            <ul className="mt-2 list-disc pl-5">
+              {plan.needDeadline.map(({ requestId, process }) => (
+                <li key={requestId}><Link href={requestHref(requestId)} className={link}>{process.title}</Link></li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         {plan.datesMissing ? (
           <p className="mt-3 max-w-prose leading-relaxed text-mute">
             The Union&apos;s dates for {plan.year.label} are not in Society OS yet. Check the Union&apos;s website for this year&apos;s deadlines.
