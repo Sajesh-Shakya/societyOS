@@ -27,7 +27,7 @@ export function ProcessDirectory({ groups }: { groups: Group[] }) {
     .filter((g) => !area || g.area === area)
     .map((g) => ({
       ...g,
-      processes: q ? g.processes.filter((p) => `${p.title} ${p.system} ${p.summary}`.toLowerCase().includes(q)) : g.processes,
+      processes: q ? g.processes.filter((p) => `${p.title} ${p.system} ${p.summary} ${p.timing}`.toLowerCase().includes(q)) : g.processes,
     }))
     .filter((g) => g.processes.length > 0);
   const count = shown.reduce((n, g) => n + g.processes.length, 0);
