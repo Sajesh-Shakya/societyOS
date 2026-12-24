@@ -68,6 +68,23 @@ export function subtractWorkingDays(eventIso: string, days: number, cal: Working
   return cursor;
 }
 
+/** The last working day on or before a date. */
+export function lastWorkingDay(iso: string, cal: WorkingCalendar = NO_CLOSURES): string {
+  assertIso(iso);
+  let cursor = iso;
+  while (!isWorkingDay(cursor, cal)) cursor = addDays(cursor, -1);
+  return cursor;
+}
+
+/**
+ * Last day to submit something that needs `days` working days' notice before `dateIso`.
+ * Counted back from the last working day on or before the date, so a weekend event still gets the
+ * full notice: addWorkingDays(result, days) <= dateIso. Event plans and tracked requests both use it.
+ */
+export function workingDayDeadline(dateIso: string, days: number, cal: WorkingCalendar = NO_CLOSURES): string {
+  return subtractWorkingDays(lastWorkingDay(dateIso, cal), days, cal);
+}
+
 /**
  * Working days in [from, to): `from` counts, `to` does not. Negative when `to` is before `from`.
  * Inverse of subtractWorkingDays: workingDaysBetween(subtractWorkingDays(d, n), d) === n.
@@ -83,6 +100,22 @@ export function workingDaysBetween(fromIso: string, toIso: string, cal: WorkingC
     if (isWorkingDay(cursor, cal)) count += 1;
   }
   return count * sign;
+}
+
+/**
+ * The working day `days` working days after `fromIso`. `fromIso` itself never counts, so a request
+ * sent on Monday with a 5 working day turnaround is due the following Monday.
+ */
+export function addWorkingDays(fromIso: string, days: number, cal: WorkingCalendar = NO_CLOSURES): string {
+  assertIso(fromIso);
+  if (!Number.isInteger(days) || days < 0) throw new RangeError(`days must be a non-negative integer: ${days}`);
+  let cursor = fromIso;
+  let remaining = days;
+  while (remaining > 0) {
+    cursor = addDays(cursor, 1);
+    if (isWorkingDay(cursor, cal)) remaining -= 1;
+  }
+  return cursor;
 }
 
 export interface CalendarLead {

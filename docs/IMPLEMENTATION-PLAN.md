@@ -44,6 +44,21 @@ lists templates. Nothing runs at install or build time.
 
 `resend/SKILL.md` suggests installing `agent-email-inbox`; that was skipped on purpose (see above).
 
+## Union process automation (stacked on `main`)
+
+The agent prepares, checks and tracks; a committee member always submits in the union's own system.
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 1 | Process registry (32 Imperial processes), key dates, tracked requests with reminders | Built |
+| 2 | Committee Admin Form copilot: a pack per request type, with missing-field checks | Planned |
+| 3 | Deeper Imperial event rules and requests linked to events | Planned |
+| 4 | Finance copilot: payment route, evidence checks, pay-run timing | Planned |
+| 5 | People and the yearly cycle: summer checklist, coaches, drivers, handover pack | Planned |
+| 6 | Email intake and source freshness checks | Planned |
+
+Not browser-tested in CI: the signed-in request pages need Supabase, which the Playwright run leaves unset.
+
 ## Live checks that need secrets
 
 These cannot run without credentials and are listed in each PR they affect:
@@ -57,3 +72,5 @@ These cannot run without credentials and are listed in each PR they affect:
 - 2026-12-23 — Bank holidays 2026–2028 confirmed against `gov.uk/bank-holidays.json`.
 - 2026-12-23 — Compliance is derived from facts at render time rather than stored.
 - 2026-12-23 — Demo plans are immutable on the server; anonymous edits stay in the browser.
+- 2026-12-23 — Union requests are prepared and tracked by Society OS and submitted by a committee member. No student logins are held.
+- 2026-12-23 — Where the union's own pages disagree (purchase order threshold £200 or £250; budgets "over" or "from" £500), the stricter reading is shown and the difference is stated.

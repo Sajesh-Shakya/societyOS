@@ -16,6 +16,10 @@ export function SiteHeader() {
           <Link href="/#rules" className="hidden rounded-[3px] px-2 py-2 text-sm font-medium text-ink hover:underline sm:inline">
             Rules covered
           </Link>
+          <Link href="/processes" className="rounded-[3px] px-2 py-2 text-sm font-medium text-ink hover:underline">
+            <span className="sm:hidden">Processes</span>
+            <span className="hidden sm:inline">Union processes</span>
+          </Link>
           <Link href="/merch" className="rounded-[3px] px-2 py-2 text-sm font-medium text-ink hover:underline">
             Merch
           </Link>

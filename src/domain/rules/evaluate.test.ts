@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { addDays, subtractWorkingDays } from "../calendar/working-days";
+import { addDays, addWorkingDays, subtractWorkingDays, workingDayDeadline } from "../calendar/working-days";
+import { getProcess } from "../processes/registry";
+import { trackRequest } from "../processes/request";
 import { emptyFacts, FACT_FLAGS, type EventFacts, type FactFlag } from "../event";
 import { evaluate, UnknownRulebookError } from "./evaluate";
 import { presetDate, renderPreset } from "./presets";
@@ -195,6 +197,11 @@ describe("Imperial College Union", () => {
     it("asks whether a plain off-campus activity is really a trip", () => {
       expect(noticeIds(imperial({ isOffCampus: true }))).toContain("imperial.trip-check");
       expect(noticeIds(imperial({ isOffCampus: true, isOvernight: true }))).not.toContain("imperial.trip-check");
+      // An on-campus proposal on the 3-week timeframe is asked about a Union venue; a longer one is not.
+      expect(noticeIds(imperial({ isLargePerformance: true }))).toContain("imperial.union-venue-check");
+      expect(noticeIds(imperial({ isLargePerformance: true, isOffCampus: true }))).not.toContain("imperial.union-venue-check");
+      expect(noticeIds(imperial({ hasExternalSpeaker: true }))).not.toContain("imperial.union-venue-check");
+      expect(noticeIds(imperial({}))).not.toContain("imperial.union-venue-check");
     });
   });
 
@@ -378,8 +385,20 @@ describe("input guards", () => {
 
   it("skips the winter closure at the end of 2028", () => {
     const due = req(imperial({ eventDate: "2028-12-29", needsRoomBooking: true }), "imperial.room-booking")?.dueDate;
-    expect(due).toBe(subtractWorkingDays("2028-12-29", IMPERIAL.roomBookingLeadDays, getRulebook("imperial")!.calendar));
-    expect(due! < "2028-12-22").toBe(true);
+    // The event falls inside the closure, so the count starts from the last working day before it.
+    expect(due).toBe(workingDayDeadline("2028-12-29", IMPERIAL.roomBookingLeadDays, getRulebook("imperial")!.calendar));
+    expect(due).toBe("2028-12-14");
+  });
+
+  it("gives a weekend event the full working-day notice, matching a tracked request", () => {
+    const room = getProcess("imperial.room-booking")!;
+    for (const eventDate of ["2027-03-13", "2027-03-14", "2027-03-15", "2027-05-03", "2028-12-29"]) {
+      const due = req(imperial({ eventDate, needsRoomBooking: true }), "imperial.room-booking")?.dueDate;
+      const calendar = getRulebook("imperial")!.calendar;
+      expect(due, eventDate).toBe(trackRequest(room, { status: "preparing", neededBy: eventDate, submittedOn: null }, "2026-01-05", calendar).submitBy);
+      expect(addWorkingDays(due!, IMPERIAL.roomBookingLeadDays, calendar) <= eventDate, eventDate).toBe(true);
+    }
+    expect(req(imperial({ eventDate: "2027-03-13", needsRoomBooking: true }), "imperial.room-booking")?.dueDate).toBe("2027-03-05");
   });
 });
 

@@ -1,4 +1,4 @@
-import { isCovered, isIsoDate, subtractCalendarLead, subtractWorkingDays } from "../calendar/working-days";
+import { isCovered, isIsoDate, subtractCalendarLead, workingDayDeadline } from "../calendar/working-days";
 import type { ChecklistStatus, EventFacts } from "../event";
 import { roundGbp } from "../money";
 import { getRulebook } from "./registry";
@@ -35,7 +35,7 @@ export function evaluate(facts: EventFacts, ctx: EvaluateContext): Evaluation {
   const requirements: Requirement[] = output.requirements.map((r) => {
     let dueDate: string | null = null;
     if (eventDate && r.leadCalendar) dueDate = subtractCalendarLead(eventDate, r.leadCalendar, rulebook.calendar);
-    else if (eventDate && r.leadWorkingDays !== null) dueDate = subtractWorkingDays(eventDate, r.leadWorkingDays, rulebook.calendar);
+    else if (eventDate && r.leadWorkingDays !== null) dueDate = workingDayDeadline(eventDate, r.leadWorkingDays, rulebook.calendar);
     if (dueDate && r.dueBy && r.dueBy < dueDate) dueDate = r.dueBy;
     return { ...r, dueDate };
   });

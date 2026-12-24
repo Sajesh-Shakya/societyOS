@@ -8,7 +8,8 @@ import { dueReminders } from "@/domain/plan-eval";
 import { GET } from "@/app/api/cron/reminders/route";
 import { safeNextPath } from "./db/session";
 import { emailProvider } from "./email/provider";
-import { reminderEmail } from "./reminders";
+import { reminderEmail, requestReminderEmail } from "./reminders";
+import { toRequest } from "./store/requests";
 import { hashInviteToken } from "./store/workspace";
 
 describe("safeNextPath", () => {
@@ -41,6 +42,39 @@ describe("email", () => {
     expect(mail.subject).toContain("overdue");
     expect(mail.text).toContain(due[0].requirement.title);
     expect(mail.text).toContain("https://example.org/app/s/1/events/2");
+  });
+});
+
+describe("union requests", () => {
+  const row = { id: "r1", society_id: "s1", process_id: "imperial.room-booking", title: "Dojo", needed_by: "2027-03-15", status: "preparing", submitted_on: null, reference: "", notes: "" };
+
+  it("reads a stored row and attaches its process", () => {
+    const request = toRequest(row);
+    expect(request).toMatchObject({ id: "r1", societyId: "s1", neededBy: "2027-03-15", status: "preparing" });
+    expect(request?.process.title).toBe("Room booking");
+  });
+
+  it("drops rows it cannot trust rather than rendering them", () => {
+    expect(toRequest({ ...row, process_id: "imperial.removed-process" })).toBeNull();
+    expect(toRequest({ ...row, status: "sent" })).toBeNull();
+    expect(toRequest({ ...row, status: "submitted" })).toBeNull();
+    expect(toRequest({ ...row, needed_by: "not a date" })).toBeNull();
+  });
+
+  it("writes a reminder that says who submits and links to the request", () => {
+    const mail = requestReminderEmail({ title: "Dojo", processTitle: "Room booking", system: "Committee Admin Form" }, "Judo", "3d", "2027-03-08", "Submit within 1 working day.", "https://example.org/app/s/1/requests/2");
+    expect(mail.subject).toBe("Dojo: submit soon");
+    expect(mail.text).toMatch(/Submit by .*8 Mar.* 2027 in Committee Admin Form\./);
+    expect(mail.text).toContain("https://example.org/app/s/1/requests/2");
+    expect(mail.text).toContain("does not submit anything for you");
+  });
+
+  it("words the overdue and chase reminders differently", () => {
+    const mail = (stage: "overdue" | "chase") =>
+      requestReminderEmail({ title: "Dojo", processTitle: "Room booking", system: "Committee Admin Form" }, "Judo", stage, "2027-03-08", "next", "https://example.org/x");
+    expect(mail("overdue").subject).toBe("Dojo: overdue");
+    expect(mail("chase").subject).toBe("Dojo: chase the union");
+    expect(mail("chase").text).toContain("An answer was expected by");
   });
 });
 
