@@ -172,6 +172,9 @@ describe("requestAfterEvent", () => {
     expect(after(request(), imperial({ isOffCampus: true, eventDate: "2027-05-07" }))).toEqual({ neededBy: "2027-05-07" });
     expect(after(request(), imperial({ isOffCampus: true, isInternational: true }))).toEqual({ variant: "large-or-international" });
     expect(after(request({ variant: "uk-trip" }), imperial({ isOffCampus: true }))).toEqual({ variant: "" });
+    // A Union venue cannot be read from the facts: the case picked by hand stays until a longer one applies.
+    expect(after(request({ variant: "union-venue" }), imperial({ isOffCampus: true }))).toBeNull();
+    expect(after(request({ variant: "union-venue" }), imperial({ isOffCampus: true, hasExternalSpeaker: true }))).toEqual({ variant: "external-speaker" });
   });
 
   it("keeps a date already on the request when the event has none", () => {
@@ -224,10 +227,16 @@ describe("checklistAfterRequest", () => {
     expect(checklistAfterRequest("imperial.room-booking", "preparing", evaluation, row("drafted"))).toBeNull();
   });
 
-  it("changes nothing when already in step, for a closed or rejected request, or for a submission the plan does not require", () => {
+  it("puts a rejected submission back to do, keeping its owner and notes", () => {
+    expect(checklistAfterRequest("imperial.room-booking", "rejected", evaluation, row("submitted"))?.status).toBe("todo");
+    expect(checklistAfterRequest("imperial.room-booking", "rejected", evaluation, row("approved"))?.status).toBe("todo");
+    expect(checklistAfterRequest("imperial.room-booking", "rejected", evaluation, row("drafted"))).toBeNull();
+  });
+
+  it("changes nothing when already in step, for a closed request, or for a submission the plan does not require", () => {
     expect(checklistAfterRequest("imperial.room-booking", "submitted", evaluation, row("submitted"))).toBeNull();
     expect(checklistAfterRequest("imperial.room-booking", "preparing", evaluation, undefined)).toBeNull();
-    expect(checklistAfterRequest("imperial.room-booking", "rejected", evaluation, row("submitted"))).toBeNull();
+    expect(checklistAfterRequest("imperial.room-booking", "rejected", evaluation, row("todo"))).toBeNull();
     expect(checklistAfterRequest("imperial.room-booking", "closed", evaluation, row("submitted"))).toBeNull();
     expect(checklistAfterRequest("imperial.food", "submitted", evaluation, undefined)).toBeNull();
   });
