@@ -60,6 +60,12 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
     window.addEventListener("hashchange", fromHash);
     return () => window.removeEventListener("hashchange", fromHash);
   }, []);
+  /** Keep the selected tab visible in the scrolling tab strip on narrow screens. */
+  useEffect(() => {
+    const el = document.getElementById(`tab-${tab}`);
+    const strip = el?.parentElement;
+    if (el && strip) strip.scrollLeft = el.offsetLeft - (strip.clientWidth - el.offsetWidth) / 2;
+  }, [tab]);
   /** Inactive panels stay mounted so edits survive, and all of them print. */
   const panel = (id: string) => (tab === id ? "" : "hidden print:block");
   const onTabKey = (e: React.KeyboardEvent) => {
