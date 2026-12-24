@@ -133,14 +133,12 @@ export async function acceptQuote(campaign: CampaignRow, updateId: string): Prom
   const snap = await pipelineSnapshot(campaign);
   if (snap.ctx.depositRecorded) throw new SupplierError("A deposit was already paid against the accepted quote");
   if (campaign.accepted_quote_id === updateId) return; // already accepted: nothing to post again
-  await db().update("merch_campaigns", { id: campaign.id }, { accepted_quote_id: updateId });
-  // The ledger is append-only, so a replaced quote is reversed rather than left standing beside the new one.
-  if (campaign.accepted_quote_id) {
-    const posted = (await db().find("merch_ledger_entries", { campaign_id: campaign.id })).filter((e) => e.order_id === null);
-    for (const kind of ["supplier_quoted_cost", "uk_import_vat_duty_reserve"] as const) {
-      const standing = posted.filter((e) => e.kind === kind).reduce((n, e) => n + e.amount_pence, 0);
-      if (standing !== 0) await appendLedger(campaign.id, null, kind, -standing, "Reversal: a different quote was accepted");
-    }
+  // The ledger is append-only, so whatever cost and reserve still stand (a replaced quote, or an attempt that
+  // failed part-way) are reversed before the new quote is posted. The quote is marked accepted last, so a retry redoes this.
+  const posted = (await db().find("merch_ledger_entries", { campaign_id: campaign.id })).filter((e) => e.order_id === null);
+  for (const kind of ["supplier_quoted_cost", "uk_import_vat_duty_reserve"] as const) {
+    const standing = posted.filter((e) => e.kind === kind).reduce((n, e) => n + e.amount_pence, 0);
+    if (standing !== 0) await appendLedger(campaign.id, null, kind, -standing, "Reversal: a different quote was accepted");
   }
   const units = (await paidOrders(campaign.id)).reduce((n, o) => n + o.qty, 0);
   const tax = merchConfig.tax();
@@ -150,6 +148,7 @@ export async function acceptQuote(campaign: CampaignRow, updateId: string): Prom
   const memo = `Quote accepted at ${units} units (${quote.currency}, ${quote.incoterm})`;
   await appendLedger(campaign.id, null, "supplier_quoted_cost", -(goods + freight + sample), memo);
   await appendLedger(campaign.id, null, "uk_import_vat_duty_reserve", -importReserve(goods, freight, quote.incoterm, tax).total, memo);
+  await db().update("merch_campaigns", { id: campaign.id }, { accepted_quote_id: updateId });
 }
 
 export async function approveQc(campaign: CampaignRow, stage: "sample" | "pre_dispatch"): Promise<void> {
