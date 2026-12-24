@@ -22,7 +22,7 @@ export default async function SocietyYearPage({ params }: { params: Promise<{ so
   const plan = yearPlan(
     society.universityId,
     today,
-    requests.map((r) => ({ id: r.id, processId: r.process.id, status: r.status, on: r.neededBy ?? r.createdOn })),
+    requests.map((r) => ({ id: r.id, processId: r.process.id, status: r.status, on: r.neededBy ?? r.submittedOn ?? r.createdOn })),
   );
   const attention = yearAttention(plan);
   const handover = handoverMarkdown({
