@@ -197,6 +197,11 @@ describe("Imperial College Union", () => {
     it("asks whether a plain off-campus activity is really a trip", () => {
       expect(noticeIds(imperial({ isOffCampus: true }))).toContain("imperial.trip-check");
       expect(noticeIds(imperial({ isOffCampus: true, isOvernight: true }))).not.toContain("imperial.trip-check");
+      // An on-campus proposal on the 3-week timeframe is asked about a Union venue; a longer one is not.
+      expect(noticeIds(imperial({ isLargePerformance: true }))).toContain("imperial.union-venue-check");
+      expect(noticeIds(imperial({ isLargePerformance: true, isOffCampus: true }))).not.toContain("imperial.union-venue-check");
+      expect(noticeIds(imperial({ hasExternalSpeaker: true }))).not.toContain("imperial.union-venue-check");
+      expect(noticeIds(imperial({}))).not.toContain("imperial.union-venue-check");
     });
   });
 

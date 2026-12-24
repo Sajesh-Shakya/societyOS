@@ -113,6 +113,17 @@ function rules(f: EventFacts, spendGbp: number): RuleOutput {
       source,
       defaultOwner: f.isOffCampus || f.isOvernight || f.isInternational ? "trip_officer" : "chair",
     });
+    // The facts do not record the venue, so the month for a Union venue is a prompt, not a deadline.
+    if (!f.isOffCampus && leadDays(lead) < leadDays(IMPERIAL.proposalLead.ukTrip)) {
+      notices.push({
+        id: "imperial.union-venue-check",
+        tone: "info",
+        title: "Is this in a Union venue?",
+        body: `The Union asks for 1 month's notice for an event in a Union venue such as the Concert Hall or a bar, not ${leadText(lead)}. If it is, submit the proposal a month ahead.`,
+        confidence: "policy-check",
+        source: EVENTS_TRIPS,
+      });
+    }
     if (f.isOffCampus && !f.isOvernight && lead === IMPERIAL.proposalLead.other) {
       notices.push({
         id: "imperial.trip-check",
