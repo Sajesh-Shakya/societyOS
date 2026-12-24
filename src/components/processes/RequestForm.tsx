@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import type { FormState } from "@/app/app/actions";
+import { EmailReader } from "@/components/intake/EmailReader";
 import { FormMessage } from "@/components/workspace/forms";
 import { REQUEST_STATUSES, REQUEST_STATUS_LABEL, type RequestStatus } from "@/domain/processes/request";
 import { PROCESS_AREA_LABEL, type LeadVariant, type ProcessArea } from "@/domain/processes/types";
@@ -47,12 +48,26 @@ export function RequestForm({
 }) {
   const [state, submit, pending] = useActionState(action, {});
   const [status, setStatus] = useState<RequestStatus>(values.status);
+  const [reference, setReference] = useState(values.reference);
   const [processId, setProcessId] = useState(values.processId);
   const creating = processes !== undefined;
   const cases = (creating ? processes.find((p) => p.id === processId)?.variants : variants) ?? [];
   const areas = creating ? [...new Set(processes.map((p) => p.area))] : [];
   return (
     <form action={submit} className="space-y-4">
+      {creating || readOnly ? null : (
+        <details className="card p-4">
+          <summary className="cursor-pointer font-semibold">Had an email from the Union about this?</summary>
+          <div className="mt-4">
+            <EmailReader
+              onUse={(s) => {
+                setStatus(s.status);
+                if (s.reference) setReference(s.reference);
+              }}
+            />
+          </div>
+        </details>
+      )}
       <fieldset disabled={readOnly} className="space-y-4">
         <legend className="sr-only">Request details</legend>
         {creating ? (
@@ -105,7 +120,7 @@ export function RequestForm({
             </div>
             <div>
               <label htmlFor="request-reference" className="label">Union reference</label>
-              <input id="request-reference" name="reference" className="field" maxLength={80} defaultValue={values.reference} aria-describedby="request-reference-hint" autoComplete="off" />
+              <input id="request-reference" name="reference" className="field" maxLength={80} value={reference} onChange={(e) => setReference(e.target.value)} aria-describedby="request-reference-hint" autoComplete="off" />
               <p id="request-reference-hint" className="mt-1 text-sm text-mute">Optional. A ticket or proposal number.</p>
             </div>
           </div>

@@ -36,6 +36,11 @@ export default function ProcessesPage() {
               The whole committee year, date by date
             </Link>
           </p>
+          <p className="mt-2">
+            <Link href="/email" className="text-accent underline decoration-accent/40 underline-offset-4 hover:decoration-accent">
+              Had a reply from the Union? Read what it means
+            </Link>
+          </p>
         </section>
       ) : null}
 

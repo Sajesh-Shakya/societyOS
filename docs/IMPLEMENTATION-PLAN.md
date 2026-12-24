@@ -55,7 +55,7 @@ The agent prepares, checks and tracks; a committee member always submits in the 
 | 3 | Union requests worked out from an event's facts, tracked from the event page and linked to it | Built |
 | 4 | Finance copilot: payment route, evidence checks, pay-run timing | Built: `/money` helper, `src/domain/finance`, money note on tracked requests |
 | 5 | People and the yearly cycle: summer checklist, coaches, drivers, handover pack | Built: `/year`, the society year page with a handover document, `src/domain/processes/year.ts` |
-| 6 | Email intake and source freshness checks | Planned |
+| 6 | Email intake and source freshness monitor | Built: `/email` and the request form read a pasted Union email (`src/domain/intake`); `scripts/check-sources.mjs` and a weekly workflow flag changed Union pages. Automatic inbound email is not built: it needs a decision on storing email |
 
 Not browser-tested in CI: the signed-in request and pack pages need Supabase, which the Playwright run leaves unset. The same pack builder is browser-tested on the public `/forms/[id]` pages.
 
@@ -78,3 +78,5 @@ These cannot run without credentials and are listed in each PR they affect:
 - 2026-12-23 — The Committee Admin Form was transcribed from its public definition on 23 December 2026 and is not fetched at run time. The closed "Spring term repeat weekly" booking type and staff-only fields are left out.
 - 2026-12-23 — A working-day deadline counts back from the last working day on or before the date (`workingDayDeadline`). Event plans and tracked requests share it, so a Saturday event's room booking is due the Friday of the week before, not the Monday.
 - 2026-12-23 — No new event facts were added for food, alcohol, fundraising, films, minibuses or equipment. They are offered as questions on the event instead, so the extraction schema and stored plans are unchanged.
+- 2026-12-23 — A Union email is pasted in and read in the browser by fixed patterns, not a model. It only suggests a status and reference; a committee member checks and saves. The email text is never stored or sent.
+- 2026-12-23 — The source checker fetches only the URLs in `docs/union-sources.json`, which a test keeps equal to the pages the processes cite. It compares a fingerprint of each page's text and never rewrites rules itself.

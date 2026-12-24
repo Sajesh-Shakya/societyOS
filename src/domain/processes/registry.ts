@@ -32,3 +32,10 @@ export function upcomingKeyDates(universityId: string, todayIso: string, limit?:
   );
   return limit === undefined ? upcoming : upcoming.slice(0, limit);
 }
+
+/** Every union page a process or key date cites, once each, in URL order. The source checker reads this list. */
+export function citedSources(): Array<{ title: string; url: string }> {
+  const byUrl = new Map<string, string>();
+  for (const s of [...PROCESSES.flatMap((p) => p.sources), ...KEY_DATES.map((k) => k.source)]) if (!byUrl.has(s.url)) byUrl.set(s.url, s.title);
+  return [...byUrl].map(([url, title]) => ({ title, url })).sort((a, b) => a.url.localeCompare(b.url));
+}

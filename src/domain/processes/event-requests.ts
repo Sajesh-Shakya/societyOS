@@ -98,9 +98,10 @@ export type RequestPatch = Partial<Pick<LinkedRequest, "neededBy" | "variant" | 
 
 /**
  * Pure: what a request linked to an event must change to after the event is saved, or null when it is
- * already in step. Only a request still being prepared follows the event: once it has been submitted
- * the dates are history. A checklist row marked submitted or approved moves the request with it, and
- * does the same for a rejected request, which is then being sent again.
+ * already in step. Only a request still being prepared follows the event's dates: once it has been
+ * submitted the dates are history. A checklist row marked submitted or approved moves the request with it,
+ * a submitted request becomes approved when its row does, and a rejected one whose row is ticked again
+ * is being sent again.
  */
 export function requestAfterEvent(
   request: LinkedRequest,
@@ -111,6 +112,8 @@ export function requestAfterEvent(
 ): RequestPatch | null {
   const needed = plan.needed.find((n) => n.processId === request.processId);
   const sent = checklistStatus === "submitted" || checklistStatus === "approved";
+  // A submitted request only follows the event one step further: the checklist row being ticked approved.
+  if (request.status === "submitted") return needed && checklistStatus === "approved" ? { status: "approved" } : null;
   // Rejecting a request puts its checklist row back to do, so the row ticked again is a resubmission.
   if (request.status === "rejected") return needed && sent ? { status: checklistStatus, submittedOn: todayIso } : null;
   if (request.status !== "preparing") return null;
