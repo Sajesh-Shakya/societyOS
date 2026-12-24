@@ -19,7 +19,7 @@ export interface BriefInput {
 export function buildBrief(b: BriefInput) {
   const qty = b.quantity ? `${b.quantity} pcs` : b.moq ? `approx. ${b.moq}+ pcs (final split to follow)` : "to be confirmed";
   const lines = [
-    `Assalam o Alaikum, new order enquiry from ${b.buyerName} (UK).`,
+    `New order enquiry from ${b.buyerName} (UK).`,
     "",
     `Style: ${b.styleName} - "${b.designName}" (tech pack v${b.version})`,
     ...(b.poReference ? [`PO ref: ${b.poReference}`] : []),
