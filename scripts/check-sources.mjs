@@ -73,18 +73,29 @@ export function compareSources(recorded, current) {
 // so the report is always written before the weekly job's time limit.
 const BATCH = 6;
 const TIMEOUT_MS = 15_000;
+const MAX_REDIRECTS = 5;
 
 async function fetchBody(url) {
   if (!ALLOWED_HOSTS.has(new URL(url).hostname)) return { error: "host not on the allowed list" };
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const res = await fetch(url, {
-        redirect: "follow",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-        headers: { "user-agent": "SocietyOS-source-check (+https://github.com/Sajesh-Shakya/societyOS)", accept: "text/html,*/*" },
-      });
+      // Redirects are followed by hand so that every hop, not only the last, is on the allowed list.
+      let at = url;
+      let res;
+      for (let hop = 0; ; hop += 1) {
+        res = await fetch(at, {
+          redirect: "manual",
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+          headers: { "user-agent": "SocietyOS-source-check (+https://github.com/Sajesh-Shakya/societyOS)", accept: "text/html,*/*" },
+        });
+        const to = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
+        if (!to) break;
+        if (hop === MAX_REDIRECTS) return { error: "too many redirects" };
+        const next = new URL(to, at);
+        if (next.protocol !== "https:" || !ALLOWED_HOSTS.has(next.hostname)) return { error: "redirected to another site" };
+        at = next.href;
+      }
       if (!res.ok) return { error: `HTTP ${res.status}` };
-      if (!ALLOWED_HOSTS.has(new URL(res.url).hostname)) return { error: "redirected to another site" };
       return { body: await res.text() };
     } catch (error) {
       if (attempt === 1) return { error: error instanceof Error ? error.name : "fetch failed" };

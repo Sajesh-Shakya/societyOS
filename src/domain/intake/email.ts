@@ -68,7 +68,7 @@ function datesIn(text: string): string[] {
 }
 
 const REFERENCE =
-  /(?:\[#(\d{3,10})\]|\bticket\s*(?:id|number|no\.?|ref(?:erence)?)?\s*(?:is\s*)?[:#]?\s*#?(\d{3,10})\b|\b(?:reference|ref)\s*(?:number|no\.?)?\s*[:#]\s*#?([A-Z0-9][A-Z0-9-]{2,29})\b)/i;
+  /(?:\[#(\d{3,10})\]|\bticket\s*(?:id|number|no\.?|ref(?:erence)?)?\s*(?:is\s*)?[:#]?\s*#?(\d{3,10})\b|\b(?:reference|ref)\s*(?:number|no\.?)?\s*[:#]\s*#?((?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{2,29})\b)/i;
 
 const quote = (text: string, at: number, length: number): string => {
   const from = Math.max(0, text.lastIndexOf("\n", at) + 1, at - 80);

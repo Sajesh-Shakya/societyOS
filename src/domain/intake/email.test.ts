@@ -63,6 +63,9 @@ describe("readUnionEmail", () => {
     expect(readUnionEmail("Reference: PO-2027-0042").reference).toBe("PO-2027-0042");
     expect(readUnionEmail("Please refer to the guidance. Tickets are on sale.").reference).toBeNull();
     expect(readUnionEmail("For reference, see below.").reference).toBeNull();
+    // A word after "reference:" is not a reference: one always carries a digit.
+    expect(readUnionEmail("Reference: please see below").reference).toBeNull();
+    expect(readUnionEmail("Ref: ABC-7").reference).toBe("ABC-7");
   });
 
   it("finds dates in the forms the Union writes them, day first, and drops impossible ones", () => {
