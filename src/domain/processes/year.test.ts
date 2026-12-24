@@ -75,10 +75,29 @@ describe("yearPlan", () => {
     expect(plan.items.find((i) => i.keyDate.id === "imperial.grants-round2-2027")).toMatchObject({ state: "due-soon", requestId: null });
     expect(state(plan, "imperial.adf-round3-2027")).toBe("upcoming");
     expect(yearAttention(plan).map((i) => i.keyDate.id)).toContain("imperial.grants-round2-2027");
-    // The day after round one closes, a new request belongs to round two.
-    const next = yearPlan("imperial", "2027-01-25", [{ id: "g2", processId: "imperial.grants", status: "preparing", on: "2026-11-14" }]);
+    // A request dated for round two belongs to round two, and not to the Harlington round a fortnight later.
+    const next = yearPlan("imperial", "2027-01-25", [{ id: "g2", processId: "imperial.grants", status: "preparing", on: "2027-02-05" }]);
     expect(state(next, "imperial.grants-round1-2026")).toBe("missed");
     expect(next.items.find((i) => i.keyDate.id === "imperial.grants-round2-2027")).toMatchObject({ state: "tracked", requestId: "g2" });
+    expect(next.items.find((i) => i.keyDate.id === "imperial.harlington-round2-2027")?.requestId).toBeNull();
+  });
+
+  it("credits no fund when an undated grant request could be for several closing in the same round", () => {
+    const plan = yearPlan("imperial", "2027-04-10", [{ id: "g", processId: "imperial.grants", status: "preparing", on: "2027-04-01" }]);
+    for (const id of ["harlington-round3-2027", "trips-round3-2027", "adf-round3-2027"]) {
+      expect(plan.items.find((i) => i.keyDate.id === `imperial.${id}`)).toMatchObject({ state: "upcoming", requestId: null });
+    }
+    const dated = yearPlan("imperial", "2027-04-10", [{ id: "g", processId: "imperial.grants", status: "preparing", on: "2027-05-14" }]);
+    expect(dated.items.find((i) => i.keyDate.id === "imperial.adf-round3-2027")).toMatchObject({ state: "tracked", requestId: "g" });
+    expect(dated.items.find((i) => i.keyDate.id === "imperial.harlington-round3-2027")?.requestId).toBeNull();
+  });
+
+  it("does not credit a request made after a process's last deadline to that deadline", () => {
+    const late = yearPlan("imperial", "2026-11-10", [{ id: "e", processId: "imperial.elections", status: "preparing", on: "2026-11-02" }]);
+    expect(late.items.find((i) => i.keyDate.id === "imperial.autumn-voting-2026")).toMatchObject({ state: "missed", requestId: null });
+    // The last day itself still counts.
+    const onTheDay = yearPlan("imperial", "2026-11-10", [{ id: "e", processId: "imperial.elections", status: "preparing", on: "2026-10-22" }]);
+    expect(onTheDay.items.find((i) => i.keyDate.id === "imperial.autumn-voting-2026")?.requestId).toBe("e");
   });
 
   it("covers an election's nominations and voting with one request", () => {
@@ -191,6 +210,11 @@ describe("handoverMarkdown", () => {
   it("says so when there is nothing open and nothing saved", () => {
     const empty = handoverMarkdown({ societyName: "Chess", todayIso: "2031-01-01", plan: yearPlan("imperial", "2031-01-01", []), openRequests: [], events: [] });
     expect(empty).toContain("Nothing is open.");
+    // Another university gets no Imperial steps or dates.
+    const other = handoverMarkdown({ societyName: "Chess", todayIso: "2027-06-01", plan: yearPlan("exeter", "2027-06-01", []), openRequests: [], events: [] });
+    expect(doc).toContain("The new committee takes office on 1 August.");
+    expect(other).not.toContain("1 August");
+    expect(other).not.toContain("eActivities");
     expect(empty).toContain("No events are saved.");
     expect(empty).toContain("not in Society OS yet");
   });

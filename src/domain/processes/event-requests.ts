@@ -118,7 +118,9 @@ export function requestAfterEvent(
   // An event with no date yet says nothing about when: a date set on the request by hand stays.
   if (neededBy && neededBy !== request.neededBy) patch.neededBy = neededBy;
   const variant = needed?.variant ?? "";
-  if (needed && variant !== request.variant) patch.variant = variant;
+  // The facts cannot tell a Union venue, so that case, picked by hand, stays unless the event needs a longer one.
+  const keepsOwn = request.variant === "union-venue" && (variant === "" || variant === "uk-trip");
+  if (needed && !keepsOwn && variant !== request.variant) patch.variant = variant;
   if (needed && (checklistStatus === "submitted" || checklistStatus === "approved")) {
     patch.status = checklistStatus;
     patch.submittedOn = todayIso;
@@ -131,6 +133,8 @@ const CHECKLIST_FOR: Partial<Record<RequestStatus, ChecklistStatus>> = {
   submitted: "submitted",
   changes_requested: "drafted",
   approved: "approved",
+  // A rejected submission has to be made again, so the plan must not go on showing it as sent.
+  rejected: "todo",
 };
 
 /**

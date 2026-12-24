@@ -47,6 +47,7 @@ export interface YearItem {
 }
 
 export interface YearPlan {
+  universityId: string;
   year: AcademicYear;
   items: YearItem[];
   /** Yearly jobs the Union sets no single date for. */
@@ -56,6 +57,8 @@ export interface YearPlan {
 }
 
 export const YEAR_DUE_SOON_DAYS = 14;
+/** Deadlines of one process this close together are one round of several funds. */
+const SAME_ROUND_DAYS = 30;
 
 /** Jobs every committee has to keep in date that have no single published date. */
 const ANY_TIME: ReadonlyArray<{ processId: string; why: string; validYears: number }> = [
@@ -80,8 +83,9 @@ const best = (all: readonly TrackedSummary[]): TrackedSummary | null => all.find
  * already tracking. Without `tracked` (the public page) a past date is just "passed": only a signed-in
  * society can be told it missed something.
  *
- * A request covers one deadline, not every deadline of its process: the first one that had not closed
- * on the request's date, or the last one of the year. An approved round-one grant leaves round two open.
+ * A request covers one deadline, not every deadline of its process: the one it is dated for, or else the
+ * first that had not closed on its date. One made after the last deadline covers none. An approved
+ * round-one grant leaves round two open.
  */
 export function yearPlan(universityId: string, todayIso: string, tracked?: readonly TrackedSummary[]): YearPlan {
   const year = academicYear(todayIso);
@@ -94,7 +98,12 @@ export function yearPlan(universityId: string, todayIso: string, tracked?: reado
   // Last year's request says nothing about this year's deadlines.
   for (const t of live.filter((r) => r.on >= year.start && r.on <= year.end)) {
     const own = keyDates.filter((k) => k.processId === t.processId);
-    const target = own.find((k) => lastDay(k) >= t.on) ?? own.at(-1);
+    const open = own.filter((k) => lastDay(k) >= t.on);
+    // A request started from a date carries that date. Otherwise it is the next one to close, unless
+    // another fund closes in the same round: then nothing says which it is for, and neither is credited.
+    const next = open[0];
+    const rivals = next ? open.some((k) => coverKey(k) !== coverKey(next) && lastDay(k) <= addDays(lastDay(next), SAME_ROUND_DAYS)) : false;
+    const target = open.find((k) => lastDay(k) === t.on) ?? (rivals ? undefined : next);
     if (target) covering.set(coverKey(target), [...(covering.get(coverKey(target)) ?? []), t]);
   }
   const items = keyDates.map((keyDate): YearItem => {
@@ -119,7 +128,7 @@ export function yearPlan(universityId: string, todayIso: string, tracked?: reado
     const request = best(live.filter((t) => t.processId === processId && t.on >= from && t.on <= year.end));
     return [{ process, why, requestId: request?.id ?? null, done: Boolean(request && DONE.includes(request.status)) }];
   });
-  return { year, items, anyTime, datesMissing: items.length === 0 };
+  return { universityId, year, items, anyTime, datesMissing: items.length === 0 };
 }
 
 /** Pure: the deadline a new request for this date starts with. A day the Union has not confirmed is not handed on to be reminded about. */
