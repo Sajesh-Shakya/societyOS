@@ -6,6 +6,7 @@ import { BRAND, merchConfig } from "../config";
 import { CATALOGUE, SIZES, type Size } from "../domain/catalogue";
 import { computeMargin, estimateStripeFeePence, type MarginSummary, type SupplierQuote } from "../domain/ledger";
 import { checkoutUnitPricePence, clampMoq, formatGbp, moqProgress, nextTier, tierFor, type CampaignTier } from "../domain/pricing";
+import type { DesignConfig } from "../domain/schema";
 import { sizesFor } from "../domain/sizing";
 import { randomSlug } from "../domain/tokens";
 import { db, newId, nowIso, UniqueViolation } from "./db";
@@ -68,6 +69,8 @@ export interface PublicCampaign {
   slug: string; title: string; societyName: string; moq: number; maxUnits: number; closesAt: string; sampleFirst: boolean;
   open: boolean; closedReason: string | null; tiers: CampaignTier[]; units: number; pct: number; remaining: number; reached: boolean;
   currentPricePence: number; nextBreak: CampaignTier | null; sizeTally: Partial<Record<Size, number>>; sizes: Size[];
+  /** Where this design prints each buyer's own name or number (the zone label), or null when it does not. */
+  personalise: { name: string | null; number: string | null };
 }
 
 export function campaignOpenState(c: CampaignRow, units: number, now = Date.now()): { open: boolean; reason: string | null } {
@@ -77,7 +80,17 @@ export function campaignOpenState(c: CampaignRow, units: number, now = Date.now(
   return { open: true, reason: null };
 }
 
-export function toPublicCampaign(c: CampaignRow, orders: OrderRow[], styleId: keyof typeof CATALOGUE): PublicCampaign {
+/** The print zones that take each buyer's own name or number, so the order form asks only for what the design prints. */
+export function personalisedZones(config: DesignConfig): { name: string | null; number: string | null } {
+  const zone = (kind: "name" | "number") => {
+    const d = config.decorations.find((x) => x.personalise === kind);
+    return d ? CATALOGUE[config.styleId].zones.find((z) => z.id === d.zoneId)?.label ?? "Garment" : null;
+  };
+  return { name: zone("name"), number: zone("number") };
+}
+
+export function toPublicCampaign(c: CampaignRow, orders: OrderRow[], config: DesignConfig): PublicCampaign {
+  const styleId = config.styleId;
   const units = orders.reduce((n, o) => n + o.qty, 0);
   const progress = moqProgress(units, c.moq);
   const state = campaignOpenState(c, units);
@@ -88,7 +101,7 @@ export function toPublicCampaign(c: CampaignRow, orders: OrderRow[], styleId: ke
     sampleFirst: c.sample_first, open: state.open, closedReason: state.reason, tiers: c.price_tiers, units,
     pct: progress.pct, remaining: progress.remaining, reached: progress.reached,
     currentPricePence: tierFor(c.price_tiers, units + 1).unitPricePence, nextBreak: nextTier(c.price_tiers, units),
-    sizeTally, sizes: sizesFor(CATALOGUE[styleId]),
+    sizeTally, sizes: sizesFor(CATALOGUE[styleId]), personalise: personalisedZones(config),
   };
 }
 
@@ -97,8 +110,8 @@ export const orderSchema = z.object({
   buyerEmail: z.string().trim().toLowerCase().email("Enter a valid email").max(120),
   size: z.enum(SIZES),
   qty: z.number().int().min(1).max(5),
-  sleeveInitials: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{0,3}$/, "Up to 3 letters or digits").default(""),
-  backName: z.string().trim().toUpperCase().regex(/^[A-Z0-9 .'-]{0,14}$/, "Up to 14 letters, digits or spaces").default(""),
+  sleeveInitials: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{0,4}$/, "Up to 4 letters or digits").default(""),
+  backName: z.string().trim().toUpperCase().regex(/^[\p{L}\p{M}\p{N} .'-]{0,14}$/u, "Up to 14 letters, digits or spaces").default(""),
 });
 
 /** How long an unpaid checkout holds its units. Stripe sessions expire at the same time (Stripe's minimum is 30 minutes). */
@@ -113,6 +126,12 @@ export async function placeOrder(slug: string, raw: unknown): Promise<{ url: str
   const style = loaded ? CATALOGUE[loaded.config.styleId] : null;
   if (!style) throw new CampaignError("Group buy design is unavailable");
   if (!sizesFor(style).includes(input.size)) throw new CampaignError("That size is not available for this style");
+  // Personalisation is taken only for what this design prints per person, and is then required.
+  const asks = personalisedZones(loaded!.config);
+  const backName = asks.name ? input.backName : "";
+  const number = asks.number ? input.sleeveInitials : "";
+  if (asks.name && !backName) throw new CampaignError("Enter the name to print on your garment");
+  if (asks.number && !number) throw new CampaignError("Enter the number to print on your garment");
   const paid = await paidOrders(campaign.id);
   const units = paid.reduce((n, o) => n + o.qty, 0);
   const state = campaignOpenState(campaign, units);
@@ -127,14 +146,26 @@ export async function placeOrder(slug: string, raw: unknown): Promise<{ url: str
   const unit = checkoutUnitPricePence(campaign.price_tiers, units, input.qty);
   const order: OrderRow = {
     id: newId(), campaign_id: campaign.id, ref: `MS-${randomSlug(4).toUpperCase()}`, buyer_name: input.buyerName, buyer_email: input.buyerEmail,
-    size: input.size, qty: input.qty, sleeve_initials: input.sleeveInitials, back_name: input.backName,
+    size: input.size, qty: input.qty, sleeve_initials: number, back_name: backName,
     unit_price_pence: unit, total_pence: unit * input.qty, status: "pending", payment_provider: null, payment_ref: null, paid_at: null, created_at: nowIso(),
   };
   await db().insert("merch_orders", order);
+  // Two buyers can pass the check above at the same moment. Re-count with this order in place and let the later one give way.
+  const active = (await db().find("merch_orders", { campaign_id: campaign.id })).filter((o) => o.status === "paid" || (o.status === "pending" && new Date(o.created_at).getTime() > since));
+  const at = (o: OrderRow) => new Date(o.created_at).getTime(); // the database may return a different timestamp format
+  const ahead = active.filter((o) => o.status === "paid" || at(o) < at(order) || (at(o) === at(order) && o.id <= order.id)).reduce((n, o) => n + o.qty, 0);
+  if (ahead > campaign.max_units) {
+    await db().update("merch_orders", { id: order.id, status: "pending" }, { status: "cancelled" });
+    throw new CampaignError("The last pieces were just taken by another buyer. Try a smaller quantity");
+  }
   const payments = adapters().payments();
   const session = await payments.createCheckout({
     orderId: order.id, campaignSlug: campaign.slug, description: `${campaign.title} (${input.size})`,
     unitAmountPence: unit, quantity: input.qty, buyerEmail: input.buyerEmail, holdMinutes: CHECKOUT_HOLD_MINUTES,
+  }).catch(async (e) => {
+    // No checkout was created, so the order must not keep holding its units.
+    await db().update("merch_orders", { id: order.id, status: "pending" }, { status: "cancelled" });
+    throw e;
   });
   await db().update("merch_orders", { id: order.id }, { payment_provider: payments.mode, payment_ref: session.ref });
   return { url: session.url, orderId: order.id };

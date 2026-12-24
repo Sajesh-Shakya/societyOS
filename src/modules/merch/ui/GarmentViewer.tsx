@@ -52,33 +52,48 @@ export function GarmentViewer({ config, artwork, view, onView, activeZone, class
     setGpu(ok);
     setMode(ok ? "3d" : "2d");
   }, []);
+  const [assetError, setAssetError] = useState(false);
+  const [recentre, setRecentre] = useState(0);
   const fail = () => {
     setGpu(false);
     setMode("2d");
+  };
+  // A model file that failed to load is not a missing GPU: fall back to the flat and let 3D be tried again.
+  const assetFail = () => {
+    setAssetError(true);
+    setMode("2d");
+  };
+  const show = (m: "3d" | "2d") => {
+    if (m === "3d" && assetError) {
+      void import("./Garment3D").then((g) => { g.clearGarmentAssets(); setAssetError(false); setMode("3d"); });
+      return;
+    }
+    setMode(m);
   };
   return (
     <div className={cx("flex flex-col", className)}>
       <div className="relative min-h-0 flex-1 overflow-hidden rounded-[4px] border border-line bg-gradient-to-b from-white to-wash" data-viewer-mode={mode}>
         {mode === "3d" ? (
-          <Boundary onError={fail}>
-            <Garment3D config={config} view={view} artwork={artwork} onLost={fail} drag={drag} />
+          <Boundary onError={assetFail}>
+            <Garment3D config={config} view={view} artwork={artwork} onLost={fail} drag={drag} recentre={recentre} />
           </Boundary>
         ) : (
           <FlatSvg config={config} view={flatViewFor(view)} artwork={artwork} activeZone={activeZone} drag={drag} className="h-full w-full p-3" />
         )}
         <div className="absolute right-2 top-2 flex rounded-[3px] border border-line bg-card p-0.5 text-xs font-semibold shadow-sm">
           {(["3d", "2d"] as const).map((m) => (
-            <button key={m} type="button" disabled={m === "3d" && gpu === false} aria-pressed={mode === m} onClick={() => setMode(m)}
+            <button key={m} type="button" disabled={m === "3d" && gpu === false} aria-pressed={mode === m} onClick={() => show(m)}
               className={cx("min-h-[36px] rounded-[3px] px-3 disabled:opacity-40", mode === m ? "bg-accent text-white" : "text-ink")}>
               {m === "3d" ? "3D" : "2D flat"}
             </button>
           ))}
         </div>
         {gpu === false && <p className="absolute bottom-2 left-2 rounded-[3px] bg-card/90 px-2 py-1 text-[11px] text-mute">3D is unavailable on this device, showing the 2D flat.</p>}
+        {gpu !== false && assetError && mode === "2d" && <p role="status" className="absolute bottom-2 left-2 rounded-[3px] bg-card/90 px-2 py-1 text-[11px] text-mute">The 3D model did not load, showing the 2D flat. Press 3D to try again.</p>}
       </div>
       <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Camera view">
         {VIEWS.filter((v) => config.styleId !== "beanie" || v.id === "front" || v.id === "back").map((v) => (
-          <button key={v.id} type="button" role="tab" aria-selected={view === v.id} onClick={() => onView(v.id)}
+          <button key={v.id} type="button" role="tab" aria-selected={view === v.id} onClick={() => { onView(v.id); setRecentre((n) => n + 1); }}
             className={cx("min-h-[40px] shrink-0 rounded-full border px-3.5 text-xs font-semibold", view === v.id ? "border-accent bg-accent text-white" : "border-line bg-card text-ink hover:bg-wash")}>
             {v.label}
           </button>

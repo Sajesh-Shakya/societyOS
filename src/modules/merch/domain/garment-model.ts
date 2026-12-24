@@ -38,7 +38,7 @@ export const PIPING_MM = 7;
 
 /** Print zones as the 3D decals name them. */
 export const DECAL_ZONE: Partial<Record<ZoneId, "front_chest" | "back_full" | "left_sleeve" | "right_sleeve" | "collar">> = {
-  "left-chest": "front_chest", "centre-chest": "front_chest", "full-back": "back_full", "left-sleeve": "left_sleeve", "right-sleeve": "right_sleeve", "hood-collar": "collar",
+  "left-chest": "front_chest", "right-chest": "front_chest", "centre-chest": "front_chest", "full-back": "back_full", "left-sleeve": "left_sleeve", "right-sleeve": "right_sleeve", "hood-collar": "collar",
 };
 
 export interface StripesConfig {

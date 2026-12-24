@@ -56,9 +56,9 @@ describe("pricing tiers and MOQ", () => {
     const plain = suggestCampaignTiers(cfg);
     expect(plain[0].unitPricePence).toBeGreaterThan(plain[2].unitPricePence);
     expect(plain.every((t) => t.unitPricePence % 50 === 0)).toBe(true);
-    const decorated = suggestCampaignTiers({ ...cfg, decorations: [{ id: "a", zoneId: "full-back", kind: "text", method: "chenille-patch", text: "ICHC", font: "block", colour: "#FFFFFF", widthMm: 300, heightMm: 300, offsetXMm: 0, offsetYMm: 0, personalise: "none" }] });
+    const decorated = suggestCampaignTiers({ ...cfg, decorations: [{ id: "a", zoneId: "full-back", kind: "text", method: "embroidery", text: "ICHC", font: "block", colour: "#FFFFFF", widthMm: 300, heightMm: 300, offsetXMm: 0, offsetYMm: 0, rotationDeg: 0, personalise: "none" }] });
     expect(decorated[0].unitPricePence).toBeGreaterThan(plain[0].unitPricePence);
-    expect(decorationUnitCostPence({ method: "flat-embroidery", widthMm: 100, heightMm: 100 }, 20)).toBe(90 + 110 + 75);
+    expect(decorationUnitCostPence({ method: "embroidery", widthMm: 100, heightMm: 100 }, 20)).toBe(90 + 110 + 75);
   });
   it("formats pence", () => {
     expect(formatGbp(123456)).toBe("£1,234.56");
@@ -117,7 +117,7 @@ describe("design schema", () => {
   it("migrates a v1 config", () => {
     const v1 = { styleId: "hoodie", name: "Old hoodie", panelColors: { body: "#13294b" }, gsm: 450, composition: "100% cotton brushed fleece" };
     const cfg = parseDesignConfig(v1);
-    expect(cfg.schemaVersion).toBe(3);
+    expect(cfg.schemaVersion).toBe(4);
     expect(cfg.colours.body).toBe("#13294B");
     expect(cfg.fabric.gsm).toBe(450);
   });
@@ -127,12 +127,15 @@ describe("design schema", () => {
     expect(bad({ colours: { body: "red" } })).toThrow(DesignConfigError);
     expect(bad({ colours: { hood: "#000000" } })).toThrow(DesignConfigError);
     expect(bad({ fabric: { gsm: 999, composition: "x" } })).toThrow(DesignConfigError);
-    const deco = { id: "a", zoneId: "beanie-cuff", kind: "text", method: "flat-embroidery", text: "ICU", widthMm: 80, heightMm: 40 };
+    const deco = { id: "a", zoneId: "beanie-cuff", kind: "text", method: "embroidery", text: "ICU", widthMm: 80, heightMm: 40 };
     expect(parseDesignConfig({ ...base, decorations: [deco] }).decorations).toHaveLength(1);
     expect(bad({ decorations: [{ ...deco, zoneId: "full-back" }] })).toThrow(DesignConfigError);
     expect(bad({ decorations: [{ ...deco, widthMm: 200 }] })).toThrow(DesignConfigError);
     expect(bad({ decorations: [{ ...deco, kind: "logo", text: undefined }] })).toThrow(DesignConfigError);
-    expect(bad({ decorations: [deco, { ...deco, id: "b" }] })).toThrow(DesignConfigError);
+    const two = parseDesignConfig({ ...base, decorations: [deco, { ...deco, id: "b", rotationDeg: 10 }] }).decorations;
+    expect(two.map((d) => d.rotationDeg)).toEqual([0, 10]);
+    expect(bad({ decorations: [deco, deco] })).toThrow(DesignConfigError);
+    expect(bad({ decorations: [{ ...deco, rotationDeg: 181 }] })).toThrow(DesignConfigError);
     expect(bad({ schemaVersion: 99 })).toThrow(DesignConfigError);
   });
 });
@@ -224,24 +227,79 @@ describe("kit designer: layouts, placement and team sheet", () => {
   it("upgrades v2 designs and rejects unknown layouts", () => {
     const v2 = { schemaVersion: 2, styleId: "retro-quarter-zip", variantId: null, name: "Old", colours: { yoke: "#046A38" }, fabric: { gsm: 320, composition: "x" }, trims: {}, decorations: [], sizeChart: {} };
     const cfg = parseDesignConfig(v2);
-    expect(cfg).toMatchObject({ schemaVersion: 3, layoutId: "yoke", roster: [] });
+    expect(cfg).toMatchObject({ schemaVersion: 4, layoutId: "yoke", roster: [] });
     expect(() => parseDesignConfig({ ...cfg, layoutId: "nope" })).toThrow(DesignConfigError);
     expect(() => parseDesignConfig({ ...defaultDesignConfig("jacket"), layoutId: "hoops" })).toThrow(DesignConfigError);
     expect(parseDesignConfig({ ...defaultDesignConfig("hoodie"), layoutId: "hoops", colours: { stripe: "#c8102e", yoke: "#FFFFFF" } }).colours.stripe).toBe("#C8102E");
+  });
+  it("loads designs saved with the old seven methods as printed or embroidered", () => {
+    const old = { ...defaultDesignConfig("hoodie"), schemaVersion: 3, decorations: [
+      { id: "a", zoneId: "left-chest", kind: "text", method: "chenille-patch", text: "A", widthMm: 80, heightMm: 40 },
+      { id: "b", zoneId: "full-back", kind: "text", method: "dtf", text: "B", widthMm: 200, heightMm: 60 },
+    ] };
+    expect(parseDesignConfig(old).decorations.map((d) => d.method)).toEqual(["embroidery", "print"]);
+  });
+  it("every preset is a valid design on every style", async () => {
+    const { STYLES } = await import("./catalogue");
+    const { presetsFor, presetDecorations } = await import("./presets");
+    for (const style of STYLES) {
+      for (const preset of presetsFor(style)) {
+        const decorations = presetDecorations(style, preset, "3f2b8c1e-0d4a-4b6f-9a57-2c1d0e9f8a7b", () => "#FFFFFF");
+        expect(decorations.length, `${style.id} ${preset.id}`).toBeGreaterThan(0);
+        expect(() => parseDesignConfig({ ...defaultDesignConfig(style.id), decorations }), `${style.id} ${preset.id}`).not.toThrow();
+      }
+    }
+  });
+  it("takes artwork larger than the standard print area, up to the panel", async () => {
+    const { CATALOGUE } = await import("./catalogue");
+    const { zoneMaxSize } = await import("./schema");
+    const chest = CATALOGUE.hoodie.zones.find((z) => z.id === "left-chest")!;
+    const max = zoneMaxSize(chest);
+    expect(max.widthMm).toBeGreaterThan(chest.maxWidthMm);
+    const deco = { id: "a", zoneId: "left-chest", kind: "text", method: "print", text: "ICU", widthMm: max.widthMm, heightMm: max.heightMm, offsetXMm: (chest.roam.right - chest.roam.left) / 2, offsetYMm: (chest.roam.down - chest.roam.up) / 2 };
+    expect(parseDesignConfig({ ...defaultDesignConfig("hoodie"), decorations: [deco] }).decorations).toHaveLength(1);
+    expect(() => parseDesignConfig({ ...defaultDesignConfig("hoodie"), decorations: [{ ...deco, widthMm: max.widthMm + 1 }] })).toThrow(DesignConfigError);
+    expect(CATALOGUE.hoodie.zones.some((z) => z.id === "right-chest")).toBe(true);
+  });
+  it("keeps turned artwork on its panel and the jacket chest clear of the zip", async () => {
+    const { CATALOGUE } = await import("./catalogue");
+    const { clampOffset, fitToZone, rotatedExtent, zoneMaxSize } = await import("./schema");
+    const cuff = CATALOGUE.beanie.zones[0], max = zoneMaxSize(cuff);
+    const word = { id: "a", zoneId: "beanie-cuff", kind: "text", method: "embroidery", text: "ICU", widthMm: 100, heightMm: 28, rotationDeg: 90 };
+    expect(() => parseDesignConfig({ ...defaultDesignConfig("beanie"), decorations: [word] })).toThrow(DesignConfigError);
+    const fitted = fitToZone(cuff, word);
+    expect(rotatedExtent(fitted).heightMm).toBeLessThanOrEqual(max.heightMm);
+    expect(parseDesignConfig({ ...defaultDesignConfig("beanie"), decorations: [fitted] }).decorations).toHaveLength(1);
+    const thin = fitToZone(cuff, { ...word, widthMm: 180, heightMm: 10, rotationDeg: 45 });
+    expect(parseDesignConfig({ ...defaultDesignConfig("beanie"), decorations: [thin] }).decorations).toHaveLength(1);
+    // A tall turned box has less room sideways... and more room is needed vertically: the clamp follows the turned box.
+    const back = CATALOGUE.hoodie.zones.find((z) => z.id === "full-back")!;
+    const flat = clampOffset(back, { widthMm: 300, heightMm: 60 }, 999, 0).x, turned = clampOffset(back, { widthMm: 300, heightMm: 60, rotationDeg: 90 }, 999, 0).x;
+    expect(turned - flat).toBe(120);
+    const jacketChest = CATALOGUE.jacket.zones.find((z) => z.id === "left-chest")!;
+    // Wearer's left chest is centred 95 mm from centre front; moved as far towards the zip as allowed, a 100 mm logo stops 10 mm short.
+    expect(95 + clampOffset(jacketChest, { widthMm: 100, heightMm: 100 }, -999, 0).x - 50).toBe(10);
   });
   it("keeps moved artwork inside its zone", async () => {
     const { CATALOGUE } = await import("./catalogue");
     const { clampOffset } = await import("./schema");
     const { decorationRect } = await import("./flats");
     const chest = CATALOGUE.hoodie.zones.find((z) => z.id === "centre-chest")!;
-    expect(clampOffset(chest, { widthMm: 200, heightMm: 100 }, 999, -50)).toEqual({ x: 40, y: 0 });
-    expect(clampOffset(chest, { widthMm: 200, heightMm: 100 }, -999, 999)).toEqual({ x: -40, y: 100 });
+    const size = { widthMm: 200, heightMm: 100 };
+    const mx = (chest.maxWidthMm - 200) / 2, free = chest.maxHeightMm - 100;
+    expect(clampOffset(chest, size, 999, -999)).toEqual({ x: mx + chest.roam.right, y: -chest.roam.up });
+    expect(clampOffset(chest, size, -999, 999)).toEqual({ x: -mx - chest.roam.left, y: free + chest.roam.down });
+    const collar = CATALOGUE.hoodie.zones.find((z) => z.id === "hood-collar")!;
+    expect(clampOffset(collar, { widthMm: collar.maxWidthMm, heightMm: collar.maxHeightMm }, 999, 999)).toEqual({ x: collar.roam.right, y: collar.roam.down });
+    const { decorationCentre, offsetForCentre } = await import("./schema");
+    const c = decorationCentre(chest, { ...size, offsetXMm: 30, offsetYMm: 20 });
+    expect(offsetForCentre(chest, size, c.x, c.y)).toEqual({ x: 30, y: 20 });
     const fz = buildFlat(CATALOGUE.hoodie, null, "front").zones.find((z) => z.zone.id === "centre-chest")!;
     const base = decorationRect(fz, { widthMm: 200, heightMm: 100 });
     expect(decorationRect(fz, { widthMm: 200, heightMm: 100, offsetXMm: 30, offsetYMm: 20 })).toMatchObject({ x: base.x + 30, y: base.y + 20 });
-    const deco = { id: "a", zoneId: "centre-chest", kind: "text", method: "screen-print", text: "ICU", widthMm: 200, heightMm: 100 };
-    expect(parseDesignConfig({ ...defaultDesignConfig("hoodie"), decorations: [{ ...deco, offsetXMm: 40, offsetYMm: 100 }] }).decorations[0].offsetXMm).toBe(40);
-    expect(() => parseDesignConfig({ ...defaultDesignConfig("hoodie"), decorations: [{ ...deco, offsetXMm: 41 }] })).toThrow(DesignConfigError);
+    const deco = { id: "a", zoneId: "centre-chest", kind: "text", method: "print", text: "ICU", widthMm: 200, heightMm: 100 };
+    expect(parseDesignConfig({ ...defaultDesignConfig("hoodie"), decorations: [{ ...deco, offsetXMm: mx + chest.roam.right, offsetYMm: 100 }] }).decorations[0].offsetXMm).toBe(mx + chest.roam.right);
+    expect(() => parseDesignConfig({ ...defaultDesignConfig("hoodie"), decorations: [{ ...deco, offsetXMm: mx + chest.roam.right + 1 }] })).toThrow(DesignConfigError);
   });
   it("parses a team sheet and personalises the design per person", async () => {
     const { parseRoster } = await import("./roster");
@@ -258,7 +316,7 @@ describe("kit designer: layouts, placement and team sheet", () => {
       expect(parseRoster(sheet)).toMatchObject({ rows: [], error: expect.any(String) });
     }
     expect(parseRoster("Full Name,Quantity (pcs)\nAlex,3", true)).toMatchObject({ rows: [], error: expect.any(String) });
-    const deco = { id: "a", zoneId: "full-back", kind: "text", method: "screen-print", text: "SURNAME", widthMm: 250, heightMm: 60, personalise: "name" };
+    const deco = { id: "a", zoneId: "full-back", kind: "text", method: "print", text: "SURNAME", widthMm: 250, heightMm: 60, personalise: "name" };
     const cfg = parseDesignConfig({ ...defaultDesignConfig("hoodie"), decorations: [deco], roster: rows });
     expect(rosterUnits(cfg)).toBe(3);
     const { rosterGaps } = await import("./schema");
@@ -266,7 +324,7 @@ describe("kit designer: layouts, placement and team sheet", () => {
     expect(rosterGaps({ ...cfg, roster: [...cfg.roster, { name: "", number: "5", size: "S", qty: 1 }] })).toBe(1);
     expect(personalisedConfig(cfg, cfg.roster[1]).decorations[0].text).toBe("Patel");
     expect(personalisedConfig(cfg, null).decorations[0].text).toBe("SURNAME");
-    expect(decorationUnitCostPence({ method: "dtf", widthMm: 100, heightMm: 100, personalise: "name" }, 20) - decorationUnitCostPence({ method: "dtf", widthMm: 100, heightMm: 100 }, 20)).toBe(120);
+    expect(decorationUnitCostPence({ method: "print", widthMm: 100, heightMm: 100, personalise: "name" }, 20) - decorationUnitCostPence({ method: "print", widthMm: 100, heightMm: 100 }, 20)).toBe(120);
     expect(() => parseDesignConfig({ ...defaultDesignConfig("beanie"), roster: [{ name: "A", size: "XL" }] })).toThrow(DesignConfigError);
   });
   it("gives every stock colour a unique code", async () => {

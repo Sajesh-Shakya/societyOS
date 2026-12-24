@@ -12,7 +12,7 @@ export type StyleId = (typeof STYLE_IDS)[number];
 export const PANEL_IDS = ["body", "sleeves", "yoke", "collar", "hood", "rib", "piping", "zip", "drawcord", "pocket", "cuff", "stripe", "stripe2", "side"] as const;
 export type PanelId = (typeof PANEL_IDS)[number];
 
-export const ZONE_IDS = ["left-chest", "centre-chest", "full-back", "left-sleeve", "right-sleeve", "hood-collar", "beanie-cuff"] as const;
+export const ZONE_IDS = ["left-chest", "right-chest", "centre-chest", "full-back", "left-sleeve", "right-sleeve", "hood-collar", "beanie-cuff"] as const;
 export type ZoneId = (typeof ZONE_IDS)[number];
 
 export type ViewId = "front" | "back" | "left" | "right" | "collar";
@@ -32,7 +32,10 @@ export interface PlacementZone {
   maxHeightMm: number;
   /** Human placement instruction printed on the tech pack. */
   placement: string;
+  /** How far artwork may leave the standard print area and still sit on the same panel, mm as viewed. */
+  roam: Roam;
 }
+export interface Roam { left: number; right: number; up: number; down: number }
 
 export interface PriceTier {
   minQty: number;
@@ -101,12 +104,25 @@ export interface GarmentStyle {
   measures: MeasurePoint[];
 }
 
+const NO_ROAM: Roam = { left: 0, right: 0, up: 0, down: 0 };
+/** Kept clear of the neck, side seams, hem and front pocket, so moved artwork stays on printable fabric. */
+const ROAM: Partial<Record<ZoneId, Roam>> = {
+  "left-chest": { left: 245, right: 55, up: 50, down: 180 },
+  "right-chest": { left: 55, right: 245, up: 50, down: 180 },
+  "centre-chest": { left: 60, right: 60, up: 100, down: 30 },
+  "full-back": { left: 50, right: 50, up: 30, down: 120 },
+  "left-sleeve": { left: 10, right: 10, up: 60, down: 120 },
+  "right-sleeve": { left: 10, right: 10, up: 60, down: 120 },
+  "hood-collar": { left: 20, right: 20, up: 8, down: 8 },
+  "beanie-cuff": { left: 40, right: 40, up: 8, down: 8 },
+};
 const zone = (id: ZoneId, label: string, view: ViewId, w: number, h: number, placement: string): PlacementZone => ({
-  id, label, view, maxWidthMm: w, maxHeightMm: h, placement,
+  id, label, view, maxWidthMm: w, maxHeightMm: h, placement, roam: ROAM[id] ?? NO_ROAM,
 });
 
 const TOP_ZONES = (hoodLabel: string, hoodW = 120, hoodH = 60): PlacementZone[] => [
   zone("left-chest", "Left chest", "front", 100, 100, "Wearer's left chest, centre 190 mm below HPS and 95 mm from centre front"),
+  zone("right-chest", "Right chest", "front", 100, 100, "Wearer's right chest, centre 190 mm below HPS and 95 mm from centre front"),
   zone("centre-chest", "Centre chest", "front", 280, 200, "Centred on centre front, top edge 110 mm below front neck seam"),
   zone("full-back", "Full back", "back", 320, 380, "Centred on centre back, top edge 90 mm below back neck seam"),
   zone("left-sleeve", "Left sleeve", "left", 90, 300, "Wearer's left sleeve, centred on the outer arm, top edge 120 mm below shoulder seam"),
@@ -152,7 +168,8 @@ export const CATALOGUE: Record<StyleId, GarmentStyle> = {
     gsmOptions: [180, 240, 320, 420],
     defaultGsm: 320,
     compositions: ["80% wool / 20% polyamide melton body, PU sleeves", "100% polyester satin, quilted lining", "100% nylon taslan, mesh lining"],
-    zones: TOP_ZONES("Collar / back neck", 100, 50),
+    // A full-length opening splits the front: a chest logo stays on its own half, 10 mm clear of the closure.
+    zones: TOP_ZONES("Collar / back neck", 100, 50).map((z) => (z.id === "left-chest" ? { ...z, roam: { ...z.roam, left: 35 } } : z.id === "right-chest" ? { ...z, roam: { ...z.roam, right: 35 } } : z)),
     moq: { min: 20, default: 25, max: 50 },
     priceTiers: tiers([[20, 1650, 4200], [30, 1500, 3900], [50, 1350, 3600]]),
     glb: { url: null, note: GLB_NOTE },
@@ -248,7 +265,7 @@ export const CATALOGUE: Record<StyleId, GarmentStyle> = {
     gsmOptions: [160, 180, 220, 260],
     defaultGsm: 220,
     compositions: ["100% ringspun combed cotton single jersey", "100% organic cotton single jersey", "60% cotton / 40% polyester jersey"],
-    zones: TOP_ZONES("Back neck", 80, 40).map((z) => (z.id.endsWith("sleeve") ? { ...z, maxHeightMm: 90, placement: z.placement.replace("top edge 120 mm below shoulder seam", "bottom edge 25 mm above sleeve hem") } : z)),
+    zones: TOP_ZONES("Back neck", 80, 40).map((z) => (z.id.endsWith("sleeve") ? { ...z, maxHeightMm: 90, roam: { left: 10, right: 10, up: 30, down: 0 }, placement: z.placement.replace("top edge 120 mm below shoulder seam", "bottom edge 25 mm above sleeve hem") } : z)),
     moq: { min: 20, default: 30, max: 50 },
     priceTiers: tiers([[20, 420, 1600], [30, 380, 1500], [50, 340, 1400]]),
     glb: { url: null, note: GLB_NOTE },

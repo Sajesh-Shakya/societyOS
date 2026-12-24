@@ -6,22 +6,31 @@
  * projects logos and text as decals onto the mesh their print zone belongs to.
  * Model space: +z is the front, +x is the wearer's left, the high point shoulder is y = 0.5 and the hem y = -0.5.
  */
-import { ContactShadows, Decal, Environment, OrbitControls, useGLTF, useTexture } from "@react-three/drei";
+import { ContactShadows, Decal, Environment, OrbitControls, useEnvironment, useGLTF, useTexture } from "@react-three/drei";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { easing } from "maath";
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { CATALOGUE, resolveShape, type PlacementZone, type ViewId, type ZoneId } from "../domain/catalogue";
-import { MESH_PANEL, PIPING_MM, YOKE_MM, garmentState, modelFor, type GarmentState, type MeshName } from "../domain/garment-model";
-import { clampOffset, topAligned, type Decoration, type DesignConfig } from "../domain/schema";
-import { decorationTexture } from "./decoration-texture";
+import { MESH_PANEL, MODEL_URL, PIPING_MM, YOKE_MM, garmentState, modelFor, type GarmentState, type MeshName } from "../domain/garment-model";
+import { decorationCentre, offsetForCentre, topAligned, type Decoration, type DesignConfig } from "../domain/schema";
+import { STITCHED, decorationExtentMm, decorationTexture, decorationTextureKey } from "./decoration-texture";
+import { DecoHandles, cornerOffsetsMm } from "./DecoHandles";
 import type { ArtworkSources, DragTarget } from "./shared";
 
 /** Every model is shown at this scale, so switching garments never changes the framing. */
 const FIT = 0.8;
 const LIFT = 0.03;
 const TEX = 1024;
-const RAISED = new Set(["3d-puff", "puff-print", "chenille-patch"]);
+
+const ENV_URL = "/textures/studio_small_03_1k.hdr";
+const GRAIN_URL = "/textures/cotton_normal.jpg";
+/** Forgets failed (and loaded) model files, so the next 3D attempt fetches them again. */
+export function clearGarmentAssets() {
+  Object.values(MODEL_URL).forEach((url) => useGLTF.clear(url));
+  useTexture.clear(GRAIN_URL);
+  useEnvironment.clear({ files: ENV_URL });
+}
 
 type Preset = { position: [number, number, number]; target: [number, number, number] };
 /**
@@ -29,31 +38,44 @@ type Preset = { position: [number, number, number]; target: [number, number, num
  * and the collar preset looks at the back of the neck, where the hood/collar print zone is.
  */
 export const VIEW_PRESETS: Record<ViewId, Preset> = {
-  front: { position: [0, 0.1, 2.2], target: [0, 0.05, 0] },
-  back: { position: [0, 0.1, -2.2], target: [0, 0.05, 0] },
-  left: { position: [2.0, 0.1, 0.4], target: [0.3, 0.05, 0] },
-  right: { position: [-2.0, 0.1, 0.4], target: [-0.3, 0.05, 0] },
+  front: { position: [0, 0.1, 1.8], target: [0, 0.05, 0] },
+  back: { position: [0, 0.1, -1.8], target: [0, 0.05, 0] },
+  left: { position: [1.7, 0.1, 0.35], target: [0.3, 0.05, 0] },
+  right: { position: [-1.7, 0.1, 0.35], target: [-0.3, 0.05, 0] },
   collar: { position: [0, 0.65, -1.1], target: [0, 0.45, 0] },
 };
 
 /** Orbit camera that eases to the chosen view over about half a second, on an arc around the garment. */
-export function CameraRig({ view, presets = VIEW_PRESETS, placing = false }: { view: ViewId; presets?: Record<ViewId, Preset>; placing?: boolean }) {
+export function CameraRig({ view, presets = VIEW_PRESETS, placing = false, recentre = 0 }: { view: ViewId; presets?: Record<ViewId, Preset>; placing?: boolean; /** Bumped when a view button is pressed, so pressing the current view returns to it. */ recentre?: number }) {
   const invalidate = useThree((s) => s.invalidate);
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
   const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null);
   const goal = useRef<{ orbit: THREE.Spherical; target: THREE.Vector3; snap: boolean } | null>(null);
   const first = useRef(true);
-  useEffect(() => {
+  const orbited = useRef(false);
+  const aspectRef = useRef(aspect);
+  aspectRef.current = aspect;
+  const frame = useCallback(() => {
+    const aspect = aspectRef.current;
     const p = presets[view];
     // Pull back on portrait canvases so the sleeves stay in frame on phones.
-    const k = view === "front" || view === "back" ? Math.max(1, 1.15 / aspect) : 1;
+    const k = view === "front" || view === "back" ? Math.max(1, 0.95 / aspect) : 1;
     const target = new THREE.Vector3(...p.target);
     const orbit = new THREE.Spherical().setFromVector3(new THREE.Vector3(...p.position).sub(target));
     orbit.radius *= k;
     goal.current = { orbit, target, snap: first.current };
     first.current = false;
+    orbited.current = false;
     invalidate();
-  }, [view, presets, aspect, invalidate]);
+  }, [view, presets, invalidate]);
+  useEffect(() => frame(), [frame, recentre]);
+  // A resize refits the preset only while the user has not orbited away from it.
+  const fitted = useRef(aspect);
+  useEffect(() => {
+    if (fitted.current === aspect) return;
+    fitted.current = aspect;
+    if (!orbited.current) frame();
+  }, [aspect, frame]);
   const dom = useThree((s) => s.gl.domElement);
   // OrbitControls turns touch scrolling off on the element it listens to; keep vertical page scroll on phones.
   useEffect(() => {
@@ -80,14 +102,14 @@ export function CameraRig({ view, presets = VIEW_PRESETS, placing = false }: { v
     c.update();
     st.invalidate();
   });
-  return <OrbitControls ref={controls} makeDefault enablePan={false} minDistance={0.8} maxDistance={3.6} minPolarAngle={0.5} maxPolarAngle={2.1} onStart={() => { goal.current = null; }} />;
+  return <OrbitControls ref={controls} makeDefault enablePan={false} minDistance={0.8} maxDistance={3.6} minPolarAngle={0.5} maxPolarAngle={2.1} onStart={() => { goal.current = null; orbited.current = true; }} />;
 }
 
 /** Soft studio wrap light, one overhead key with soft shadows, and a contact shadow under the garment. */
 export function StudioLighting({ floorY = -0.5 * FIT + LIFT - 0.03 }: { floorY?: number }) {
   return (
     <>
-      <Environment files="/textures/studio_small_03_1k.hdr" environmentIntensity={0.22} environmentRotation={[0, Math.PI / 2, 0]} />
+      <Environment files={ENV_URL} environmentIntensity={0.22} environmentRotation={[0, Math.PI / 2, 0]} />
       <directionalLight position={[0.8, 3, 1.8]} intensity={0.75} castShadow shadow-mapSize={[1024, 1024]} shadow-radius={6} shadow-bias={-0.0005} shadow-normalBias={0.03}>
         <orthographicCamera attach="shadow-camera" args={[-1, 1, 1, -1, 0.1, 8]} />
       </directionalLight>
@@ -138,6 +160,7 @@ function zoneFrame(zone: PlacementZone, geos: Partial<Record<MeshName, THREE.Buf
   const { k, kx } = m;
   const h = zone.maxHeightMm * k;
   const id: ZoneId = zone.id;
+  if (id === "right-chest") return { mesh: "body", facing: "front", a: -Math.min(95 * kx, m.bodyHalf * 0.5), top: 0.5 - 190 * k + h / 2, zc: 0 };
   if (id === "left-chest") return { mesh: "body", facing: "front", a: Math.min(95 * kx, m.bodyHalf * 0.5), top: 0.5 - 190 * k + h / 2, zc: 0 };
   if (id === "centre-chest") return { mesh: "body", facing: "front", a: 0, top: 0.5 - 190 * k, zc: 0 };
   if (id === "full-back") return { mesh: "body", facing: "back", a: 0, top: 0.5 - 110 * k, zc: 0 };
@@ -181,19 +204,32 @@ function depthFor(f: Frame): number {
 
 function PrintDecal({ d, src, frame, zone, geo, k, kx }: { d: Decoration; src?: string; frame: Frame; zone: PlacementZone; geo: THREE.BufferGeometry; k: number; kx: number }) {
   const invalidate = useThree((s) => s.invalidate);
-  const tex = useMemo(() => decorationTexture(d, src, invalidate, true), [d, src, invalidate]);
+  // Keyed on what changes the pixels, so moving the artwork does not rebuild its texture.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const tex = useMemo(() => decorationTexture(d, src, invalidate, true, kx / k), [decorationTextureKey(d), src, invalidate, kx, k]);
   useEffect(() => () => tex.dispose(), [tex]);
   const [a, b] = decalCentre(frame, zone, d, k, kx);
   const p = useMemo(() => surfacePoint(geo, frame, a, b), [geo, frame, a, b]);
-  const size = Math.max(d.widthMm, d.heightMm);
+  const size = decorationExtentMm(d, kx / k);
+  const stitched = STITCHED.has(d.method);
   return (
     <Decal position={[p.x, p.y, p.z]} rotation={FACING[frame.facing].rot} scale={[size * kx, size * k, depthFor(frame)]} depthTest polygonOffsetFactor={-6} renderOrder={2}>
-      <meshStandardMaterial map={tex} transparent alphaTest={0.05} roughness={RAISED.has(d.method) ? 0.7 : 0.9} metalness={0} polygonOffset polygonOffsetFactor={-6} polygonOffsetUnits={-40} />
+      <meshStandardMaterial key={STITCHED.has(d.method) ? "thread" : "ink"} map={tex} bumpMap={stitched ? tex : null} bumpScale={stitched ? 3 : 0} transparent alphaTest={0.05} roughness={stitched ? 0.6 : 0.9} metalness={0} polygonOffset polygonOffsetFactor={-6} polygonOffsetUnits={-40} />
     </Decal>
   );
 }
 
 /** Pale outline of the print zone being edited. */
+/** Handles around the artwork being edited, following it over the cloth. */
+function DecalHandles({ d, target, frame, geo, k, kx }: { d: Decoration; target: DragTarget; frame: Frame; geo: THREE.BufferGeometry; k: number; kx: number }) {
+  const c = decorationCentre(target.zone, d);
+  const at = (x: number, y: number) => surfacePoint(geo, frame, frame.a + (c.x + x) * kx, frame.top - (c.y + y) * k);
+  const { centre, corners } = useMemo(() => ({ centre: at(0, 0), corners: cornerOffsetsMm(d).map(([x, y]) => at(x, y)) }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [geo, frame, k, kx, c.x, c.y, d.widthMm, d.heightMm, d.rotationDeg]);
+  return <DecoHandles d={d} target={target} centre={centre} corners={corners} />;
+}
+
 function ZoneDecal({ frame, zone, geo, k, kx }: { frame: Frame; zone: PlacementZone; geo: THREE.BufferGeometry; k: number; kx: number }) {
   const b = frame.top - (zone.maxHeightMm / 2) * k;
   const p = useMemo(() => surfacePoint(geo, frame, frame.a, b), [geo, frame, b]);
@@ -261,8 +297,12 @@ export function GarmentModel({ config, artwork, drag }: { config: DesignConfig; 
   const spec = modelFor(config.styleId)!;
   const style = CATALOGUE[config.styleId];
   const gltf = useGLTF(spec.url);
-  const grain = useTexture("/textures/cotton_normal.jpg");
+  const grain = useTexture(GRAIN_URL);
   const state = useMemo(() => garmentState(config), [config]);
+  // Same object until a band, yoke or side colour changes, so unrelated edits do not repaint the layout textures.
+  const stripesKey = JSON.stringify(state.stripesConfig);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const stripes = useMemo(() => state.stripesConfig, [stripesKey]);
   const shape = useMemo(() => resolveShape(style, config.variantId), [style, config.variantId]);
 
   const { parts, recut, geos, metrics, centre } = useMemo(() => {
@@ -299,43 +339,50 @@ export function GarmentModel({ config, artwork, drag }: { config: DesignConfig; 
     grain.needsUpdate = true;
   }, [grain]);
 
-  const bodyMap = useLayoutTexture(state.zoneColors.body, "body", state.stripesConfig, metrics);
-  const sleeveMap = useLayoutTexture(state.zoneColors.sleeve_left, "sleeves", state.stripesConfig, metrics);
+  const bodyMap = useLayoutTexture(state.zoneColors.body, "body", stripes, metrics);
+  const sleeveMap = useLayoutTexture(state.zoneColors.sleeve_left, "sleeves", stripes, metrics);
 
   const frames = useMemo(() => Object.fromEntries(style.zones.map((z) => [z.id, zoneFrame(z, geos, metrics, shape.kind === "top" && shape.sleeveMm < 400)])) as Partial<Record<ZoneId, Frame | null>>, [style, geos, metrics, shape]);
   const zoneOf = (id: string) => style.zones.find((z) => z.id === id);
 
   const controls = useThree((s) => s.controls) as { enabled: boolean } | null;
-  const dragging = useRef(false);
+  // The decoration held by the pointer and where on it the press landed, so it does not jump to the pointer.
+  const held = useRef<{ id: string; dx: number; dy: number } | null>(null);
   const dragFrame = drag ? frames[drag.zone.id] : null;
-  const dragD = drag ? state.decals.find((d) => d.zoneId === drag.zone.id) : undefined;
   const pointerMm = (e: ThreeEvent<PointerEvent>, f: Frame): [number, number] => {
     const [a, b] = planeCoords(f, e.object.worldToLocal(e.point.clone()));
     return [(a - f.a) / metrics.kx, (f.top - b) / metrics.k];
   };
   const move = (e: ThreeEvent<PointerEvent>) => {
-    if (!dragging.current || !drag || !dragFrame || !dragD) return;
-    const { zone } = drag;
+    const h = held.current;
+    const d = h && state.decals.find((x) => x.id === h.id);
+    if (!h || !d || !drag || !dragFrame) return;
     const [x, y] = pointerMm(e, dragFrame);
-    const o = clampOffset(zone, dragD, x, topAligned(zone.id) ? y - dragD.heightMm / 2 : y - zone.maxHeightMm / 2);
-    if (o.x !== dragD.offsetXMm || o.y !== dragD.offsetYMm) drag.onMove(o.x, o.y);
+    const o = offsetForCentre(drag.zone, d, x - h.dx, y - h.dy);
+    if (o.x !== d.offsetXMm || o.y !== d.offsetYMm) drag.onMove(o.x, o.y, d.id);
   };
   const down = (e: ThreeEvent<PointerEvent>) => {
-    if (!drag || !dragFrame || !dragD) return;
+    if (!drag || !dragFrame) return;
     // The body mesh holds both front and back: ignore a press on the side facing away from the zone.
     if (e.face && e.face.normal.dot(new THREE.Vector3(...FACING[dragFrame.facing].dir)) > 0) return;
     const [x, y] = pointerMm(e, dragFrame);
-    // Only a press inside the print zone moves the artwork; anywhere else still orbits the camera.
-    if (Math.abs(x) > drag.zone.maxWidthMm / 2 || y < 0 || y > drag.zone.maxHeightMm) return;
+    // Only a press on artwork moves it (the one being edited first, then the topmost); anywhere else still orbits the camera.
+    const inZone = state.decals.filter((d) => d.zoneId === drag.zone.id);
+    const hit = [...inZone.filter((d) => d.id !== drag.id), ...inZone.filter((d) => d.id === drag.id)].reverse().find((d) => {
+      const c = decorationCentre(drag.zone, d), reach = d.rotationDeg ? decorationExtentMm(d) / 2 : 0;
+      return Math.abs(x - c.x) <= Math.max(reach, d.widthMm / 2) + 8 && Math.abs(y - c.y) <= Math.max(reach, d.heightMm / 2) + 8;
+    });
+    if (!hit) return;
     e.stopPropagation();
-    dragging.current = true;
+    const c = decorationCentre(drag.zone, hit);
+    held.current = { id: hit.id, dx: x - c.x, dy: y - c.y };
+    if (hit.id !== drag.id) drag.onSelect?.(hit.id);
     if (controls) controls.enabled = false;
     (e.target as Element).setPointerCapture?.(e.pointerId);
-    move(e);
   };
   const end = (e: ThreeEvent<PointerEvent>) => {
-    if (!dragging.current) return;
-    dragging.current = false;
+    if (!held.current) return;
+    held.current = null;
     if (controls) controls.enabled = true;
     (e.target as Element).releasePointerCapture?.(e.pointerId);
   };
@@ -367,6 +414,7 @@ export function GarmentModel({ config, artwork, drag }: { config: DesignConfig; 
               const src = d.artworkId ? artwork[d.artworkId] : undefined;
               return <PrintDecal key={d.id} d={d} src={src} frame={f} zone={zone} geo={geometry} k={metrics.k} kx={metrics.kx} />;
             })}
+            {isDragMesh && drag && state.decals.filter((d) => d.id === drag.id).map((d) => <DecalHandles key={d.id} d={d} target={drag} frame={dragFrame} geo={geometry} k={metrics.k} kx={metrics.kx} />)}
             {isDragMesh && drag && <ZoneDecal frame={dragFrame} zone={drag.zone} geo={geometry} k={metrics.k} kx={metrics.kx} />}
           </mesh>
         );

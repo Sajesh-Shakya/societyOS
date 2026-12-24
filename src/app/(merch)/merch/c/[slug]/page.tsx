@@ -22,7 +22,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   const confirmed = !!sp.paid && paid.some((o) => o.id === sp.paid);
   const style = CATALOGUE[loaded.config.styleId];
   // Only the aggregate projection leaves the server: no buyer names, emails or personalisation.
-  const c = toPublicCampaign(row, paid, loaded.config.styleId);
+  const c = toPublicCampaign(row, paid, loaded.config);
   let sandbox = false;
   try {
     sandbox = adapters().payments().mode === "mock";
