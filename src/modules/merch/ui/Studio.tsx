@@ -5,15 +5,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CATALOGUE, SIZES, STYLES, designPanels, isOneSize, layoutsFor, type PanelId, type Size, type StyleId, type ViewId, type ZoneId } from "../domain/catalogue";
 import { PALETTES, contrastInk, nearestPantone, normaliseHex, stockColour } from "../domain/colour";
 import { METHODS, METHOD_IDS, PERSONALISE_UNIT_PENCE } from "../domain/decoration";
+import { PLACEHOLDER_LOGO_SVG, presetDecorations, presetsFor, type DesignPreset } from "../domain/presets";
 import { parseRoster } from "../domain/roster";
 import { formatGbp, suggestCampaignTiers } from "../domain/pricing";
-import { DECORATIONS_MAX, FONT_IDS, ROSTER_MAX, clampOffset, defaultDesignConfig, panelColour, personalisedConfig, rosterGaps, rosterUnits, topAligned, type Decoration, type DesignConfig, type RosterRow } from "../domain/schema";
-import { buildSizeChart, cmToIn, inToCm, sizeLabel, sizesFor } from "../domain/sizing";
+import { DECORATIONS_MAX, FONT_IDS, ROSTER_MAX, clampOffset, defaultDesignConfig, panelColour, personalisedConfig, rosterGaps, rosterUnits, topAligned, zoneMaxSize, type Decoration, type DesignConfig, type RosterRow } from "../domain/schema";
+import { UK_SIZE_GUIDE, buildSizeChart, sizeLabel, sizesFor } from "../domain/sizing";
 import { FlatSvg } from "./FlatSvg";
 import { GarmentViewer } from "./GarmentViewer";
-import { FONT_LABEL, btnGhost, btnPrimary, card, cx, input, label, postJson, type ArtworkSources } from "./shared";
+import { FONTS } from "./fonts";
+import { btnGhost, btnPrimary, card, cx, input, label, postJson, type ArtworkSources } from "./shared";
 
-const TABS = ["Style", "Colours", "Decoration", "Team sheet", "Fabric & trims", "Sizes"] as const;
+const TABS = ["Style", "Colours", "Decoration", "Team sheet", "Fabric", "Size guide"] as const;
 const PERSONALISE_LABEL = { none: "Same on every garment", name: "Each person's name", number: "Each person's number" } as const;
 type Tab = (typeof TABS)[number];
 const KEYS = "merch.editKeys";
@@ -81,11 +83,68 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
   const backRef = useRef<HTMLDivElement>(null);
 
   const style = CATALOGUE[config.styleId];
-  const update = useCallback((patch: Partial<DesignConfig> | ((c: DesignConfig) => DesignConfig)) => {
-    setConfig((c) => (typeof patch === "function" ? patch(c) : { ...c, ...patch }));
+  // Undo history. One press-and-drag is one step, and so are changes less than 600 ms apart (typing).
+  const live = useRef(config);
+  const history = useRef<{ past: DesignConfig[]; future: DesignConfig[]; at: number; press: number }>({ past: [], future: [], at: 0, press: 0 });
+  const press = useRef({ id: 0, down: false });
+  useEffect(() => {
+    const down = () => { press.current = { id: press.current.id + 1, down: true }; };
+    const up = () => { press.current.down = false; };
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+    return () => { window.removeEventListener("pointerdown", down, true); window.removeEventListener("pointerup", up, true); window.removeEventListener("pointercancel", up, true); };
+  }, []);
+  const [steps, setSteps] = useState({ undo: 0, redo: 0 });
+  const commit = (next: DesignConfig) => {
+    live.current = next;
+    setConfig(next);
     setDirty(true);
     setError(null);
+    setSteps({ undo: history.current.past.length, redo: history.current.future.length });
+  };
+  const update = useCallback((patch: Partial<DesignConfig> | ((c: DesignConfig) => DesignConfig)) => {
+    const cur = live.current;
+    const next = typeof patch === "function" ? patch(cur) : { ...cur, ...patch };
+    if (next === cur) return;
+    const h = history.current, now = Date.now();
+    const sameDrag = press.current.down && h.press === press.current.id;
+    if (!sameDrag && now - h.at > 600) h.past = [...h.past.slice(-99), cur];
+    h.at = now;
+    h.press = press.current.down ? press.current.id : 0;
+    h.future = [];
+    commit(next);
   }, []);
+  const undo = useCallback(() => {
+    const h = history.current, prev = h.past[h.past.length - 1];
+    if (!prev) return;
+    h.past = h.past.slice(0, -1);
+    h.future = [...h.future, live.current];
+    h.at = 0;
+    h.press = 0;
+    commit(prev);
+  }, []);
+  const redo = useCallback(() => {
+    const h = history.current, next = h.future[h.future.length - 1];
+    if (!next) return;
+    h.future = h.future.slice(0, -1);
+    h.past = [...h.past, live.current];
+    h.at = 0;
+    h.press = 0;
+    commit(next);
+  }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k !== "z" && k !== "y") return;
+      e.preventDefault();
+      if (k === "y" || e.shiftKey) redo();
+      else undo();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [undo, redo]);
 
   // Load original artwork for a shared design so logos show in the preview.
   useEffect(() => {
@@ -134,7 +193,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
     const z = style.zones.find((q) => q.id === zoneId);
     if (!z) return;
     const d: Decoration = {
-      id: `${zoneId}-${Date.now().toString(36)}`, zoneId, kind: "text", method: "screen-print", font: "block", colour: contrastInk(panelColour(config, zoneId.includes("sleeve") ? "sleeves" : "body")),
+      id: `${zoneId}-${Date.now().toString(36)}`, zoneId, kind: "text", method: "print", font: "block", colour: contrastInk(panelColour(config, zoneId.includes("sleeve") ? "sleeves" : "body")),
       text: personalise === "name" ? "SURNAME" : "26", personalise, offsetXMm: 0, offsetYMm: 0, rotationDeg: 0,
       widthMm: Math.round(z.maxWidthMm * 0.85), heightMm: Math.min(z.maxHeightMm, personalise === "name" ? 60 : 70),
     };
@@ -145,7 +204,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
     decorations: c.decorations.map((d) => (d.id === deco.id ? withOffset({ ...d, ...patch }, d.offsetXMm, d.offsetYMm) : d)),
   }));
   const newDeco = (kind: "text" | "logo", extra: Partial<Decoration> = {}): Decoration => ({
-    id: `${activeZone.id}-${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`, zoneId: activeZone.id, kind, method: activeZone.id === "full-back" ? "screen-print" : "flat-embroidery",
+    id: `${activeZone.id}-${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`, zoneId: activeZone.id, kind, method: activeZone.id === "full-back" || activeZone.id === "centre-chest" ? "print" : "embroidery",
     font: "block", colour: contrastInk(panelColour(config, "body")), offsetXMm: 0, offsetYMm: zoneDecos.length * 12, rotationDeg: 0, personalise: "none",
     widthMm: Math.round(activeZone.maxWidthMm * 0.8), heightMm: Math.round(Math.min(activeZone.maxHeightMm, kind === "text" ? activeZone.maxWidthMm * 0.25 : activeZone.maxHeightMm * 0.8)),
     ...extra,
@@ -156,20 +215,44 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
     if (v) setView(v);
   };
 
-  const upload = async (file: File) => {
+  const storeArtwork = async (file: File): Promise<string> => {
+    const form = new FormData();
+    form.append("file", file);
+    const res = await fetch("/api/merch/artwork", { method: "POST", body: form });
+    const data = (await res.json()) as { id?: string; error?: string };
+    if (!res.ok || !data.id) throw new Error(data.error ?? "Upload failed");
+    const src = await blobToDataUrl(file);
+    setArtwork((a) => ({ ...a, [data.id!]: src }));
+    return data.id;
+  };
+  const upload = async (file: File, replace?: string) => {
     setBusy("upload");
     setError(null);
     try {
-      const form = new FormData();
-      form.append("file", file);
-      const res = await fetch("/api/merch/artwork", { method: "POST", body: form });
-      const data = (await res.json()) as { id?: string; error?: string };
-      if (!res.ok || !data.id) throw new Error(data.error ?? "Upload failed");
-      const src = await blobToDataUrl(file);
-      setArtwork((a) => ({ ...a, [data.id!]: src }));
-      addDeco(newDeco("logo", { artworkId: data.id }));
+      const id = await storeArtwork(file);
+      if (replace) update((c) => ({ ...c, decorations: c.decorations.map((d) => (d.id === replace ? { ...d, artworkId: id } : d)) }));
+      else addDeco(newDeco("logo", { artworkId: id }));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Upload failed");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // Preset logos use one placeholder crest, uploaded the first time a preset needs it.
+  const placeholderId = useRef<string | null>(null);
+  const applyPreset = async (preset: DesignPreset) => {
+    setBusy("preset");
+    setError(null);
+    try {
+      if (preset.items.some((i) => i.kind === "logo") && !placeholderId.current) {
+        placeholderId.current = await storeArtwork(new File([PLACEHOLDER_LOGO_SVG], "placeholder-logo.svg", { type: "image/svg+xml" }));
+      }
+      const ink = (z: ZoneId) => contrastInk(panelColour(live.current, z.includes("sleeve") ? "sleeves" : "body"));
+      update((c) => ({ ...c, decorations: presetDecorations(CATALOGUE[c.styleId], preset, placeholderId.current ?? "", ink) }));
+      setDecoId(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not apply the preset");
     } finally {
       setBusy(null);
     }
@@ -197,22 +280,16 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
 
   const tiers = useMemo(() => suggestCampaignTiers(config), [config]);
   const chart = useMemo(() => buildSizeChart(style, config.sizeChart.overrides, config.variantId), [style, config.sizeChart.overrides, config.variantId]);
-  const unit = config.sizeChart.unit;
   const sizes = sizesFor(style);
-  const setMeasure = (key: string, size: Size, raw: string) => {
-    const n = Number(raw);
-    if (!Number.isFinite(n) || n <= 0) return;
-    const cm = unit === "in" ? inToCm(n) : Math.round(n * 10) / 10;
-    update((c) => ({ ...c, sizeChart: { ...c.sizeChart, overrides: { ...c.sizeChart.overrides, [key]: { ...c.sizeChart.overrides[key], [size]: Math.min(200, Math.max(1, cm)) } } } }));
-  };
   const pantone = nearestPantone(activeHex);
   const stock = stockColour(activeHex);
   const personalised = config.decorations.filter((d) => d.personalise !== "none");
   const shown = useMemo(() => personalisedConfig(config, previewRow === null ? null : config.roster[previewRow]), [config, previewRow]);
-  const drag = useMemo(() => (tab === "Decoration" && deco ? { zone: activeZone, id: deco.id, onMove: moveDeco, onSelect: setDecoId } : null),
+  const drag = useMemo(() => (tab === "Decoration" && deco ? { zone: activeZone, id: deco.id, onMove: moveDeco, onSelect: setDecoId, onChange: patchDeco, onRemove: () => removeDeco(deco.id) } : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [tab, activeZone, deco?.id]);
-  const free = deco ? { x: Math.floor((activeZone.maxWidthMm - deco.widthMm) / 2), y: activeZone.maxHeightMm - deco.heightMm } : { x: 0, y: 0 };
+  const free = deco ? { x: Math.max(0, Math.floor((activeZone.maxWidthMm - deco.widthMm) / 2)), y: Math.max(0, activeZone.maxHeightMm - deco.heightMm) } : { x: 0, y: 0 };
+  const maxSize = zoneMaxSize(activeZone);
   const roams = Object.values(activeZone.roam).some(Boolean);
   const addButtons = (
     <div className="grid grid-cols-2 gap-2">
@@ -236,13 +313,17 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
       <section className="min-w-0">
         <div className={card}>
           <label className={label} htmlFor="design-name">Design name</label>
-          <input id="design-name" className={input} value={config.name} maxLength={80} onChange={(e) => update({ name: e.target.value })} />
+          <div className="flex gap-2">
+            <input id="design-name" className={input} value={config.name} maxLength={80} onChange={(e) => update({ name: e.target.value })} />
+            <button type="button" className={cx(btnGhost, "shrink-0 px-3")} disabled={!steps.undo} onClick={undo} aria-label="Undo" title="Undo (Ctrl+Z)">↶<span className="hidden sm:inline">Undo</span></button>
+            <button type="button" className={cx(btnGhost, "shrink-0 px-3")} disabled={!steps.redo} onClick={redo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)">↷<span className="hidden sm:inline">Redo</span></button>
+          </div>
           <p className="mt-2 text-xs text-mute">
             {style.name} · indicative price {formatGbp(tiers[0].unitPricePence)} at {tiers[0].minQty} pcs, {formatGbp(tiers[tiers.length - 1].unitPricePence)} at {tiers[tiers.length - 1].minQty}+
           </p>
         </div>
 
-        <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Designer sections">
+        <div className="mt-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Designer sections">
           {TABS.map((t) => (
             <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
               className={cx("min-h-11 shrink-0 rounded-[3px] px-3.5 text-sm font-semibold", tab === t ? "bg-accent text-white" : "border border-line bg-card text-ink hover:bg-wash")}>
@@ -257,7 +338,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {STYLES.map((s) => (
                   <button key={s.id} type="button" aria-pressed={config.styleId === s.id}
-                    onClick={() => { if (s.id !== config.styleId) { setConfig({ ...defaultDesignConfig(s.id), name: config.name }); setDirty(true); setZone(null); setPanel("body"); setView("front"); setPreviewRow(null); } }}
+                    onClick={() => { if (s.id !== config.styleId) { update((c) => ({ ...defaultDesignConfig(s.id), name: c.name })); setZone(null); setPanel("body"); setView("front"); setPreviewRow(null); } }}
                     className={cx("rounded-[3px] border p-2 text-left", config.styleId === s.id ? "border-ink ring-1 ring-ink" : "border-line hover:bg-wash")}>
                     <FlatSvg config={config.styleId === s.id ? config : defaultDesignConfig(s.id)} view="front" className="h-20 w-full" />
                     <span className="mt-1 block text-sm font-semibold">{s.name}</span>
@@ -265,6 +346,22 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                 ))}
               </div>
               <p className="mt-3 text-sm text-mute">{style.blurb}</p>
+              <div className="mt-3">
+                <span className={label}>Start from a preset design</span>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" data-testid="presets">
+                  {presetsFor(style).map((pr) => (
+                    <button key={pr.id} type="button" disabled={busy !== null} title={pr.blurb} onClick={() => void applyPreset(pr)} className="rounded-[3px] border border-line p-1.5 text-left hover:bg-wash disabled:opacity-60">
+                      <div className="grid grid-cols-2 gap-1">
+                        {(style.shape.kind === "beanie" ? (["front"] as const) : (["front", "back"] as const)).map((v) => (
+                          <FlatSvg key={v} config={{ ...config, decorations: presetDecorations(style, pr, "", (z) => contrastInk(panelColour(config, z.includes("sleeve") ? "sleeves" : "body"))) }} view={v} className="h-20 w-full" title={`${pr.label} preset, ${v}`} />
+                        ))}
+                      </div>
+                      <span className="mt-1 block text-xs font-semibold leading-tight">{pr.label}</span>
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-2 text-xs text-mute">A preset replaces the logos and text on this design with placeholders you then edit in Decoration. Undo brings the old ones back.</p>
+              </div>
               {layouts.length > 0 && (
                 <div className="mt-3">
                   <span className={label}>Panel layout</span>
@@ -356,7 +453,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                   );
                 })}
               </div>
-              <p className="mt-2 text-xs text-mute">Max {activeZone.maxWidthMm} x {activeZone.maxHeightMm} mm. {activeZone.placement}.</p>
+              <p className="mt-2 text-xs text-mute">Up to {maxSize.widthMm} x {maxSize.heightMm} mm. {activeZone.placement}.</p>
 
               {!deco ? (
                 <div className="mt-4">{addButtons}</div>
@@ -383,7 +480,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                         <div>
                           <label className={label} htmlFor="deco-font">Font</label>
                           <select id="deco-font" className={input} value={deco.font} onChange={(e) => patchDeco({ font: e.target.value as Decoration["font"] })}>
-                            {FONT_IDS.map((f) => <option key={f} value={f}>{FONT_LABEL[f]}</option>)}
+                            {FONT_IDS.map((f) => <option key={f} value={f} style={{ fontFamily: FONTS[f].family }}>{FONTS[f].label}</option>)}
                           </select>
                         </div>
                         <div>
@@ -400,7 +497,13 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                       </div>
                     </>
                   ) : (
-                    <p className="rounded-[3px] bg-wash px-3 py-2 text-sm">Logo uploaded. The factory receives your original file, not this preview.</p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[3px] bg-wash px-3 py-2 text-sm">
+                      <span>The factory receives your original file, not this preview.</span>
+                      <label className="cursor-pointer font-semibold underline">
+                        Replace image
+                        <input type="file" className="sr-only" accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp" onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f, deco.id); e.target.value = ""; }} />
+                      </label>
+                    </div>
                   )}
                   <div>
                     <label className={label} htmlFor="deco-method">Method</label>
@@ -411,7 +514,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     {(["widthMm", "heightMm"] as const).map((k) => {
-                      const max = k === "widthMm" ? activeZone.maxWidthMm : activeZone.maxHeightMm;
+                      const max = maxSize[k];
                       return (
                         <div key={k}>
                           <label className={label} htmlFor={`deco-${k}`}>{k === "widthMm" ? "Width" : "Height"} (mm, max {max})</label>
@@ -423,10 +526,10 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                   </div>
                   <div>
                     <label className={label} htmlFor="deco-scale">Size</label>
-                    <input id="deco-scale" type="range" min={10} max={100} value={Math.round(Math.max(deco.widthMm / activeZone.maxWidthMm, deco.heightMm / activeZone.maxHeightMm) * 100)} className="w-full"
+                    <input id="deco-scale" type="range" min={10} max={100} value={Math.round(Math.max(deco.widthMm / maxSize.widthMm, deco.heightMm / maxSize.heightMm) * 100)} className="w-full"
                       onChange={(e) => {
-                        const k = (Number(e.target.value) / 100) / Math.max(deco.widthMm / activeZone.maxWidthMm, deco.heightMm / activeZone.maxHeightMm);
-                        patchDeco({ widthMm: Math.min(activeZone.maxWidthMm, Math.max(10, Math.round(deco.widthMm * k))), heightMm: Math.min(activeZone.maxHeightMm, Math.max(10, Math.round(deco.heightMm * k))) });
+                        const k = (Number(e.target.value) / 100) / Math.max(deco.widthMm / maxSize.widthMm, deco.heightMm / maxSize.heightMm);
+                        patchDeco({ widthMm: Math.min(maxSize.widthMm, Math.max(10, Math.round(deco.widthMm * k))), heightMm: Math.min(maxSize.heightMm, Math.max(10, Math.round(deco.heightMm * k))) });
                       }} />
                   </div>
                   <div>
@@ -449,7 +552,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                       ))}
                     </div>
                     <p className="mt-1 text-xs text-mute" data-testid="deco-offset">
-                      Drag the artwork on the model, or use the buttons.{roams ? ` It can leave the dashed print area and go anywhere on this ${activeZone.id.includes("sleeve") ? "sleeve" : activeZone.view === "back" ? "back panel" : "front panel"}, short of the seams. To put artwork on another panel, pick that placement above.` : ""} {deco.offsetXMm || deco.offsetYMm ? `Moved ${Math.abs(deco.offsetXMm)} mm ${deco.offsetXMm < 0 ? "left" : "right"}, ${Math.abs(deco.offsetYMm)} mm ${deco.offsetYMm < 0 ? "up" : "down"} from the standard position.` : "At the standard position."}
+                      Drag the artwork on the model and use its corner handles to resize, rotate or remove it, or use the controls here.{roams ? ` It can leave the dashed print area and go anywhere on this ${activeZone.id.includes("sleeve") ? "sleeve" : activeZone.view === "back" ? "back panel" : "front panel"}, short of the seams. To put artwork on another panel, pick that placement above.` : ""} {deco.offsetXMm || deco.offsetYMm ? `Moved ${Math.abs(deco.offsetXMm)} mm ${deco.offsetXMm < 0 ? "left" : "right"}, ${Math.abs(deco.offsetYMm)} mm ${deco.offsetYMm < 0 ? "up" : "down"} from the standard position.` : "At the standard position."}
                     </p>
                   </div>
                   <button type="button" className="min-h-11 text-sm font-semibold text-stop" onClick={() => removeDeco(deco.id)}>Remove {deco.kind === "text" ? "this text" : "this logo"}</button>
@@ -518,11 +621,11 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
             </div>
           )}
 
-          {tab === "Fabric & trims" && (
+          {tab === "Fabric" && (
             <div className="space-y-3">
-              {style.gsmOptions.length > 0 && (
+              {style.gsmOptions.length > 1 && (
                 <div>
-                  <span className={label}>Fabric weight (GSM)</span>
+                  <span className={label}>Weight (GSM)</span>
                   <div className="flex flex-wrap gap-2">
                     {style.gsmOptions.map((g) => (
                       <button key={g} type="button" aria-pressed={config.fabric.gsm === g} onClick={() => update((c) => ({ ...c, fabric: { ...c.fabric, gsm: g } }))}
@@ -531,65 +634,65 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                       </button>
                     ))}
                   </div>
+                  <p className="mt-1 text-xs text-mute">Grams per square metre. Higher is thicker and warmer.</p>
                 </div>
               )}
               <div>
-                <label className={label} htmlFor="composition">Composition</label>
+                <label className={label} htmlFor="composition">Material</label>
                 <select id="composition" className={input} value={config.fabric.composition} onChange={(e) => update((c) => ({ ...c, fabric: { ...c.fabric, composition: e.target.value } }))}>
                   {style.compositions.map((c) => <option key={c}>{c}</option>)}
                 </select>
               </div>
-              <p className="text-xs text-mute">Zip, rib and drawcord colours are set per panel in the Colours tab.</p>
-              {([["neckLabel", "Woven neck label"], ["careLabel", "Care label"], ["hangTag", "Hang tag"], ["notes", "Other trim notes"]] as const).map(([k, l]) => (
-                <div key={k}>
-                  <label className={label} htmlFor={`trim-${k}`}>{l}</label>
-                  <input id={`trim-${k}`} className={input} value={config.trims[k]} maxLength={k === "notes" ? 600 : 200}
-                    placeholder={k === "careLabel" ? "English fibre composition + wash care (required for UK sale)" : "Optional"}
-                    onChange={(e) => update((c) => ({ ...c, trims: { ...c.trims, [k]: e.target.value } }))} />
-                </div>
-              ))}
             </div>
           )}
 
-          {tab === "Sizes" && (
+          {tab === "Size guide" && (
             <div>
-              <div className="mb-3 flex items-center justify-between">
-                <span className="text-sm font-semibold">Size chart (flat measurements)</span>
-                <div className="flex rounded-[3px] border border-line p-0.5 text-xs font-semibold">
-                  {(["cm", "in"] as const).map((u) => (
-                    <button key={u} type="button" aria-pressed={unit === u} onClick={() => update((c) => ({ ...c, sizeChart: { ...c.sizeChart, unit: u } }))}
-                      className={cx("min-h-[36px] rounded-[3px] px-3", unit === u ? "bg-accent text-white" : "")}>{u}</button>
-                  ))}
-                </div>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[420px] text-sm">
+              {!isOneSize(style) && (
+                <>
+                  <span className="text-sm font-semibold">UK sizes (unisex)</span>
+                  <div className="mt-2 overflow-x-auto">
+                    <table className="w-full table-fixed text-xs" data-testid="uk-size-guide">
+                      <thead>
+                        <tr className="text-left text-xs text-mute">
+                          <th className="w-[30%] pb-2 pr-2 font-semibold">Size</th>
+                          {SIZES.map((sz) => <th key={sz} className="pb-2 text-center font-semibold">{sz}</th>)}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr className="border-t border-line">
+                          <td className="py-2 pr-2 text-xs">To fit chest (in)</td>
+                          {SIZES.map((sz) => <td key={sz} className="py-2 text-center">{UK_SIZE_GUIDE[sz].chestIn[0]}-{UK_SIZE_GUIDE[sz].chestIn[1]}</td>)}
+                        </tr>
+                        <tr className="border-t border-line">
+                          <td className="py-2 pr-2 text-xs">To fit chest (cm)</td>
+                          {SIZES.map((sz) => <td key={sz} className="py-2 text-center">{Math.round(UK_SIZE_GUIDE[sz].chestIn[0] * 2.54)}-{Math.round(UK_SIZE_GUIDE[sz].chestIn[1] * 2.54)}</td>)}
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="mt-2 text-xs text-mute">Measure around the fullest part of the chest, under the arms. Between two sizes, take the larger for a looser fit.</p>
+                </>
+              )}
+              <span className={cx("block text-sm font-semibold", !isOneSize(style) && "mt-5")}>This garment, laid flat (cm)</span>
+              <div className="mt-2 overflow-x-auto">
+                <table className="w-full table-fixed text-xs" data-testid="garment-measurements">
                   <thead>
                     <tr className="text-left text-xs text-mute">
-                      <th className="pb-2 pr-2 font-semibold">Measurement</th>
-                      {sizes.map((s) => <th key={s} className="pb-2 text-center font-semibold">{sizeLabel(style, s)}</th>)}
+                      <th className="w-[30%] pb-2 pr-2 font-semibold">Measurement</th>
+                      {sizes.map((sz) => <th key={sz} className="pb-2 text-center font-semibold">{sizeLabel(style, sz)}</th>)}
                     </tr>
                   </thead>
                   <tbody>
                     {chart.map((row) => (
                       <tr key={row.key} className="border-t border-line">
-                        <td className="py-1.5 pr-2 text-xs">{row.label}</td>
-                        {sizes.map((s) => {
-                          const cm = row.values[s] ?? 0;
-                          return (
-                            <td key={s} className="px-0.5 py-1.5">
-                              <input aria-label={`${row.label} ${s}`} type="number" inputMode="decimal" step="0.5" key={`${unit}-${cm}`} defaultValue={unit === "in" ? cmToIn(cm) : cm}
-                                onBlur={(e) => setMeasure(row.key, s, e.target.value)}
-                                className="h-10 w-full min-w-[52px] rounded-[3px] border border-line px-1 text-center text-sm focus:border-accent" />
-                            </td>
-                          );
-                        })}
+                        <td className="py-2 pr-2 text-xs">{row.label}</td>
+                        {sizes.map((sz) => <td key={sz} className="py-2 text-center">{row.values[sz]}</td>)}
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              <p className="mt-2 text-xs text-mute">Edit any cell to override the standard grade. Values are stored in cm and shown on the tech pack with tolerances.</p>
             </div>
           )}
         </div>

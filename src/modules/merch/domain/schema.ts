@@ -5,14 +5,14 @@
 import { z } from "zod";
 import { CATALOGUE, PANEL_IDS, SIZES, STYLE_IDS, ZONE_IDS, allPanels, defaultLayoutId, designPanels, getStyle, layoutsFor, type PanelId, type PlacementZone } from "./catalogue";
 import { HEX_RE } from "./colour";
-import { METHOD_IDS } from "./decoration";
+import { METHOD_IDS, legacyMethod } from "./decoration";
 
-export const DESIGN_SCHEMA_VERSION = 3;
+export const DESIGN_SCHEMA_VERSION = 4;
 
 const hex = z.string().regex(HEX_RE, "Use a 6-digit hex colour like #13294B").transform((s) => s.toUpperCase());
 const shortText = (max: number) => z.string().trim().max(max);
 
-export const FONT_IDS = ["block", "varsity", "serif", "script"] as const;
+export const FONT_IDS = ["block", "impact", "condensed", "sans", "rounded", "varsity", "slab", "serif", "stencil", "mono", "script", "marker"] as const;
 /** A personalised text decoration is a placeholder: each roster row's name or number replaces it. */
 export const PERSONALISE_IDS = ["none", "name", "number"] as const;
 export const ROSTER_MAX = 300;
@@ -28,11 +28,11 @@ export const decorationSchema = z
     text: shortText(40).optional(),
     font: z.enum(FONT_IDS).default("block"),
     colour: hex.default("#FFFFFF"),
-    widthMm: z.number().int().min(10).max(400),
-    heightMm: z.number().int().min(10).max(400),
+    widthMm: z.number().int().min(10).max(700),
+    heightMm: z.number().int().min(10).max(700),
     /** Position inside the zone, mm from the zone's default spot (x to the viewer's right, y downwards). */
-    offsetXMm: z.number().int().min(-400).max(400).default(0),
-    offsetYMm: z.number().int().min(-400).max(400).default(0),
+    offsetXMm: z.number().int().min(-700).max(700).default(0),
+    offsetYMm: z.number().int().min(-700).max(700).default(0),
     /** Clockwise as viewed, about the artwork's centre. */
     rotationDeg: z.number().int().min(-180).max(180).default(0),
     personalise: z.enum(PERSONALISE_IDS).default("none"),
@@ -97,6 +97,12 @@ const MIGRATIONS: Record<number, (raw: Raw) => Raw> = {
     const style = getStyle(String(raw.styleId));
     return { ...raw, schemaVersion: 3, layoutId: style ? defaultLayoutId(style) : "solid", roster: [] };
   },
+  // v3 named seven factory processes; v4 has two methods, printed and embroidered.
+  3: (raw) => ({
+    ...raw,
+    schemaVersion: 4,
+    decorations: Array.isArray(raw.decorations) ? raw.decorations.map((d: Raw) => (d && typeof d === "object" ? { ...d, method: legacyMethod(d.method) } : d)) : raw.decorations,
+  }),
 };
 
 export class DesignConfigError extends Error {
@@ -140,7 +146,8 @@ export function parseDesignConfig(raw: unknown): DesignConfig {
   for (const d of cfg.decorations) {
     const z = style.zones.find((x) => x.id === d.zoneId);
     if (!z) { issues.push(`decorations: ${style.name} has no ${d.zoneId} zone`); continue; }
-    if (d.widthMm > z.maxWidthMm || d.heightMm > z.maxHeightMm) issues.push(`decorations: ${z.label} is limited to ${z.maxWidthMm} x ${z.maxHeightMm} mm`);
+    const max = zoneMaxSize(z);
+    if (d.widthMm > max.widthMm || d.heightMm > max.heightMm) issues.push(`decorations: ${z.label} is limited to ${max.widthMm} x ${max.heightMm} mm`);
     else {
       const o = clampOffset(z, d, d.offsetXMm, d.offsetYMm);
       if (o.x !== d.offsetXMm || o.y !== d.offsetYMm) issues.push(`decorations: ${z.label} artwork is placed off the panel`);
@@ -174,13 +181,21 @@ export function topAligned(zoneId: string): boolean {
   return zoneId === "centre-chest" || zoneId === "full-back" || zoneId.endsWith("sleeve");
 }
 
+/** The largest artwork a zone takes: its standard print area plus the room around it on the same panel. */
+export function zoneMaxSize(zone: PlacementZone): { widthMm: number; heightMm: number } {
+  return { widthMm: zone.maxWidthMm + zone.roam.left + zone.roam.right, heightMm: zone.maxHeightMm + zone.roam.up + zone.roam.down };
+}
+
 /** Keeps a decoration of the given size on its panel: inside the zone's print area widened by how far the zone lets artwork roam. */
 export function clampOffset(zone: PlacementZone, size: { widthMm: number; heightMm: number }, x: number, y: number): { x: number; y: number } {
-  const mx = Math.max(0, Math.floor((zone.maxWidthMm - size.widthMm) / 2));
-  const free = Math.max(0, zone.maxHeightMm - size.heightMm);
-  const [y0, y1] = topAligned(zone.id) ? [0, free] : [-Math.floor(free / 2), Math.floor(free / 2)];
+  // Offsets of the artwork's left and top edges from where the standard position puts them.
+  const left0 = (zone.maxWidthMm - size.widthMm) / 2;
+  const top0 = topAligned(zone.id) ? 0 : (zone.maxHeightMm - size.heightMm) / 2;
+  const range = (lo: number, hi: number): [number, number] => (lo <= hi ? [Math.ceil(lo), Math.floor(hi)] : [Math.round((lo + hi) / 2), Math.round((lo + hi) / 2)]);
+  const [x0, x1] = range(-zone.roam.left - left0, zone.maxWidthMm + zone.roam.right - size.widthMm - left0);
+  const [y0, y1] = range(-zone.roam.up - top0, zone.maxHeightMm + zone.roam.down - size.heightMm - top0);
   const c = (v: number, lo: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, v))) || 0;
-  return { x: c(x, -mx - zone.roam.left, mx + zone.roam.right), y: c(y, y0 - zone.roam.up, y1 + zone.roam.down) };
+  return { x: c(x, x0, x1), y: c(y, y0, y1) };
 }
 
 /** Centre of a decoration in its zone, mm right of the zone's centre line and below its top edge. */

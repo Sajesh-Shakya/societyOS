@@ -5,7 +5,7 @@
  * Paths only use absolute M/L/Q/C/Z commands so pdf-lib can draw them unchanged.
  */
 import { getLayout, resolveShape, type BeanieShape, type GarmentLayout, type GarmentStyle, type PanelId, type PlacementZone, type TopShape, type ZoneId } from "./catalogue";
-import { clampOffset, topAligned } from "./schema";
+import { clampOffset, topAligned, zoneMaxSize } from "./schema";
 
 export type FlatView = "front" | "back" | "left" | "right";
 
@@ -230,6 +230,7 @@ function zoneRect(style: GarmentStyle, z: PlacementZone, view: FlatView): Omit<F
   const sleeveTop = g.short ? Math.max(48, 38 + s.sleeveMm - 25 - z.maxHeightMm) : 38 + 120;
   const at: Partial<Record<ZoneId, Partial<Record<FlatView, Omit<FlatZone, "zone">>>>> = {
     "left-chest": { front: { x: 95 - z.maxWidthMm / 2, y: 190 - z.maxHeightMm / 2, w: z.maxWidthMm, h: z.maxHeightMm } },
+    "right-chest": { front: { x: -95 - z.maxWidthMm / 2, y: 190 - z.maxHeightMm / 2, w: z.maxWidthMm, h: z.maxHeightMm } },
     "centre-chest": { front: fromTop(g.frontNeck + 110) },
     "full-back": { back: fromTop(s.neck === "hood" ? 135 : 110) },
     "left-sleeve": { left: fromTop(sleeveTop) },
@@ -254,8 +255,9 @@ export function buildFlat(style: GarmentStyle, variantId: string | null | undefi
 
 /** Where a decoration sits inside its zone: centred (top-aligned on large zones), then moved by its offset. */
 export function decorationRect(fz: FlatZone, d: { widthMm: number; heightMm: number; offsetXMm?: number; offsetYMm?: number }) {
-  const w = Math.min(d.widthMm, fz.w);
-  const h = Math.min(d.heightMm, fz.h);
+  const max = zoneMaxSize(fz.zone);
+  const w = Math.min(d.widthMm, max.widthMm);
+  const h = Math.min(d.heightMm, max.heightMm);
   const o = clampOffset(fz.zone, { widthMm: w, heightMm: h }, d.offsetXMm ?? 0, d.offsetYMm ?? 0);
   return { x: r(fz.x + (fz.w - w) / 2 + o.x), y: r((topAligned(fz.zone.id) ? fz.y : fz.y + (fz.h - h) / 2) + o.y), w, h };
 }

@@ -35,7 +35,7 @@ test("customise a hoodie, save a version and export the tech pack", async ({ pag
   await page.getByRole("button", { name: "Full back" }).click();
   await page.getByRole("button", { name: "Add text" }).click();
   await page.getByLabel(/^Text/).fill("ICHC 27");
-  await page.getByLabel("Method").selectOption("chenille-patch");
+  await page.getByLabel("Method").selectOption("embroidery");
   await page.getByLabel("Personalisation").selectOption("name");
   await page.getByRole("button", { name: "Bottom", exact: true }).click();
   await page.getByRole("button", { name: "Nudge left 5 mm" }).click();
@@ -48,20 +48,28 @@ test("customise a hoodie, save a version and export the tech pack", async ({ pag
   await expect(page.getByLabel(/^Rotation/)).toHaveValue("90");
   await page.getByTestId("deco-list").getByRole("button", { name: /ICHC 27/ }).click();
   await expect(page.getByLabel(/^Rotation/)).toHaveValue("0");
-  await expect(page.getByLabel("Method")).toHaveValue("chenille-patch");
+  await expect(page.getByLabel("Method")).toHaveValue("embroidery");
   await page.getByTestId("deco-list").getByRole("button", { name: /EST 1907/ }).click();
   await page.getByRole("button", { name: "Remove this text" }).click();
   await expect(page.getByTestId("deco-list").getByRole("button")).toHaveCount(1);
   await expect(page.getByLabel(/^Text/)).toHaveValue("ICHC 27");
+  // Undo brings the removed text back, redo removes it again.
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByTestId("deco-list").getByRole("button")).toHaveCount(2);
+  await page.getByRole("button", { name: "Redo" }).click();
+  await expect(page.getByTestId("deco-list").getByRole("button")).toHaveCount(1);
+  await expect(page.getByLabel("Method").locator("option")).toHaveText(["Printed", "Embroidered"]);
+  await expect(page.getByRole("button", { name: "Right chest" })).toBeVisible();
   await page.getByRole("tab", { name: "Team sheet" }).click();
   await expect(page.getByTestId("personalised-summary")).toContainText("name on full back");
   await page.getByTestId("roster-file").setInputFiles({ name: "team.csv", mimeType: "text/csv", buffer: Buffer.from("Name,Number,Size,Qty\nOKAFOR,7,M,2\nLindqvist,10,XL,1\nNo Size,3,,1\n") });
   await expect(page.getByTestId("roster-total")).toContainText("3 garments");
   await page.getByRole("button", { name: "Add person" }).click();
   await page.getByLabel("Name 3").fill("Reyes");
-  await page.getByRole("tab", { name: "Sizes" }).click();
-  await page.getByRole("button", { name: "in", exact: true }).click();
-  await expect(page.getByLabel("Chest width (pit to pit) M")).toHaveValue("23.2");
+  await page.getByRole("tab", { name: "Size guide" }).click();
+  await expect(page.getByTestId("uk-size-guide")).toContainText("38-40");
+  await expect(page.getByTestId("uk-size-guide").locator("input")).toHaveCount(0);
+  await expect(page.getByTestId("garment-measurements").locator("input")).toHaveCount(0);
   await page.waitForTimeout(800); // let the lazy 3D chunk settle before the screenshot
   await shot(page, "02-studio");
 

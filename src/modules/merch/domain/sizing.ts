@@ -47,3 +47,16 @@ export function formatMeasure(cm: number, unit: "cm" | "in"): string {
   const v = unit === "cm" ? Math.round(cm * 10) / 10 : cmToIn(cm);
   return Number.isInteger(v) ? String(v) : v.toFixed(1);
 }
+
+/**
+ * UK unisex size guide: the chest each size is cut to fit, in inches. These are the bands UK blank
+ * garment suppliers (Fruit of the Loom, Gildan) publish for adult unisex tops.
+ */
+export const UK_SIZE_GUIDE: Record<Size, { chestIn: [number, number] }> = {
+  XS: { chestIn: [32, 34] },
+  S: { chestIn: [35, 37] },
+  M: { chestIn: [38, 40] },
+  L: { chestIn: [41, 43] },
+  XL: { chestIn: [44, 46] },
+  XXL: { chestIn: [47, 49] },
+};

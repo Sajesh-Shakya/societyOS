@@ -3,7 +3,8 @@ import { FLAT_VIEW_LABEL, buildFlat, decorationRect, type FlatView } from "../do
 import type { PointerEvent } from "react";
 import { METHODS } from "../domain/decoration";
 import { offsetForCentre, panelColour, type DesignConfig } from "../domain/schema";
-import { FONT_STACK, roamBox, type ArtworkSources, type DragTarget } from "./shared";
+import { FONTS } from "./fonts";
+import { roamBox, type ArtworkSources, type DragTarget } from "./shared";
 
 
 
@@ -76,8 +77,8 @@ export function FlatSvg({ config, view, artwork = {}, annotate = false, activeZo
                         stroke={stitched ? deco.colour : undefined}
                         strokeWidth={stitched ? 1.2 : undefined}
                         strokeDasharray={stitched ? "2.2 1.4" : undefined}
-                        fontFamily={FONT_STACK[deco.font]}
-                        fontWeight={deco.font === "script" ? 400 : 800}
+                        fontFamily={FONTS[deco.font].family}
+                        fontWeight={FONTS[deco.font].weight}
                         fontSize={Math.min(r.h * 0.82, (r.w / Math.max(1, deco.text.length)) * 1.55)}
                         textLength={deco.text.length > 1 ? r.w * 0.96 : undefined}
                         lengthAdjust="spacingAndGlyphs"

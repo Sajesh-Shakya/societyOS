@@ -15,13 +15,13 @@ import { CATALOGUE, resolveShape, type PlacementZone, type ViewId, type ZoneId }
 import { MESH_PANEL, MODEL_URL, PIPING_MM, YOKE_MM, garmentState, modelFor, type GarmentState, type MeshName } from "../domain/garment-model";
 import { decorationCentre, offsetForCentre, topAligned, type Decoration, type DesignConfig } from "../domain/schema";
 import { STITCHED, decorationExtentMm, decorationTexture, decorationTextureKey } from "./decoration-texture";
+import { DecoHandles, cornerOffsetsMm } from "./DecoHandles";
 import type { ArtworkSources, DragTarget } from "./shared";
 
 /** Every model is shown at this scale, so switching garments never changes the framing. */
 const FIT = 0.8;
 const LIFT = 0.03;
 const TEX = 1024;
-const RAISED = new Set(["3d-puff", "puff-print", "chenille-patch"]);
 
 const ENV_URL = "/textures/studio_small_03_1k.hdr";
 const GRAIN_URL = "/textures/cotton_normal.jpg";
@@ -38,10 +38,10 @@ type Preset = { position: [number, number, number]; target: [number, number, num
  * and the collar preset looks at the back of the neck, where the hood/collar print zone is.
  */
 export const VIEW_PRESETS: Record<ViewId, Preset> = {
-  front: { position: [0, 0.1, 2.2], target: [0, 0.05, 0] },
-  back: { position: [0, 0.1, -2.2], target: [0, 0.05, 0] },
-  left: { position: [2.0, 0.1, 0.4], target: [0.3, 0.05, 0] },
-  right: { position: [-2.0, 0.1, 0.4], target: [-0.3, 0.05, 0] },
+  front: { position: [0, 0.1, 1.8], target: [0, 0.05, 0] },
+  back: { position: [0, 0.1, -1.8], target: [0, 0.05, 0] },
+  left: { position: [1.7, 0.1, 0.35], target: [0.3, 0.05, 0] },
+  right: { position: [-1.7, 0.1, 0.35], target: [-0.3, 0.05, 0] },
   collar: { position: [0, 0.65, -1.1], target: [0, 0.45, 0] },
 };
 
@@ -59,7 +59,7 @@ export function CameraRig({ view, presets = VIEW_PRESETS, placing = false, recen
     const aspect = aspectRef.current;
     const p = presets[view];
     // Pull back on portrait canvases so the sleeves stay in frame on phones.
-    const k = view === "front" || view === "back" ? Math.max(1, 1.15 / aspect) : 1;
+    const k = view === "front" || view === "back" ? Math.max(1, 0.95 / aspect) : 1;
     const target = new THREE.Vector3(...p.target);
     const orbit = new THREE.Spherical().setFromVector3(new THREE.Vector3(...p.position).sub(target));
     orbit.radius *= k;
@@ -160,6 +160,7 @@ function zoneFrame(zone: PlacementZone, geos: Partial<Record<MeshName, THREE.Buf
   const { k, kx } = m;
   const h = zone.maxHeightMm * k;
   const id: ZoneId = zone.id;
+  if (id === "right-chest") return { mesh: "body", facing: "front", a: -Math.min(95 * kx, m.bodyHalf * 0.5), top: 0.5 - 190 * k + h / 2, zc: 0 };
   if (id === "left-chest") return { mesh: "body", facing: "front", a: Math.min(95 * kx, m.bodyHalf * 0.5), top: 0.5 - 190 * k + h / 2, zc: 0 };
   if (id === "centre-chest") return { mesh: "body", facing: "front", a: 0, top: 0.5 - 190 * k, zc: 0 };
   if (id === "full-back") return { mesh: "body", facing: "back", a: 0, top: 0.5 - 110 * k, zc: 0 };
@@ -213,12 +214,22 @@ function PrintDecal({ d, src, frame, zone, geo, k, kx }: { d: Decoration; src?: 
   const stitched = STITCHED.has(d.method);
   return (
     <Decal position={[p.x, p.y, p.z]} rotation={FACING[frame.facing].rot} scale={[size * kx, size * k, depthFor(frame)]} depthTest polygonOffsetFactor={-6} renderOrder={2}>
-      <meshStandardMaterial key={STITCHED.has(d.method) ? "thread" : "ink"} map={tex} bumpMap={stitched ? tex : null} bumpScale={stitched ? 3 : 0} transparent alphaTest={0.05} roughness={stitched ? 0.6 : RAISED.has(d.method) ? 0.7 : 0.9} metalness={0} polygonOffset polygonOffsetFactor={-6} polygonOffsetUnits={-40} />
+      <meshStandardMaterial key={STITCHED.has(d.method) ? "thread" : "ink"} map={tex} bumpMap={stitched ? tex : null} bumpScale={stitched ? 3 : 0} transparent alphaTest={0.05} roughness={stitched ? 0.6 : 0.9} metalness={0} polygonOffset polygonOffsetFactor={-6} polygonOffsetUnits={-40} />
     </Decal>
   );
 }
 
 /** Pale outline of the print zone being edited. */
+/** Handles around the artwork being edited, following it over the cloth. */
+function DecalHandles({ d, target, frame, geo, k, kx }: { d: Decoration; target: DragTarget; frame: Frame; geo: THREE.BufferGeometry; k: number; kx: number }) {
+  const c = decorationCentre(target.zone, d);
+  const at = (x: number, y: number) => surfacePoint(geo, frame, frame.a + (c.x + x) * kx, frame.top - (c.y + y) * k);
+  const { centre, corners } = useMemo(() => ({ centre: at(0, 0), corners: cornerOffsetsMm(d).map(([x, y]) => at(x, y)) }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [geo, frame, k, kx, c.x, c.y, d.widthMm, d.heightMm, d.rotationDeg]);
+  return <DecoHandles d={d} target={target} centre={centre} corners={corners} />;
+}
+
 function ZoneDecal({ frame, zone, geo, k, kx }: { frame: Frame; zone: PlacementZone; geo: THREE.BufferGeometry; k: number; kx: number }) {
   const b = frame.top - (zone.maxHeightMm / 2) * k;
   const p = useMemo(() => surfacePoint(geo, frame, frame.a, b), [geo, frame, b]);
@@ -403,6 +414,7 @@ export function GarmentModel({ config, artwork, drag }: { config: DesignConfig; 
               const src = d.artworkId ? artwork[d.artworkId] : undefined;
               return <PrintDecal key={d.id} d={d} src={src} frame={f} zone={zone} geo={geometry} k={metrics.k} kx={metrics.kx} />;
             })}
+            {isDragMesh && drag && state.decals.filter((d) => d.id === drag.id).map((d) => <DecalHandles key={d.id} d={d} target={drag} frame={dragFrame} geo={geometry} k={metrics.k} kx={metrics.kx} />)}
             {isDragMesh && drag && <ZoneDecal frame={dragFrame} zone={drag.zone} geo={geometry} k={metrics.k} kx={metrics.kx} />}
           </mesh>
         );

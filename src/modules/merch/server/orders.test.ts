@@ -8,7 +8,7 @@ import { acceptQuote, createSupplierLink, submitQuote } from "./supplier";
 const buyer = { buyerName: "Sam Buyer", buyerEmail: "sam@example.com", size: "M", qty: 5 };
 const named = (cfg: DesignConfig): DesignConfig => ({
   ...cfg,
-  decorations: [{ id: "b1", zoneId: "full-back", kind: "text", method: "screen-print", text: "SURNAME", font: "block", colour: "#FFFFFF", widthMm: 200, heightMm: 60, offsetXMm: 0, offsetYMm: 0, rotationDeg: 0, personalise: "name" }],
+  decorations: [{ id: "b1", zoneId: "full-back", kind: "text", method: "print", text: "SURNAME", font: "block", colour: "#FFFFFF", widthMm: 200, heightMm: 60, offsetXMm: 0, offsetYMm: 0, rotationDeg: 0, personalise: "name" }],
 });
 
 async function campaign(config: DesignConfig, maxUnits = 20) {

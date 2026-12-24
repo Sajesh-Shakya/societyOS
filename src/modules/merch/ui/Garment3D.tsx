@@ -13,7 +13,8 @@ import { modelFor } from "../domain/garment-model";
 import { STITCHED, decorationExtentMm, decorationTexture, decorationTextureKey } from "./decoration-texture";
 import { buildBeanie, buildTop } from "./garment-geometry";
 import { CameraRig, GarmentModel, StudioLighting, VIEW_PRESETS, clearGarmentAssets } from "./GarmentModel";
-import { offsetForCentre, panelColour, topAligned, type Decoration, type DesignConfig } from "../domain/schema";
+import { decorationCentre, offsetForCentre, panelColour, topAligned, type Decoration, type DesignConfig } from "../domain/schema";
+import { DecoHandles, cornerOffsetsMm } from "./DecoHandles";
 import { roamBox, type ArtworkSources, type DragTarget } from "./shared";
 
 const mm = (v: number) => v / 1000;
@@ -68,7 +69,7 @@ function useGeo<T extends Record<string, THREE.BufferGeometry | null>>(build: ()
   return geo;
 }
 
-const RAISED = new Set(["3d-puff", "puff-print", "chenille-patch"]);
+const RAISED = STITCHED;
 
 function Print({ d, src, build }: { d: Decoration; src?: string; build: (lift: number) => THREE.BufferGeometry }) {
   const invalidate = useThree((s) => s.invalidate);
@@ -233,6 +234,7 @@ function Top({ shape, config, artwork, maps, drag }: { shape: TopShape; config: 
   const zoneOf = (id: string) => zones.find((z) => z.id === id)!;
   const place: Record<string, (d: Box) => (lift: number) => THREE.BufferGeometry> = {
     "left-chest": onBody(1, Math.min(0.095, m.W * 0.5), (h) => -0.19 + h / 2),
+    "right-chest": onBody(1, -Math.min(0.095, m.W * 0.5), (h) => -0.19 + h / 2),
     "centre-chest": onBody(1, 0, () => m.frontNeck - 0.11),
     "full-back": onBody(-1, 0, () => -0.102 - (hood ? 0.03 : 0)),
     "hood-collar": (d) => hood
@@ -245,6 +247,20 @@ function Top({ shape, config, artwork, maps, drag }: { shape: TopShape; config: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [m, config.decorations, hood]);
   const dragD = drag && config.decorations.find((d) => d.id === drag.id);
+  // Where the handles sit: a 2 mm patch is placed at each corner of the artwork and its middle is the point on the cloth.
+  const handles = useMemo(() => {
+    if (!drag || !dragD || !place[drag.zone.id]) return null;
+    const z = drag.zone, c = decorationCentre(z, dragD);
+    const at = (x: number, y: number) => {
+      const g = place[z.id]({ widthMm: 2, heightMm: 2, offsetXMm: c.x + x, offsetYMm: c.y + y - (topAligned(z.id) ? 1 : z.maxHeightMm / 2) })(0.006);
+      g.computeBoundingBox();
+      const p = g.boundingBox!.getCenter(new THREE.Vector3());
+      g.dispose();
+      return p;
+    };
+    return { centre: at(0, 0), corners: cornerOffsetsMm(dragD).map(([x, y]) => at(x, y)) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [m, drag?.zone, hood, dragD?.widthMm, dragD?.heightMm, dragD?.rotationDeg, dragD?.offsetXMm, dragD?.offsetYMm]);
   const dragBuild = useMemo(() => {
     if (!drag || !place[drag.zone.id]) return null;
     const z = drag.zone, box = roamBox(z);
@@ -306,6 +322,7 @@ function Top({ shape, config, artwork, maps, drag }: { shape: TopShape; config: 
       {Object.entries(bands).map(([k, geo]) => <mesh key={k} geometry={geo}><Fabric colour={c(k.split(":")[1] as PanelId)} maps={maps} weave={shell} /></mesh>)}
       {prints.map((p) => <Print key={p.d.id} d={p.d} src={src(p.d)} build={p.build} />)}
       {drag && dragD && dragBuild && <ZoneDrag d={dragD} target={drag} build={dragBuild} />}
+      {drag && dragD && handles && <DecoHandles d={dragD} target={drag} centre={handles.centre} corners={handles.corners} />}
     </group>
   );
 }
@@ -346,10 +363,25 @@ function Beanie({ shape, config, artwork, maps }: { shape: BeanieShape; config: 
 
 /** Camera presets for the code-drawn garments, which are sized in metres. */
 const PROCEDURAL_PRESETS: typeof VIEW_PRESETS = {
-  front: { position: [0, 0.05, 2.05], target: [0, 0, 0] }, back: { position: [0, 0.05, -2.05], target: [0, 0, 0] },
-  left: { position: [1.9, 0.1, 0.55], target: [0, 0, 0] }, right: { position: [-1.9, 0.1, 0.55], target: [0, 0, 0] },
+  front: { position: [0, 0.05, 1.65], target: [0, 0, 0] }, back: { position: [0, 0.05, -1.65], target: [0, 0, 0] },
+  left: { position: [1.55, 0.1, 0.45], target: [0, 0, 0] }, right: { position: [-1.55, 0.1, 0.45], target: [0, 0, 0] },
   collar: { position: [0, 0.8, -1.2], target: [0, 0.25, 0] },
 };
+
+/** Per-model framing: how far the camera pulls back and how far its aim rises, so a hood stays in frame and a tee is not lost in the space. */
+const FRAMING: Partial<Record<DesignConfig["styleId"], { pull: number; rise: number }>> = {
+  hoodie: { pull: 1.13, rise: 0.05 },
+  "t-shirt": { pull: 0.9, rise: 0 },
+};
+function framed(base: typeof VIEW_PRESETS, f?: { pull: number; rise: number }): typeof VIEW_PRESETS {
+  if (!f) return base;
+  return Object.fromEntries(Object.entries(base).map(([id, p]) => {
+    if (id === "collar") return [id, p];
+    const target: [number, number, number] = [p.target[0], p.target[1] + f.rise, p.target[2]];
+    const position = p.position.map((v, i) => target[i] + (v + (i === 1 ? f.rise : 0) - target[i]) * f.pull) as [number, number, number];
+    return [id, { position, target }];
+  })) as typeof VIEW_PRESETS;
+}
 
 function Redraw({ signal }: { signal: unknown }) {
   const invalidate = useThree((s) => s.invalidate);
@@ -379,6 +411,7 @@ function Scene(props: Garment3DProps) {
   const asset = !!modelFor(props.config.styleId);
   // Only tops take placement drags on the model; the beanie is placed with the buttons.
   const placing = !!props.drag && resolveShape(CATALOGUE[props.config.styleId], props.config.variantId, props.config.layoutId).kind === "top";
+  const presets = useMemo(() => (asset ? framed(VIEW_PRESETS, FRAMING[props.config.styleId]) : PROCEDURAL_PRESETS), [asset, props.config.styleId]);
   return (
     <>
       {asset ? (
@@ -387,7 +420,7 @@ function Scene(props: Garment3DProps) {
           <GarmentModel config={props.config} artwork={props.artwork} drag={props.drag} />
         </Suspense>
       ) : <ProceduralScene {...props} />}
-      <CameraRig view={props.view} presets={asset ? VIEW_PRESETS : PROCEDURAL_PRESETS} placing={placing} recentre={props.recentre} />
+      <CameraRig view={props.view} presets={presets} placing={placing} recentre={props.recentre} />
       <Redraw signal={props.config} />
     </>
   );

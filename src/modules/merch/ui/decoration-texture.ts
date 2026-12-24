@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { METHODS } from "../domain/decoration";
 import type { Decoration } from "../domain/schema";
-import { FONT_STACK } from "./shared";
+import { FONTS } from "./fonts";
 
 /** Decoded artwork by source, so a texture rebuilt for the same logo draws at once instead of flashing empty. */
 const images = new Map<string, HTMLImageElement>();
@@ -76,17 +76,32 @@ export function decorationTexture(d: Decoration, src: string | undefined, onRead
     stitch(ctx, Math.max(cw, ch), pxPerMm);
   };
   if (d.kind === "text" && d.text) {
-    let size = h * 0.8;
-    const font = () => `${d.font === "script" ? 400 : 800} ${size}px ${FONT_STACK[d.font]}`;
-    ctx.font = font();
-    const measured = ctx.measureText(d.text).width;
-    if (measured > w * 0.94) size *= (w * 0.94) / measured;
-    ctx.font = font();
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = d.colour;
-    ctx.fillText(d.text, cw / 2, ch / 2);
-    finish();
+    const text = d.text, face = FONTS[d.font];
+    const font = (size: number) => `${face.weight} ${size}px ${face.family}`;
+    const draw = () => {
+      ctx.save();
+      ctx.clearRect(-cw, -ch, cw * 3, ch * 3);
+      let size = h * 0.8;
+      ctx.font = font(size);
+      const measured = ctx.measureText(text).width;
+      if (measured > w * 0.94) size *= (w * 0.94) / measured;
+      ctx.font = font(size);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = d.colour;
+      ctx.fillText(text, cw / 2, ch / 2);
+      ctx.restore();
+      ctx.save();
+      finish();
+      ctx.restore();
+      tex.needsUpdate = true;
+    };
+    draw();
+    // Web fonts load on first use; repaint once this one has arrived.
+    // Only the web font itself is awaited: its metric-matched fallback face is a local font that may not exist.
+    const web = `${face.weight} 32px ${face.family.split(",")[0]}`;
+    const repaint = () => { draw(); onReady(); };
+    if (!document.fonts.check(web, text)) void document.fonts.load(web, text).then(repaint, repaint);
   } else if (src) {
     const img = artworkImage(src);
     const draw = () => {
