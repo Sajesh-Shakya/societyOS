@@ -10,8 +10,9 @@
     scroll-padding-top: 5rem;
   }
   body { text-rendering: optimizeLegibility; }
-  ::selection { background: #cfe0d8; }
-  :focus-visible { outline: 2px solid #1c4a3f; outline-offset: 2px; border-radius: 3px; }
+  ::selection { background: #cfd4ff; }
+  html { caret-color: #2c3fe0; scrollbar-color: #b9bdcc transparent; }
+  :focus-visible { outline: 2px solid #2c3fe0; outline-offset: 2px; border-radius: 8px; }
   h1, h2, h3 { text-wrap: balance; }
   p { text-wrap: pretty; }
   textarea, input, select, button { font: inherit; }
@@ -21,19 +22,34 @@
 
 @layer components {
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-[3px] border border-transparent px-4 py-2 text-[15px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-55;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-transparent px-5 py-2 text-[15px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-55;
   }
   .btn-primary { @apply btn bg-accent text-white hover:bg-accent-hover; }
-  .btn-secondary { @apply btn border-ink/70 bg-transparent text-ink hover:bg-wash; }
+  .btn-secondary { @apply btn border-ink/25 bg-card text-ink hover:border-ink/60; }
   .btn-quiet { @apply btn min-h-9 px-2.5 py-1 text-sm font-medium text-accent underline decoration-accent/40 underline-offset-4 hover:decoration-accent; }
   .field {
-    @apply block min-h-11 w-full rounded-[3px] border border-ink/35 bg-card px-3 py-2 text-[15px] text-ink placeholder:text-mute/80 focus:border-accent;
+    @apply block min-h-11 w-full rounded-xl border border-ink/25 bg-card px-3.5 py-2 text-[15px] text-ink placeholder:text-mute/80 hover:border-ink/45 focus:border-accent;
   }
-  .field-sm { @apply field min-h-9 px-2 py-1 text-sm; }
-  .label { @apply mb-1 block text-sm font-semibold text-ink; }
-  .eyebrow { @apply text-xs font-semibold uppercase tracking-[0.14em] text-mute; }
-  .card { @apply rounded-[4px] border border-line bg-card; }
-  .rule { @apply border-t border-ink/80; }
+  .field-sm { @apply field min-h-9 rounded-lg px-2.5 py-1 text-sm; }
+  .label { @apply mb-1.5 block text-sm font-semibold text-ink; }
+  /* A small label inside a tile. Never sits above a page heading. */
+  .eyebrow { @apply text-[13px] font-semibold text-mute; }
+  .card { @apply rounded-tile bg-card; }
+  .rule { @apply border-t border-line; }
+
+  .bento { @apply grid gap-3 sm:gap-4; }
+  .tile { @apply rounded-tile bg-card p-5 sm:p-6; }
+  .tile-lime { @apply tile bg-tile-lime; }
+  .tile-lilac { @apply tile bg-tile-lilac; }
+  .tile-peach { @apply tile bg-tile-peach; }
+  .tile-sky { @apply tile bg-tile-sky; }
+  .tile-ink { @apply tile bg-tile-ink text-white; }
+  .tile-title { @apply font-display text-xl font-semibold tracking-tight; }
+  .figure { @apply font-display text-4xl font-semibold leading-none tracking-tight; }
+  .chip { @apply inline-flex min-h-9 items-center rounded-full border border-ink/20 bg-card px-3.5 text-sm font-medium text-ink transition-colors hover:border-ink/60; }
+  .chip-on { @apply chip border-ink bg-ink text-white hover:border-ink; }
+  .page { @apply mx-auto w-full max-w-page px-4 sm:px-6; }
+  .page-title { @apply font-display text-3xl font-semibold tracking-tight sm:text-[2.5rem] sm:leading-[1.08]; }
 }
 
 @media (prefers-reduced-motion: reduce) {

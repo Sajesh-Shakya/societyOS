@@ -43,7 +43,7 @@ export function SupplierPortal({ token, status, next, canAdvance, sampleFirst, l
 
   return (
     <div className="space-y-4">
-      {msg && <p role="status" className={cx("rounded-[3px] border px-3 py-2 text-sm font-medium", msg.ok ? "border-go/30 bg-go-soft text-go" : "border-stop/30 bg-stop-soft text-stop")}>{msg.text}</p>}
+      {msg && <p role="status" className={cx("rounded-lg border px-3 py-2 text-sm font-medium", msg.ok ? "border-go/30 bg-go-soft text-go" : "border-stop/30 bg-stop-soft text-stop")}>{msg.text}</p>}
 
       {next && canAdvance && (
         <div className={card}>

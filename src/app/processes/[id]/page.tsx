@@ -30,7 +30,7 @@ export default async function ProcessPage({ params }: Props) {
         <Link href="/processes" className="text-accent underline decoration-accent/40 underline-offset-4 hover:decoration-accent">All union processes</Link>
       </p>
       <p className="eyebrow mt-6">{rulebook?.name} · {PROCESS_AREA_LABEL[process.area]}</p>
-      <h1 className="mt-3 break-words font-serif text-3xl font-medium tracking-tight sm:text-4xl">{process.title}</h1>
+      <h1 className="mt-3 break-words font-display text-3xl font-medium tracking-tight sm:text-4xl">{process.title}</h1>
       <p className="mt-4 max-w-prose text-lg leading-relaxed">{process.summary}</p>
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <ProcessGuide process={process} />
@@ -42,7 +42,7 @@ export default async function ProcessPage({ params }: Props) {
           />
           {forms.length > 0 ? (
             <section aria-labelledby="forms-heading" className="card p-4 sm:p-5">
-              <h2 id="forms-heading" className="font-serif text-xl font-medium">Prepare the form</h2>
+              <h2 id="forms-heading" className="font-display text-xl font-medium">Prepare the form</h2>
               <p className="mt-2 text-sm leading-relaxed text-mute">See every question before you start and get a sheet to copy across.</p>
               <ul className="mt-3 space-y-2">
                 {forms.map((f) => (

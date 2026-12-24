@@ -9,7 +9,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   if (!authConfigured()) {
     return (
       <div className="mx-auto max-w-prose px-4 py-12 sm:px-6">
-        <h1 className="font-serif text-3xl font-medium">Workspaces are not set up yet</h1>
+        <h1 className="font-display text-3xl font-medium">Workspaces are not set up yet</h1>
         <p className="mt-3 text-mute">This deployment has no database configured. The sandbox works without one.</p>
         <Link href="/sandbox" className="btn-primary mt-6">Open the sandbox</Link>
       </div>

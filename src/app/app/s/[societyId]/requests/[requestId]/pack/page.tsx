@@ -37,7 +37,7 @@ export default async function RequestPackPage({
     <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12">
       <p className="text-sm"><Link href={back} className={link}>{request.title}</Link></p>
       <p className="eyebrow mt-6">Committee Admin Form</p>
-      <h1 className="mt-3 break-words font-serif text-3xl font-medium tracking-tight sm:text-4xl">{form.title}</h1>
+      <h1 className="mt-3 break-words font-display text-3xl font-medium tracking-tight sm:text-4xl">{form.title}</h1>
       <p className="mt-4 max-w-prose leading-relaxed text-mute">
         Prepare the answers with your committee, then one of you copies them into the union&apos;s form and submits it.
         Files and personal details are never kept here.
@@ -50,7 +50,7 @@ export default async function RequestPackPage({
         </nav>
       ) : null}
       {request.form && !started ? (
-        <p className="mt-4 max-w-prose rounded-[3px] border border-warn/40 bg-warn-soft px-3 py-2 text-sm">
+        <p className="mt-4 max-w-prose rounded-lg border border-warn/40 bg-warn-soft px-3 py-2 text-sm">
           This request already has answers for {request.form.title}. Saving here replaces them.
         </p>
       ) : null}

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { EventRequestsList } from "@/components/processes/EventRequests";
+import { DeadlineRunway } from "@/components/ui/DeadlineRunway";
 import { ConfidenceBadge, SourceLink, StatusPill } from "@/components/ui/badges";
 import { buildAnnouncement } from "@/domain/announcement";
 import { summariseBudget } from "@/domain/budget";
@@ -45,6 +46,18 @@ interface Props {
 export function PlanWorkspace({ planId, initial, today, origin, remote, homePath = "/sandbox" }: Props) {
   const { content, checklist, setContent, setChecklist, hasLocalEdits, reset, saveState, saveError } = usePlanState(planId, initial, remote);
   const [editing, setEditing] = useState(false);
+  const [tab, setTab] = useState<(typeof SECTIONS)[number][0]>("deadlines");
+  /** Inactive panels stay mounted so edits survive, and all of them print. */
+  const panel = (id: string) => (tab === id ? "" : "hidden print:block");
+  const onTabKey = (e: React.KeyboardEvent) => {
+    const i = SECTIONS.findIndex(([id]) => id === tab);
+    const next = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 + SECTIONS.length : e.key === "Home" ? 0 : e.key === "End" ? SECTIONS.length - 1 : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    const id = SECTIONS[next % SECTIONS.length][0];
+    setTab(id);
+    document.getElementById(`tab-${id}`)?.focus();
+  };
   const { facts } = content;
 
   const budget = useMemo(() => summariseBudget(content.budgetItems, facts.headcount), [content.budgetItems, facts.headcount]);
@@ -63,7 +76,7 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
   if (!evaluation || !rulebook) {
     return (
       <div className="mx-auto max-w-page px-4 py-12 sm:px-6">
-        <h1 className="font-serif text-3xl font-medium">This plan could not be checked</h1>
+        <h1 className="font-display text-3xl font-medium">This plan could not be checked</h1>
         <p className="mt-3 max-w-prose text-mute">Its details are incomplete. Start again to rebuild it.</p>
         <div className="mt-6 flex flex-wrap gap-3">
           {hasLocalEdits ? <button type="button" className="btn-secondary" onClick={reset}>Discard my edits</button> : null}
@@ -76,21 +89,57 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
   const outstanding = evaluation.requirements.filter((r) => isOutstanding(checklist, r.id)).length;
   const thresholdNote = `Thresholds are tested against ${formatGbp(evaluation.spendGbp)} of spend. ${evaluation.payment.label}: ${evaluation.payment.rationale}`;
 
+  const hazardCount = content.riskItems.length;
+  const saveNote = remote
+    ? !remote.save
+      ? "You have view access. Changes you make here are not saved."
+      : saveState === "error"
+        ? saveError
+        : saveState === "saving" || saveState === "pending"
+          ? "Saving…"
+          : saveState === "saved"
+            ? "All changes saved."
+            : "Changes save automatically for the whole committee."
+    : null;
+
   return (
-    <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12">
-      <header>
-        <p className="eyebrow">
-          {rulebook.name}
-          {body && rulebook.bodies.length > 1 ? ` · ${body.name}` : ""} · rulebook {evaluation.rulebookVersion}
-        </p>
-        <h1 className="mt-3 break-words font-serif text-3xl font-medium tracking-tight sm:text-4xl">{facts.title}</h1>
-        <p className="mt-2 text-mute">
-          {facts.eventDate ? formatLongDate(facts.eventDate) : "Date to be confirmed"}
-          {facts.location ? ` · ${facts.location}` : ""} · {facts.headcount} attending · {formatGbp(evaluation.spendGbp)} spend
-        </p>
-        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2" aria-live="polite">
+    <div className="page py-6 sm:py-8">
+      <header className="bento lg:grid-cols-4">
+        <div className="tile flex flex-col lg:col-span-2 lg:row-span-2">
+          <p className="eyebrow">
+            {rulebook.name}
+            {body && rulebook.bodies.length > 1 ? ` · ${body.name}` : ""} · rulebook {evaluation.rulebookVersion}
+          </p>
+          <h1 className="page-title mt-2 break-words">{facts.title}</h1>
+          <p className="mt-2 text-mute">
+            {facts.eventDate ? formatLongDate(facts.eventDate) : "Date to be confirmed"}
+            {facts.location ? ` · ${facts.location}` : ""} · {facts.headcount} attending
+          </p>
+          <div className="no-print mt-auto flex flex-wrap items-center gap-3 pt-6">
+            <button type="button" className="btn-secondary" aria-expanded={editing} aria-controls="plan-facts" onClick={() => setEditing((e) => !e)}>
+              {editing ? "Done editing" : "Edit event details"}
+            </button>
+            {hasLocalEdits ? (
+              <button type="button" className="btn-quiet" onClick={reset}>Discard my edits</button>
+            ) : null}
+          </div>
+          {saveNote ? <p className="no-print mt-3 text-sm text-mute" role="status">{saveNote}</p> : null}
+          {hasLocalEdits ? (
+            <p className="no-print mt-3 text-sm text-mute">
+              Your edits and checklist are saved in this browser only. The shared link shows the original plan.
+            </p>
+          ) : null}
+        </div>
+
+        <div
+          className={`${evaluation.status === "ready" ? "tile-lime" : evaluation.status === "deadline_at_risk" ? "tile bg-stop-soft" : "tile-peach"} lg:col-span-2`}
+          aria-live="polite"
+        >
           <StatusPill status={evaluation.status} />
-          <p className="text-sm text-mute">
+          <p className="figure mt-4">
+            {evaluation.nextDueDate && outstanding > 0 ? formatLongDate(evaluation.nextDueDate) : outstanding === 0 ? "All clear" : "No fixed date"}
+          </p>
+          <p className="mt-2 text-[15px]">
             {evaluation.requirements.length === 0
               ? "Nothing to submit."
               : outstanding === 0
@@ -98,47 +147,39 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
                 : `${outstanding} of ${evaluation.requirements.length} submissions outstanding` +
                   (evaluation.nextDueDate ? `, next due ${formatLongDate(evaluation.nextDueDate)}.` : ".")}
           </p>
+          <div className="mt-5">
+            <DeadlineRunway
+              today={today}
+              eventDate={facts.eventDate}
+              marks={evaluation.requirements.map((r) => ({ id: r.id, title: r.title, dueDate: r.dueDate, done: !isOutstanding(checklist, r.id) }))}
+            />
+          </div>
         </div>
-        <div className="no-print mt-5 flex flex-wrap gap-3">
-          <button type="button" className="btn-secondary" aria-expanded={editing} aria-controls="plan-facts" onClick={() => setEditing((e) => !e)}>
-            {editing ? "Done editing" : "Edit event details"}
-          </button>
-          {hasLocalEdits ? (
-            <button type="button" className="btn-quiet" onClick={reset}>Discard my edits</button>
-          ) : null}
-        </div>
-        {remote ? (
-          <p className="no-print mt-3 text-sm text-mute" role="status">
-            {!remote.save
-              ? "You have view access. Changes you make here are not saved."
-              : saveState === "error"
-                ? saveError
-                : saveState === "saving" || saveState === "pending"
-                  ? "Saving…"
-                  : saveState === "saved"
-                    ? "All changes saved."
-                    : "Changes save automatically for the whole committee."}
-          </p>
-        ) : null}
-        {hasLocalEdits ? (
-          <p className="no-print mt-3 text-sm text-mute">
-            Your edits and checklist are saved in this browser only. The shared link shows the original plan.
-          </p>
-        ) : null}
+
+        <button type="button" className="tile text-left hover:bg-card/70" onClick={() => setTab("budget")}>
+          <span className="eyebrow block">Spend</span>
+          <span className="figure mt-2 block">{formatGbp(evaluation.spendGbp)}</span>
+          <span className="mt-2 block text-sm text-mute">Pay by: {evaluation.payment.label}</span>
+        </button>
+        <button type="button" className="tile text-left hover:bg-card/70" onClick={() => setTab("risk")}>
+          <span className="eyebrow block">Hazards assessed</span>
+          <span className="figure mt-2 block">{hazardCount}</span>
+          <span className="mt-2 block text-sm text-mute">Each with controls and an owner</span>
+        </button>
       </header>
 
       {editing ? (
-        <section id="plan-facts" aria-label="Event details" className="card no-print mt-6 p-4 sm:p-6">
+        <section id="plan-facts" aria-label="Event details" className="tile no-print mt-4">
           <FactsForm facts={facts} idPrefix="plan-facts" onChange={(next) => setContent(applyFacts(content, next))} />
         </section>
       ) : null}
 
       {evaluation.notices.length > 0 ? (
-        <ul className="mt-6 space-y-3" aria-label="Things to know">
+        <ul className="mt-4 grid gap-3 md:grid-cols-2" aria-label="Things to know">
           {evaluation.notices.map((n) => (
             <li
               key={n.id}
-              className={`rounded-[4px] border p-4 ${n.tone === "warning" ? "border-warn/40 bg-warn-soft" : "border-line bg-wash"}`}
+              className={n.tone === "warning" ? "tile-peach" : "tile-lilac"}
             >
               <p className="font-semibold">{n.title}</p>
               <p className="mt-1 leading-relaxed">{n.body}</p>
@@ -151,40 +192,51 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
         </ul>
       ) : null}
 
-      <nav aria-label="Plan sections" className="no-print sticky top-0 z-10 -mx-4 mt-8 overflow-x-auto border-y border-line bg-paper px-4 sm:-mx-6 sm:px-6">
-        <ul className="flex gap-1 whitespace-nowrap">
-          {SECTIONS.map(([id, label]) => (
-            <li key={id}>
-              <a href={`#${id}`} className="inline-flex min-h-11 items-center rounded-[3px] px-2.5 text-sm font-medium text-ink hover:underline">
-                {label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <div
+        role="tablist"
+        aria-label="Plan sections"
+        onKeyDown={onTabKey}
+        className="no-print sticky top-0 z-10 -mx-4 mt-4 flex gap-2 overflow-x-auto bg-paper px-4 py-3 sm:-mx-6 sm:px-6"
+      >
+        {SECTIONS.map(([id, label]) => (
+          <button
+            key={id}
+            id={`tab-${id}`}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            aria-controls={id}
+            tabIndex={tab === id ? 0 : -1}
+            onClick={() => setTab(id)}
+            className={`${tab === id ? "chip-on" : "chip"} min-h-11 whitespace-nowrap`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
-      <section id="deadlines" aria-labelledby="deadlines-h" className="scroll-mt-16 pt-10">
-        <h2 id="deadlines-h" className="font-serif text-2xl font-medium">Deadlines and submissions</h2>
+      <section id="deadlines" role="tabpanel" aria-labelledby="deadlines-h" className={`tile mt-1 ${panel("deadlines")}`}>
+        <h2 id="deadlines-h" className="tile-title text-2xl">Deadlines and submissions</h2>
         <div className="mt-4">
           <DeadlinesSection content={content} evaluation={evaluation} checklist={checklist} onChecklist={setChecklist} today={today} />
         </div>
         {remote || requests.needed.length + requests.optional.length === 0 ? null : (
           <div className="no-print mt-8">
-            <h3 className="font-serif text-xl font-medium">Union requests for this event</h3>
+            <h3 className="tile-title">Union requests for this event</h3>
             <div className="mt-3"><EventRequestsList plan={requests} /></div>
           </div>
         )}
       </section>
 
-      <section id="risk" aria-labelledby="risk-h" className="scroll-mt-16 pt-12">
-        <h2 id="risk-h" className="font-serif text-2xl font-medium">Risk assessment</h2>
+      <section id="risk" role="tabpanel" aria-labelledby="risk-h" className={`tile mt-1 ${panel("risk")}`}>
+        <h2 id="risk-h" className="tile-title text-2xl">Risk assessment</h2>
         <div className="mt-4">
           <RiskSection items={content.riskItems} onChange={(riskItems) => update({ ...content, riskItems })} />
         </div>
       </section>
 
-      <section id="budget" aria-labelledby="budget-h" className="scroll-mt-16 pt-12">
-        <h2 id="budget-h" className="font-serif text-2xl font-medium">Budget</h2>
+      <section id="budget" role="tabpanel" aria-labelledby="budget-h" className={`tile mt-1 ${panel("budget")}`}>
+        <h2 id="budget-h" className="tile-title text-2xl">Budget</h2>
         <div className="mt-4">
           <BudgetSection
             items={content.budgetItems}
@@ -202,8 +254,8 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
         </div>
       </section>
 
-      <section id="share" aria-labelledby="share-h" className="scroll-mt-16 pt-12">
-        <h2 id="share-h" className="font-serif text-2xl font-medium">Announcement and member FAQ</h2>
+      <section id="share" role="tabpanel" aria-labelledby="share-h" className={`tile mt-1 ${panel("share")}`}>
+        <h2 id="share-h" className="tile-title text-2xl">Announcement and member FAQ</h2>
         <div className="mt-4">
           <ShareSection
             announcement={buildAnnouncement(content, faqUrl ?? undefined)}
@@ -215,7 +267,7 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
         </div>
         {remote ? null : (
         <div className="no-print mt-8 max-w-prose">
-          <h3 className="font-serif text-xl font-medium">Try a member question</h3>
+          <h3 className="tile-title">Try a member question</h3>
           <p className="mt-1 text-sm text-mute">
             Answers come only from the plan as it was shared. Anything it does not cover is passed to the committee.
           </p>
@@ -224,14 +276,14 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
         )}
       </section>
 
-      <section id="exports" aria-labelledby="exports-h" className="no-print scroll-mt-16 pt-12">
-        <h2 id="exports-h" className="font-serif text-2xl font-medium">Exports</h2>
+      <section id="exports" role="tabpanel" aria-labelledby="exports-h" className={`no-print tile mt-1 ${panel("exports")}`}>
+        <h2 id="exports-h" className="tile-title text-2xl">Exports</h2>
         <div className="mt-4">
           <ExportsSection planId={planId} content={content} evaluation={evaluation} checklist={checklist} />
         </div>
       </section>
 
-      <p className="mt-12 max-w-prose border-t border-line pt-5 text-sm text-mute">
+      <p className="mt-6 max-w-prose px-1 text-sm text-mute">
         Society OS prepares your submissions; it does not file them. Your union decides, and its own systems remain the
         record. Rules labelled &ldquo;Confirm with your union&rdquo; are our best reading, not published policy.
       </p>

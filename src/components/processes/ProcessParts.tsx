@@ -28,7 +28,7 @@ const STATE_STYLE: Record<RequestState, string> = {
 
 export function RequestStatePill({ state }: { state: RequestState }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-2.5 py-1 text-sm font-semibold ${STATE_STYLE[state]}`}>
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1 text-sm font-semibold ${STATE_STYLE[state]}`}>
       <span aria-hidden className="h-2 w-2 rounded-full bg-current" />
       {STATE_LABEL[state]}
     </span>
@@ -85,7 +85,7 @@ export function ProcessGuide({ process }: { process: ProcessDefinition }) {
       </dl>
 
       <section aria-labelledby="steps-heading">
-        <h2 id="steps-heading" className="font-serif text-2xl font-medium">Steps</h2>
+        <h2 id="steps-heading" className="font-display text-2xl font-medium">Steps</h2>
         <ol className="mt-3 list-decimal space-y-2 pl-5 leading-relaxed marker:font-semibold">
           {process.steps.map((s) => <li key={s}>{s}</li>)}
         </ol>
@@ -93,7 +93,7 @@ export function ProcessGuide({ process }: { process: ProcessDefinition }) {
 
       {process.watchOuts?.length ? (
         <section aria-labelledby="watch-heading">
-          <h2 id="watch-heading" className="font-serif text-2xl font-medium">What gets it sent back</h2>
+          <h2 id="watch-heading" className="font-display text-2xl font-medium">What gets it sent back</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 leading-relaxed">
             {process.watchOuts.map((s) => <li key={s}>{s}</li>)}
           </ul>
@@ -102,7 +102,7 @@ export function ProcessGuide({ process }: { process: ProcessDefinition }) {
 
       {process.followUps?.length ? (
         <section aria-labelledby="follow-heading">
-          <h2 id="follow-heading" className="font-serif text-2xl font-medium">Still owed after approval</h2>
+          <h2 id="follow-heading" className="font-display text-2xl font-medium">Still owed after approval</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 leading-relaxed">
             {process.followUps.map((s) => <li key={s}>{s}</li>)}
           </ul>
@@ -110,7 +110,7 @@ export function ProcessGuide({ process }: { process: ProcessDefinition }) {
       ) : null}
 
       <section aria-labelledby="sources-heading">
-        <h2 id="sources-heading" className="font-serif text-2xl font-medium">Sources</h2>
+        <h2 id="sources-heading" className="font-display text-2xl font-medium">Sources</h2>
         <p className="mt-2"><ConfidenceBadge confidence={process.confidence} /></p>
         <ul className="mt-3 space-y-1">
           {process.sources.map((s) => <li key={s.url}><SourceLink source={s} /></li>)}

@@ -60,7 +60,7 @@ export function MoneyHelper({ today }: { today: string }) {
   return (
     <div className="mt-8 grid gap-6 lg:grid-cols-2">
       <section aria-labelledby="route-heading" className="card p-4 sm:p-5 lg:col-span-2">
-        <h2 id="route-heading" className="font-serif text-xl font-medium">How should we pay for it?</h2>
+        <h2 id="route-heading" className="font-display text-xl font-medium">How should we pay for it?</h2>
         <div className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2">
           <div>
             <label htmlFor="money-amount" className="label">Cost in pounds</label>
@@ -126,7 +126,7 @@ export function MoneyHelper({ today }: { today: string }) {
 
       {evidence ? (
         <section aria-labelledby="evidence-heading" className="card p-4 sm:p-5 lg:col-span-2">
-          <h2 id="evidence-heading" className="font-serif text-xl font-medium">What the claim needs</h2>
+          <h2 id="evidence-heading" className="font-display text-xl font-medium">What the claim needs</h2>
           <div className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2">
             <div>
               <label htmlFor="money-receipts" className="label">Number of receipts</label>
@@ -148,7 +148,7 @@ export function MoneyHelper({ today }: { today: string }) {
       ) : null}
 
       <section aria-labelledby="payrun-heading" className="card p-4 sm:p-5">
-        <h2 id="payrun-heading" className="font-serif text-xl font-medium">When will it be paid?</h2>
+        <h2 id="payrun-heading" className="font-display text-xl font-medium">When will it be paid?</h2>
         <label htmlFor="money-approved" className="label mt-3">Date the last approval comes through</label>
         <input id="money-approved" type="date" className="field max-w-[14rem]" value={approvedOn} onChange={(e) => setApprovedOn(e.target.value)} />
         <label className="mt-3 flex items-start gap-3">
@@ -170,7 +170,7 @@ export function MoneyHelper({ today }: { today: string }) {
       </section>
 
       <section aria-labelledby="vat-heading" className="card p-4 sm:p-5">
-        <h2 id="vat-heading" className="font-serif text-xl font-medium">What does the invoice come to?</h2>
+        <h2 id="vat-heading" className="font-display text-xl font-medium">What does the invoice come to?</h2>
         <label htmlFor="money-net" className="label mt-3">Amount before VAT, in pounds</label>
         <input id="money-net" inputMode="decimal" autoComplete="off" className="field max-w-[14rem]" value={netText} onChange={(e) => setNetText(e.target.value)} />
         <label htmlFor="money-vat" className="label mt-3">VAT code</label>
@@ -190,7 +190,7 @@ export function MoneyHelper({ today }: { today: string }) {
       </section>
 
       <section aria-labelledby="chase-heading" className="card p-4 sm:p-5 lg:col-span-2">
-        <h2 id="chase-heading" className="font-serif text-xl font-medium">Has a customer not paid an invoice?</h2>
+        <h2 id="chase-heading" className="font-display text-xl font-medium">Has a customer not paid an invoice?</h2>
         <label htmlFor="money-sent" className="label mt-3">Date the invoice was sent</label>
         <input id="money-sent" type="date" className="field max-w-[14rem]" value={sentOn} max={today} onChange={(e) => setSentOn(e.target.value)} />
         <p role="status" className="mt-3 min-h-6 max-w-prose leading-relaxed">

@@ -43,7 +43,7 @@ export default async function SocietyYearPage({ params }: { params: Promise<{ so
       <p className="text-sm">
         <Link href={`/app/s/${society.id}`} className="text-accent underline decoration-accent/40 underline-offset-4 hover:decoration-accent">{society.name}</Link>
       </p>
-      <h1 className="mt-6 font-serif text-3xl font-medium tracking-tight sm:text-4xl">The committee year {plan.year.label}</h1>
+      <h1 className="mt-6 font-display text-3xl font-medium tracking-tight sm:text-4xl">The committee year {plan.year.label}</h1>
       <p className="mt-4 max-w-prose leading-relaxed text-mute">
         {plan.datesMissing
           ? "Nothing to show against the Union's dates yet."
@@ -54,13 +54,13 @@ export default async function SocietyYearPage({ params }: { params: Promise<{ so
       <YearPlanView plan={plan} societyId={society.id} canTrack={canEdit(society.role)} />
 
       <section aria-labelledby="handover-heading" className="mt-10">
-        <h2 id="handover-heading" className="font-serif text-2xl font-medium">Handover document</h2>
+        <h2 id="handover-heading" className="font-display text-2xl font-medium">Handover document</h2>
         <p className="mt-2 max-w-prose leading-relaxed text-mute">
           Written from what is saved here: open requests, this year&apos;s dates and events. It holds no logins, bank details or
           personal details. Pass those on in person.
         </p>
         <label htmlFor="handover-text" className="sr-only">Handover document as text</label>
-        <textarea id="handover-text" readOnly rows={16} value={handover} className="mt-3 block w-full rounded-[3px] border border-line bg-wash p-3 font-mono text-sm" />
+        <textarea id="handover-text" readOnly rows={16} value={handover} className="mt-3 block w-full rounded-lg border border-line bg-wash p-3 font-mono text-sm" />
         <div className="mt-3"><CopyButton text={handover} label="Copy the handover document" /></div>
       </section>
     </div>

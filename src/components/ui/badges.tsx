@@ -9,7 +9,7 @@ const STATUS_STYLE: Record<ReadinessStatus, string> = {
 
 export function StatusPill({ status }: { status: ReadinessStatus }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-[3px] border px-2.5 py-1 text-sm font-semibold ${STATUS_STYLE[status]}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-semibold ${STATUS_STYLE[status]}`}>
       <span aria-hidden className="h-2 w-2 rounded-full bg-current" />
       {STATUS_LABEL[status]}
     </span>
@@ -19,9 +19,9 @@ export function StatusPill({ status }: { status: ReadinessStatus }) {
 /** Verified rules cite a union page. Everything else is labelled so nobody mistakes it for policy. */
 export function ConfidenceBadge({ confidence }: { confidence: Confidence }) {
   return confidence === "verified" ? (
-    <span className="inline-flex rounded-[3px] border border-go/40 bg-go-soft px-1.5 py-0.5 text-xs font-semibold text-go">Verified rule</span>
+    <span className="inline-flex rounded-full border border-go/40 bg-go-soft px-2 py-0.5 text-xs font-semibold text-go">Verified rule</span>
   ) : (
-    <span className="inline-flex rounded-[3px] border border-warn/40 bg-warn-soft px-1.5 py-0.5 text-xs font-semibold text-warn">
+    <span className="inline-flex rounded-full border border-warn/40 bg-warn-soft px-2 py-0.5 text-xs font-semibold text-warn">
       Confirm with your union
     </span>
   );

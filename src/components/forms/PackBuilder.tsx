@@ -129,7 +129,7 @@ export function PackBuilder({ form, initial, today, calendar, save, readOnly = f
   return (
     <div className="grid gap-10 lg:grid-cols-2">
       <section aria-labelledby="pack-questions">
-        <h2 id="pack-questions" className="font-serif text-2xl font-medium">Prepare the answers</h2>
+        <h2 id="pack-questions" className="font-display text-2xl font-medium">Prepare the answers</h2>
         <p className="mt-2 text-sm leading-relaxed text-mute">{form.startWith} The questions below follow the form&apos;s wording and order.</p>
         <div className="mt-6 space-y-6">
           {shown.map((field) => (
@@ -147,7 +147,7 @@ export function PackBuilder({ form, initial, today, calendar, save, readOnly = f
       </section>
 
       <section aria-labelledby="pack-sheet" className="lg:sticky lg:top-6 lg:self-start">
-        <h2 id="pack-sheet" className="font-serif text-2xl font-medium">Your pack</h2>
+        <h2 id="pack-sheet" className="font-display text-2xl font-medium">Your pack</h2>
         <div role="status" className="card mt-4 p-4">
           <p className="font-semibold">
             {check.ready ? "Ready for a committee member to review and submit." : `${check.missing.length} required ${check.missing.length === 1 ? "answer" : "answers"} missing${check.problems.length ? `, ${check.problems.length} to fix` : ""}.`}

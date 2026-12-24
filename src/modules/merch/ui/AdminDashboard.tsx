@@ -78,22 +78,34 @@ export function AdminDashboard({ campaigns, sandbox, storeMode }: { campaigns: A
     }
   };
 
+  const netTotal = campaigns.reduce((n, c) => n + c.margin.platform_cut_net, 0);
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Merch operations</h1>
-          <p className="text-sm text-mute">{sandbox ? "Sandbox payments" : "Live Stripe payments"} · {storeMode} store</p>
+    <div className="space-y-3 sm:space-y-4">
+      <div className="grid gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className={cx(card, "flex flex-col lg:col-span-2")}>
+          <h1 className="font-display text-3xl font-semibold tracking-tight">Merch operations</h1>
+          <p className="mt-1 text-sm text-mute">{sandbox ? "Sandbox payments" : "Live Stripe payments"} · {storeMode} store</p>
+          <div className="mt-auto flex flex-wrap gap-2 pt-5">
+            <a className={btnGhost} href="/api/merch/admin/export?kind=reconciliation">Reconciliation CSV</a>
+            <button type="button" className={btnGhost} onClick={async () => { await fetch("/api/merch/admin/session", { method: "DELETE" }); router.refresh(); }}>Sign out</button>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <a className={btnGhost} href="/api/merch/admin/export?kind=reconciliation">Reconciliation CSV</a>
-          <button type="button" className={btnGhost} onClick={async () => { await fetch("/api/merch/admin/session", { method: "DELETE" }); router.refresh(); }}>Sign out</button>
+        <div className="rounded-tile bg-tile-sky p-5 sm:p-6">
+          <p className="text-[13px] font-semibold">Campaigns</p>
+          <p className="mt-2 font-display text-4xl font-semibold leading-none">{campaigns.length}</p>
+          <p className="mt-2 text-sm">{campaigns.filter((c) => c.status === "live").length} taking orders</p>
+        </div>
+        <div className={cx("rounded-tile p-5 sm:p-6", netTotal >= 0 ? "bg-tile-lime" : "bg-stop-soft")}>
+          <p className="text-[13px] font-semibold">Platform cut (net), all campaigns</p>
+          <p className="mt-2 font-display text-4xl font-semibold leading-none tabular-nums">{formatGbp(netTotal)}</p>
+          <p className="mt-2 text-sm">{campaigns.reduce((n, c) => n + c.units, 0)} units paid</p>
         </div>
       </div>
-      {msg && <p role="status" className={cx("rounded-[3px] border px-3 py-2 text-sm font-medium", msg.ok ? "border-go/30 bg-go-soft text-go" : "border-stop/30 bg-stop-soft text-stop")}>{msg.text}</p>}
+      {msg && <p role="status" className={cx("rounded-xl border px-4 py-2.5 text-sm font-medium", msg.ok ? "border-go/30 bg-go-soft text-go" : "border-stop/30 bg-stop-soft text-stop")}>{msg.text}</p>}
 
       <details className={card} open={campaigns.length === 0}>
-        <summary className="cursor-pointer text-base font-semibold">New group-buy campaign</summary>
+        <summary className="cursor-pointer font-display text-xl font-semibold tracking-tight">New group-buy campaign</summary>
         <form className="mt-4 grid gap-3 sm:grid-cols-2" aria-label="New campaign" onSubmit={async (e) => {
           e.preventDefault();
           const form = e.currentTarget;
@@ -114,7 +126,7 @@ export function AdminDashboard({ campaigns, sandbox, storeMode }: { campaigns: A
             <legend className={label}>Price breaks (GBP per piece, by total units in the batch)</legend>
             <div className="grid grid-cols-3 gap-2">
               {tiers.map((t, i) => (
-                <div key={i} className="rounded-[3px] border border-line p-2">
+                <div key={i} className="rounded-2xl bg-paper p-3">
                   <label className="text-[11px] text-mute" htmlFor={`t-q-${i}`}>From units</label>
                   <input id={`t-q-${i}`} type="number" min={1} className={cx(input, "mb-1")} value={t.minQty} onChange={(e) => setTiers((ts) => ts.map((x, j) => (j === i ? { ...x, minQty: Number(e.target.value) } : x)))} />
                   <label className="text-[11px] text-mute" htmlFor={`t-p-${i}`}>Price £</label>
@@ -134,7 +146,7 @@ export function AdminDashboard({ campaigns, sandbox, storeMode }: { campaigns: A
         <section key={c.id} className={card} data-campaign={c.slug}>
           <button type="button" className="flex w-full flex-wrap items-center justify-between gap-2 text-left" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>
             <span>
-              <span className="block text-base font-semibold">{c.title}</span>
+              <span className="block font-display text-xl font-semibold tracking-tight">{c.title}</span>
               <span className="text-sm text-mute">{c.societyName} · {c.units}/{c.moq} MOQ · {STATUS_LABEL[c.pipeline]} · {c.status}</span>
             </span>
             <span className={cx("rounded-full px-3 py-1 text-sm font-semibold", c.margin.platform_cut_net >= 0 ? "bg-go-soft text-go" : "bg-stop-soft text-stop")} data-testid="platform-cut">
@@ -143,8 +155,8 @@ export function AdminDashboard({ campaigns, sandbox, storeMode }: { campaigns: A
           </button>
 
           {open === c.id && (
-            <div className="mt-4 grid gap-5 lg:grid-cols-2">
-              <div>
+            <div className="mt-5 grid gap-3 lg:grid-cols-2">
+              <div className="rounded-2xl bg-paper p-4 sm:p-5">
                 <h3 className="text-sm font-semibold">Margin ledger</h3>
                 <table className="mt-2 w-full text-sm" data-testid="ledger">
                   <tbody>
@@ -167,8 +179,8 @@ export function AdminDashboard({ campaigns, sandbox, storeMode }: { campaigns: A
                 {c.unionFlags.length > 0 && <ul className="mt-3 list-disc space-y-1 pl-5 text-xs text-warn">{c.unionFlags.map((f) => <li key={f}>{f}</li>)}</ul>}
               </div>
 
-              <div className="space-y-4">
-                <div>
+              <div className="grid content-start gap-3">
+                <div className="rounded-2xl bg-paper p-4 sm:p-5">
                   <h3 className="text-sm font-semibold">Supplier</h3>
                   <p className="mt-1 text-sm">PO reference: {c.po ? <strong className="font-mono">{c.po}</strong> : <button type="button" className="font-semibold text-accent underline" disabled={busy} onClick={() => void act("generate_po", c.id, {}, "PO reference generated")}>Generate</button>}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
@@ -176,13 +188,13 @@ export function AdminDashboard({ campaigns, sandbox, storeMode }: { campaigns: A
                     {c.next && <button type="button" className={btnGhost} disabled={busy} onClick={() => void act("advance", c.id, { to: c.next }, "Status updated")}>Mark: {STATUS_LABEL[c.next]}</button>}
                   </div>
                   {bundle?.campaignId === c.id && (
-                    <div className="mt-3 rounded-[3px] bg-wash p-3 text-sm">
+                    <div className="mt-3 rounded-2xl bg-tile-sky p-4 text-sm">
                       <p className="font-semibold">Supplier portal link (shown once)</p>
                       <input readOnly className={cx(input, "mt-1 font-mono text-xs")} value={bundle.url} data-testid="supplier-url" onFocus={(e) => e.currentTarget.select()} />
                       {bundle.bundle && (
                         <>
                           <div className="mt-2 flex flex-wrap gap-2">{bundle.bundle.links.map((l) => <a key={l.label} className={btnGhost} href={l.href} target="_blank" rel="noreferrer">{l.label}</a>)}</div>
-                          <textarea readOnly rows={7} className="mt-2 w-full rounded-[3px] border border-line bg-card p-2 font-mono text-xs" value={bundle.bundle.text} aria-label="Supplier brief" />
+                          <textarea readOnly rows={7} className="mt-2 w-full rounded-lg border border-line bg-card p-2 font-mono text-xs" value={bundle.bundle.text} aria-label="Supplier brief" />
                         </>
                       )}
                     </div>
@@ -199,7 +211,7 @@ export function AdminDashboard({ campaigns, sandbox, storeMode }: { campaigns: A
                   )}
                 </div>
 
-                <div>
+                <div className="rounded-2xl bg-paper p-4 sm:p-5">
                   <h3 className="text-sm font-semibold">Quotes</h3>
                   {c.quotes.length === 0 ? <p className="text-sm text-mute">No quote yet.</p> : c.quotes.map((q) => (
                     <div key={q.id} className="mt-1 flex items-center justify-between gap-2 border-t border-line py-1.5 text-sm">
@@ -209,7 +221,7 @@ export function AdminDashboard({ campaigns, sandbox, storeMode }: { campaigns: A
                   ))}
                 </div>
 
-                <div>
+                <div className="rounded-2xl bg-paper p-4 sm:p-5">
                   <h3 className="text-sm font-semibold">QC & shipping</h3>
                   {c.qc.length === 0 && <p className="text-sm text-mute">No QC media yet.</p>}
                   {c.qc.map((q, i) => <p key={i} className="text-sm"><span className="text-mute">{q.stage === "sample" ? "Sample" : "Pre-dispatch"}:</span> <a className="break-all text-accent underline" href={q.url} target="_blank" rel="noreferrer noopener">{q.url}</a> {q.note}</p>)}
@@ -221,7 +233,7 @@ export function AdminDashboard({ campaigns, sandbox, storeMode }: { campaigns: A
                   {c.originProof && <p className="text-sm">Origin proof: {c.originProof}</p>}
                 </div>
 
-                <div>
+                <div className="rounded-2xl bg-paper p-4 sm:p-5">
                   <h3 className="text-sm font-semibold">Supplier settlement (manual transfer, 50% / 50%)</h3>
                   {!c.due ? <p className="text-sm text-mute">Accept a quote to see what is due.</p> : (
                     <>

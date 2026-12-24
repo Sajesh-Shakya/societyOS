@@ -33,7 +33,7 @@ export default async function FormPage({ params }: Props) {
         </p>
       ) : null}
       <p className="eyebrow mt-6">{rulebook?.name} · Committee Admin Form</p>
-      <h1 className="mt-3 break-words font-serif text-3xl font-medium tracking-tight sm:text-4xl">{form.title}</h1>
+      <h1 className="mt-3 break-words font-display text-3xl font-medium tracking-tight sm:text-4xl">{form.title}</h1>
       <p className="mt-4 max-w-prose leading-relaxed text-mute">
         Work out your answers here, then copy them into the union&apos;s form. Nothing you type on this page is saved or sent anywhere.
         Do not enter student numbers, phone numbers or bank details.

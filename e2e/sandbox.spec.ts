@@ -43,6 +43,7 @@ test("a preset becomes a plan with deadlines, budget and exports", async ({ page
   await expect(page).toHaveURL(/\/plan\/[\w-]+$/);
   await expect(page.getByText(/rulebook \d{4}\.\d+/).first()).toBeVisible();
   await expect(page.getByText("Action required").first()).toBeVisible();
+  await page.getByRole("tab", { name: "Exports" }).click();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: /calendar/i }).first().click();
   expect((await download).suggestedFilename()).toMatch(/-deadlines\.ics$/);
