@@ -189,9 +189,17 @@ describe("requestAfterEvent", () => {
   });
 
   it("leaves a request alone once it has been submitted", () => {
-    for (const status of ["submitted", "changes_requested", "approved", "rejected", "closed"] as const) {
+    for (const status of ["submitted", "changes_requested", "approved", "closed"] as const) {
       expect(after(request({ status, submittedOn: "2027-01-02" }), imperial({ isOffCampus: true, eventDate: "2027-05-07" }), "approved")).toBeNull();
     }
+  });
+
+  it("takes a rejected request up again only when its checklist row is ticked as sent again", () => {
+    const rejected = request({ status: "rejected", submittedOn: "2027-01-02" });
+    const moved = imperial({ isOffCampus: true, eventDate: "2027-05-07" });
+    expect(after(rejected, moved, "submitted")).toEqual({ status: "submitted", submittedOn: TODAY });
+    expect(after(rejected, moved, "approved")).toEqual({ status: "approved", submittedOn: TODAY });
+    for (const row of ["todo", "drafted", undefined] as const) expect(after(rejected, moved, row)).toBeNull();
   });
 
   it("dates an optional request by the event and keeps its own case", () => {

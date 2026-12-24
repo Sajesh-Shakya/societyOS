@@ -77,6 +77,8 @@ describe("payRunMayMove", () => {
     expect(payRunMayMove(payRun("2027-03-22", 0), cal)).toBe(true);
     expect(moneyNote("imperial.claim", { status: "preparing" }, "2027-03-22", cal)?.text).toContain("may move");
     expect(moneyNote("imperial.claim", { status: "preparing" }, "2027-03-08", cal)?.text).not.toContain("may move");
+    // On a Wednesday both runs are given: the warning sits with the one it is about (here the first, which clears on Easter Monday).
+    expect(moneyNote("imperial.claim", { status: "preparing" }, "2027-03-24", cal)?.text).toMatch(/2027-03-29\. The Union is closed.*After midday.*\d\.$/);
   });
 });
 
