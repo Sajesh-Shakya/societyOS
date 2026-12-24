@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { EventRequestsList } from "@/components/processes/EventRequests";
 import { DeadlineRunway } from "@/components/ui/DeadlineRunway";
@@ -47,6 +47,16 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
   const { content, checklist, setContent, setChecklist, hasLocalEdits, reset, saveState, saveError } = usePlanState(planId, initial, remote);
   const [editing, setEditing] = useState(false);
   const [tab, setTab] = useState<(typeof SECTIONS)[number][0]>("deadlines");
+  /** A link to a section (#budget) opens that tab. */
+  useEffect(() => {
+    const fromHash = () => {
+      const id = window.location.hash.slice(1);
+      if (SECTIONS.some(([s]) => s === id)) setTab(id as (typeof SECTIONS)[number][0]);
+    };
+    fromHash();
+    window.addEventListener("hashchange", fromHash);
+    return () => window.removeEventListener("hashchange", fromHash);
+  }, []);
   /** Inactive panels stay mounted so edits survive, and all of them print. */
   const panel = (id: string) => (tab === id ? "" : "hidden print:block");
   const onTabKey = (e: React.KeyboardEvent) => {
