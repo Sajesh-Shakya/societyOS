@@ -62,7 +62,7 @@ export function ProcessDirectory({ groups }: { groups: Group[] }) {
       </div>
 
       {shown.length === 0 ? (
-        <p className="tile mt-3 sm:mt-4">
+        <p className="tile mt-3 break-words [overflow-wrap:anywhere] sm:mt-4">
           No process matches &ldquo;{query}&rdquo;.{" "}
           <button type="button" className="font-semibold text-accent underline underline-offset-4" onClick={() => { setQuery(""); setArea(null); }}>
             Show all processes
