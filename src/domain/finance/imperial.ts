@@ -297,7 +297,7 @@ export function moneyNote(
         ? "A claim that is fully approved"
         : "A purchase order that is approved, with a valid invoice uploaded and the goods receipted,";
     const run = payRun(todayIso, 0);
-    const moves = (...runs: PayRun[]) => (runs.some((r) => payRunMayMove(r, cal)) ? ` ${PAY_RUN_MAY_MOVE}` : "");
+    const moves = (r: PayRun) => (payRunMayMove(r, cal) ? ` ${PAY_RUN_MAY_MOVE}` : "");
     if (run.cutoff !== todayIso) {
       return { heading: "Next pay run", text: `${ready} by 12:00 midday ${run.cutoff} is paid on ${run.paid} and should reach the account by ${run.clears}.${moves(run)}` };
     }
@@ -305,7 +305,7 @@ export function moneyNote(
     const later = payRun(todayIso, F.payRun.cutoffMinutes + 1);
     return {
       heading: "Next pay run",
-      text: `${ready} by 12:00 midday today is paid on ${run.paid} and should reach the account by ${run.clears}. After midday it waits for the run paid on ${later.paid}.${moves(run, later)}`,
+      text: `${ready} by 12:00 midday today is paid on ${run.paid} and should reach the account by ${run.clears}.${moves(run)} After midday it waits for the run paid on ${later.paid}.${moves(later)}`,
     };
   }
   return null;
