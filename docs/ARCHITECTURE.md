@@ -138,7 +138,55 @@ unique key).
   views can be added without changing the events schema.
 - **Billing** — `societies.plan` (`free` / `pro`) exists and is not enforced.
 
-## 8. Trade-offs taken
+## 8. Union processes and tracked requests
+
+`src/domain/processes` is a second pure registry beside the rulebooks. A `ProcessDefinition` is one union
+process (room booking, refund, sponsorship agreement): where it is submitted, who submits, the published
+lead and response times, steps, watch-outs and sources. `KeyDate` holds the dates the union publishes for
+the year. Both are constants; nothing in them comes from a model or a user.
+
+A society tracks an instance of a process as a row in `requests` (process id, title, needed-by date,
+status, submitted date, reference, notes). `trackRequest()` derives the rest on every render: the
+submit-by date, the date an answer is due, and a state (`on-track`, `due-soon`, `late`, `waiting`,
+`chase`, `act`, `done`). None of that is stored. The daily cron calls `runRequestReminders()`, which
+claims a row in `request_reminder_log` per request, stage and date before it emails owners and committee.
+
+Society OS never submits. Links out are repository constants, and the pages say who presses submit.
+
+## 9. Union forms and packs
+
+`src/domain/forms` describes a union form question by question: a `FormDefinition` holds the form's
+own wording, options and show/hide rules as constants. Three pure functions do the work:
+
+- `visibleFields(def, answers)` — the questions the union's form would show for these answers.
+- `checkAnswers(def, answers, { today, calendar })` — required answers still missing, fixed rule
+  checks (a room booking starts at least 5 working days out; a sponsorship ends by 31 July), files to
+  attach and details to type on the form.
+- `copySheet` / `sheetText` — the answers in form order, to copy across.
+
+`cleanAnswers` runs before every save and after every load. It drops unknown fields, answers to
+hidden questions, options the form does not offer, uploads, and any field marked `enterOnForm`
+(a CID, a phone number, a named person). Those are never stored: `requests.answers` holds only what
+survives. A request's `form_id` is trusted only while that form still belongs to its process.
+
+The same `PackBuilder` component runs on the public `/forms/[id]` pages, where nothing leaves the
+browser, and in the workspace, where a server action saves the cleaned answers. Neither submits.
+
+## 10. Requests an event needs
+
+`suggestRequests(facts, evaluation)` in `src/domain/processes/event-requests.ts` maps an evaluated
+event onto union processes. Rulebook requirement ids are process ids wherever both describe the same
+submission, so the rule engine stays the only place that decides what applies. Each suggestion
+carries the lead-time case and the needed-by date that make a tracked request land on the plan's own
+deadline; a test compares the two. Processes the facts cannot detect (food, alcohol, a minibus) are
+returned as questions for the committee.
+
+`requests.event_id` links a request to one of the same society's events; a trigger refuses any other
+event and deleting the event keeps the request. Tracking from the event page goes through
+`trackEventRequestAction`, which re-derives the suggestion on the server and takes nothing but the
+process id from the browser.
+
+## 11. Trade-offs taken
 
 - Demo plans are immutable server-side; anonymous edits live in `localStorage`. This avoids any public
   write path.

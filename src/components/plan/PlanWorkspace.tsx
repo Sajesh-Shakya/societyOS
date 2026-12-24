@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { EventRequestsList } from "@/components/processes/EventRequests";
 import { ConfidenceBadge, SourceLink, StatusPill } from "@/components/ui/badges";
 import { buildAnnouncement } from "@/domain/announcement";
 import { summariseBudget } from "@/domain/budget";
@@ -9,6 +10,7 @@ import type { PlanContent } from "@/domain/event";
 import { generateFaqs } from "@/domain/faq";
 import { formatGbp } from "@/domain/money";
 import { evaluatePlan, isOutstanding } from "@/domain/plan-eval";
+import { suggestRequests } from "@/domain/processes/event-requests";
 import { formatLongDate } from "@/domain/rules/presets";
 import { getRulebook } from "@/domain/rules/registry";
 import { applyFacts } from "@/domain/plan-edit";
@@ -47,6 +49,8 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
 
   const budget = useMemo(() => summariseBudget(content.budgetItems, facts.headcount), [content.budgetItems, facts.headcount]);
   const evaluation = useMemo(() => evaluatePlan(content, checklist, today), [content, checklist, today]);
+
+  const requests = useMemo(() => (evaluation ? suggestRequests(facts, evaluation) : { needed: [], optional: [] }), [facts, evaluation]);
 
   const rulebook = getRulebook(facts.universityId);
   const body = rulebook?.bodies.find((b) => b.id === facts.bodyId);
@@ -164,6 +168,12 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
         <div className="mt-4">
           <DeadlinesSection content={content} evaluation={evaluation} checklist={checklist} onChecklist={setChecklist} today={today} />
         </div>
+        {remote || requests.needed.length + requests.optional.length === 0 ? null : (
+          <div className="no-print mt-8">
+            <h3 className="font-serif text-xl font-medium">Union requests for this event</h3>
+            <div className="mt-3"><EventRequestsList plan={requests} /></div>
+          </div>
+        )}
       </section>
 
       <section id="risk" aria-labelledby="risk-h" className="scroll-mt-16 pt-12">
