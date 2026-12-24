@@ -86,7 +86,7 @@ export const IMPERIAL_MONEY_PROCESSES: readonly ProcessDefinition[] = [
       "Have the event budget approved first if the purchase is for an event.",
       "Submit a credit card request under Finance, Expenditure, Credit Card Requests with a basket screenshot or quote.",
       "Once approved, make the payment with the Activities Team at the drop-in.",
-      "Upload the receipt afterwards; above £250 it must be a VAT invoice addressed to the Union.",
+      "Upload the receipt afterwards; from £250 it must be a VAT invoice addressed to the Union.",
     ],
     confidence: "verified",
     sources: [SRC.creditCard, SRC.keyFinance],
