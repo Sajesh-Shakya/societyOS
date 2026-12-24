@@ -198,7 +198,9 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
       text: personalise === "name" ? "SURNAME" : "26", personalise, offsetXMm: 0, offsetYMm: 0, rotationDeg: 0,
       widthMm: Math.round(z.maxWidthMm * 0.85), heightMm: Math.min(z.maxHeightMm, personalise === "name" ? 60 : 70),
     };
-    update((c) => ({ ...c, decorations: [...c.decorations.filter((x) => x.zoneId !== zoneId || x.personalise !== personalise), d].slice(-DECORATIONS_MAX) }));
+    const kept = config.decorations.filter((x) => x.zoneId !== zoneId || x.personalise !== personalise);
+    if (kept.length >= DECORATIONS_MAX) return setError(`A design holds up to ${DECORATIONS_MAX} logos and texts. Remove one in Decoration to add this.`);
+    update((c) => ({ ...c, decorations: [...c.decorations.filter((x) => x.zoneId !== zoneId || x.personalise !== personalise), d] }));
   };
   const patchDeco = (patch: Partial<Decoration>) => deco && update((c) => ({
     ...c,
