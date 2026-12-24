@@ -54,6 +54,15 @@ describe("union requests", () => {
     expect(request?.process.title).toBe("Room booking");
   });
 
+  it("loads form answers only for a form of the same process, and cleans them", () => {
+    const withForm = toRequest({ ...row, form_id: "imperial.caf.room-booking", answers: { title: "Grading", injected: "x", terms: "Maybe" } });
+    expect(withForm?.form?.id).toBe("imperial.caf.room-booking");
+    expect(withForm?.answers).toEqual({ title: "Grading" });
+    expect(toRequest({ ...row, form_id: "imperial.caf.refund", answers: { product: "Ticket" } })).toMatchObject({ form: null, answers: {} });
+    expect(toRequest({ ...row, form_id: "imperial.caf.gone", answers: { a: "b" } })).toMatchObject({ form: null, answers: {} });
+    expect(toRequest(row)).toMatchObject({ form: null, answers: {} });
+  });
+
   it("drops rows it cannot trust rather than rendering them", () => {
     expect(toRequest({ ...row, process_id: "imperial.removed-process" })).toBeNull();
     expect(toRequest({ ...row, status: "sent" })).toBeNull();

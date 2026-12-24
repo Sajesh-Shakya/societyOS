@@ -384,6 +384,21 @@ describe("requests", () => {
     await expect(as(ALICE, "update public.requests set variant = 'UK Trip' where id = $1", [id])).rejects.toThrow(/check constraint/);
     await write(ALICE, "delete from public.requests where id = $1", [id]);
   });
+
+  it("stores form answers for editors only, as a bounded object tied to a form", async () => {
+    const save = "update public.requests set form_id = $2, answers = $3::jsonb where id = $1";
+    const [{ id }] = (await write<{ id: string }>(ALICE, insertRequest(societyA, ALICE))).rows;
+    expect((await write(CARA, save, [id, "imperial.caf.room-booking", JSON.stringify({ title: "Grading" })])).affectedRows).toBe(1);
+    expect((await as<{ answers: { title: string } }>(VIC, "select answers from public.requests where id = $1", [id])).rows[0].answers.title).toBe("Grading");
+    expect((await as(VIC, save, [id, "imperial.caf.room-booking", "{}"])).affectedRows).toBe(0);
+    expect((await as(BOB, save, [id, "imperial.caf.room-booking", "{}"])).affectedRows).toBe(0);
+    await expect(as(ALICE, save, [id, "Room Booking", "{}"])).rejects.toThrow(/check constraint/);
+    await expect(as(ALICE, save, [id, "imperial.caf.room-booking", "[1]"])).rejects.toThrow(/check constraint/);
+    await expect(as(ALICE, save, [id, null, JSON.stringify({ title: "x" })])).rejects.toThrow(/requests_answers_need_form/);
+    const big = JSON.stringify(Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`k${i}`, Array.from({ length: 2400 }, () => Math.random().toString(36)).join("").slice(0, 2400)])));
+    await expect(as(ALICE, save, [id, "imperial.caf.room-booking", big])).rejects.toThrow(/check constraint/);
+    await write(ALICE, "delete from public.requests where id = $1", [id]);
+  });
 });
 
 describe("invites", () => {

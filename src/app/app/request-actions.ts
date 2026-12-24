@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { RequestInputSchema } from "@/domain/processes/request";
 import { requireSession } from "@/server/db/session";
-import { createRequest, deleteRequest, getRequest, updateRequest } from "@/server/store/requests";
+import { createRequest, deleteRequest, getRequest, saveAnswers, updateRequest } from "@/server/store/requests";
 import { canEdit, getSociety } from "@/server/store/workspace";
 import type { FormState } from "./actions";
 
@@ -72,4 +72,22 @@ export async function deleteRequestAction(societyId: string, requestId: string):
   if (canEdit(society.role)) await deleteRequest(session, society.id, requestId);
   revalidatePath(`/app/s/${society.id}`);
   redirect(`/app/s/${society.id}`);
+}
+
+/** Saves the prepared answers for a request's union form. Nothing is sent to the union. */
+export async function saveAnswersAction(societyId: string, requestId: string, formId: string, answers: unknown): Promise<FormState> {
+  const session = await requireSession(`/app/s/${societyId}/requests/${requestId}/pack`);
+  const society = await getSociety(session, societyId);
+  if (!society) redirect("/app");
+  if (!canEdit(society.role)) return { error: "You have view access, so changes are not saved." };
+  const request = await getRequest(session, society.id, requestId);
+  if (!request) return { error: "This request no longer exists." };
+  try {
+    if (!(await saveAnswers(session, request, formId, answers))) return { error: "This form cannot be used for this request." };
+  } catch {
+    return { error: "Not saved. Please try again." };
+  }
+  revalidatePath(`/app/s/${society.id}/requests/${requestId}`);
+  revalidatePath(`/app/s/${society.id}/requests/${requestId}/pack`);
+  return { notice: "Saved. Nothing has been sent to the union." };
 }

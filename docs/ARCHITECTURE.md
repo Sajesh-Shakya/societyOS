@@ -153,7 +153,26 @@ claims a row in `request_reminder_log` per request, stage and date before it ema
 
 Society OS never submits. Links out are repository constants, and the pages say who presses submit.
 
-## 9. Trade-offs taken
+## 9. Union forms and packs
+
+`src/domain/forms` describes a union form question by question: a `FormDefinition` holds the form's
+own wording, options and show/hide rules as constants. Three pure functions do the work:
+
+- `visibleFields(def, answers)` — the questions the union's form would show for these answers.
+- `checkAnswers(def, answers, { today, calendar })` — required answers still missing, fixed rule
+  checks (a room booking starts at least 5 working days out; a sponsorship ends by 31 July), files to
+  attach and details to type on the form.
+- `copySheet` / `sheetText` — the answers in form order, to copy across.
+
+`cleanAnswers` runs before every save and after every load. It drops unknown fields, answers to
+hidden questions, options the form does not offer, uploads, and any field marked `enterOnForm`
+(a CID, a phone number, a named person). Those are never stored: `requests.answers` holds only what
+survives. A request's `form_id` is trusted only while that form still belongs to its process.
+
+The same `PackBuilder` component runs on the public `/forms/[id]` pages, where nothing leaves the
+browser, and in the workspace, where a server action saves the cleaned answers. Neither submits.
+
+## 10. Trade-offs taken
 
 - Demo plans are immutable server-side; anonymous edits live in `localStorage`. This avoids any public
   write path.
