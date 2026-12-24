@@ -248,4 +248,10 @@ describe("checklistAfterRequest", () => {
     expect(checklistAfterRequest("imperial.room-booking", "closed", evaluation, row("submitted"))).toBeNull();
     expect(checklistAfterRequest("imperial.food", "submitted", evaluation, undefined)).toBeNull();
   });
+
+  it("keeps a row the plan no longer needs in step, so a rejection is not read as a resubmission later", () => {
+    const hidden = evaluate(imperial({ needsRoomBooking: false }), { today: TODAY });
+    expect(checklistAfterRequest("imperial.room-booking", "rejected", hidden, row("submitted"))).toEqual({ ...row("todo") });
+    expect(checklistAfterRequest("imperial.room-booking", "rejected", hidden, undefined)).toBeNull();
+  });
 });
