@@ -102,7 +102,12 @@ export function Sandbox({ today, society, saveEvent }: Props) {
     }
   }, [draft, factsValid, today]);
 
-  const back = () => { setDraft(null); setError(null); };
+  const back = (selector: string) => {
+    setDraft(null);
+    setError(null);
+    // The intake form mounts on the next paint; move focus to the step being changed.
+    requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>(selector)?.focus()));
+  };
 
   async function extract() {
     setError(null);
@@ -162,8 +167,8 @@ export function Sandbox({ today, society, saveEvent }: Props) {
         </p>
 
         <dl className="mt-8 border-t border-line">
-          <Answered label="Union" value={rulebook.bodies.length > 1 ? `${rulebook.name}, ${body.name}` : rulebook.name} onChange={society ? undefined : back} />
-          <Answered label={mode === "describe" ? "Event description" : "Committee chat"} value={text} onChange={back} />
+          <Answered label="Union" value={rulebook.bodies.length > 1 ? `${rulebook.name}, ${body.name}` : rulebook.name} onChange={society ? undefined : () => back('input[name="university"]:checked')} />
+          <Answered label={mode === "describe" ? "Event description" : "Committee chat"} value={text} onChange={() => back("#event-text")} />
         </dl>
 
         <form
@@ -230,7 +235,7 @@ export function Sandbox({ today, society, saveEvent }: Props) {
             </p>
           ) : null}
           <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <button type="button" className="btn-secondary" onClick={back}>
+            <button type="button" className="btn-secondary" onClick={() => back("#event-text")}>
               <ArrowLeft aria-hidden size={18} strokeWidth={1.75} />
               Back to description
             </button>

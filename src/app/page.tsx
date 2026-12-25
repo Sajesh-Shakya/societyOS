@@ -89,6 +89,7 @@ export default function LandingPage() {
     return {
       id: book.id,
       name: book.name,
+      shortName: book.shortName,
       text,
       status: STATUS_LABEL[result.status],
       spend: formatGbp(result.spendGbp),

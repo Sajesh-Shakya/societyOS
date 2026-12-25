@@ -5,6 +5,7 @@ import { useState, type KeyboardEvent } from "react";
 export interface RuleExample {
   id: string;
   name: string;
+  shortName: string;
   text: string;
   status: string;
   spend: string;
@@ -23,14 +24,17 @@ export function RulePreview({ examples }: { examples: RuleExample[] }) {
     ev.preventDefault();
     const next = examples[(i + step + examples.length) % examples.length];
     setId(next.id);
-    document.getElementById(`rule-tab-${next.id}`)?.focus();
+    const tab = document.getElementById(`rule-tab-${next.id}`);
+    tab?.focus();
+    tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
   };
   return (
     <div data-union={ex.id} className="rounded-sheet border border-line bg-card">
       <div role="tablist" aria-label="Union" className="tabs px-5 sm:px-6">
         {examples.map((e, i) => (
           <button key={e.id} type="button" role="tab" id={`rule-tab-${e.id}`} aria-selected={e.id === id} aria-controls="rule-panel" tabIndex={e.id === id ? 0 : -1} onClick={() => setId(e.id)} onKeyDown={(ev) => onKey(ev, i)} className="tab">
-            {e.name}
+            <span className="sm:hidden">{e.shortName}</span>
+            <span className="hidden sm:inline">{e.name}</span>
           </button>
         ))}
       </div>
