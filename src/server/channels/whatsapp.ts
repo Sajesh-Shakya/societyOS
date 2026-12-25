@@ -16,7 +16,6 @@ import { recordAiCall } from "../telemetry";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
 const SEND_TIMEOUT_MS = 8_000;
-const MAX_MESSAGES_PER_CALL = 5;
 
 const PER_SENDER: RateLimit = { scope: "whatsapp-sender", windowSeconds: 600, max: 20 };
 /** Meta delivers a message again when a reply is slow; each message id is answered once a day at most. */
@@ -140,19 +139,24 @@ export const sendText: Send = async (to, body, config) => {
   }
 };
 
-/** Answers each new message once. Returns how many replies were sent; never throws for one bad message. */
-export async function handleInbound(body: unknown, config: WhatsAppConfig, send: Send = sendText): Promise<number> {
-  let sent = 0;
-  for (const message of inboundMessages(body, config.phoneNumberId).slice(0, MAX_MESSAGES_PER_CALL)) {
-    try {
-      if (!(await takeRateLimitFor(ONCE, message.id))) continue;
-      // One past the limit gets a single "slow down"; after that, silence.
-      const allowed = await takeRateLimitFor(PER_SENDER, message.from);
-      if (!allowed && !(await takeRateLimitFor({ ...ONCE, scope: "whatsapp-slow", windowSeconds: 600 }, message.from))) continue;
-      if (await send(message.from, allowed ? await replyTo(message.text) : SLOW_DOWN, config)) sent += 1;
-    } catch {
-      console.error("whatsapp: could not answer a message");
-    }
+async function answer(message: InboundMessage, config: WhatsAppConfig, send: Send): Promise<boolean> {
+  try {
+    if (!(await takeRateLimitFor(ONCE, message.id))) return false;
+    // One past the limit gets a single "slow down"; after that, silence.
+    const allowed = await takeRateLimitFor(PER_SENDER, message.from);
+    if (!allowed && !(await takeRateLimitFor({ ...ONCE, scope: "whatsapp-slow", windowSeconds: 600 }, message.from))) return false;
+    return await send(message.from, allowed ? await replyTo(message.text) : SLOW_DOWN, config);
+  } catch {
+    console.error("whatsapp: could not answer a message");
+    return false;
   }
-  return sent;
+}
+
+/**
+ * Answers each new message once. Returns how many replies were sent; never throws for one bad message.
+ * Messages in one call are answered side by side, so a batch finishes inside the route's time limit.
+ */
+export async function handleInbound(body: unknown, config: WhatsAppConfig, send: Send = sendText): Promise<number> {
+  const sent = await Promise.all(inboundMessages(body, config.phoneNumberId).map((message) => answer(message, config, send)));
+  return sent.filter(Boolean).length;
 }

@@ -116,7 +116,7 @@ describe("WhatsApp messages", () => {
     expect(await replyTo(null)).toBe(HOW_TO_ASK);
     expect(await replyTo("what time is it on?")).toBe(HOW_TO_ASK);
     expect(await replyTo("https://example.org/plan/00000000-0000-4000-8000-000000000000 when is it?")).toBe(PLAN_NOT_FOUND);
-    expect(await replyTo(`https://example.org/plan/${id}`)).toMatch(/^I have the plan for .+\. What would you like to know\?$/);
+    expect(await replyTo(`https://example.org/plan/${id}`)).toMatch(/^I have the plan for .+\. Send the link again with your question/);
     const answer = await replyTo(`https://example.org/plan/${id}?utm=1 How much does it cost?`);
     expect(answer).toContain("£35");
     expect(await replyTo(`${id.toUpperCase()} how much does it cost?`)).toBe(answer);
@@ -137,5 +137,8 @@ describe("WhatsApp messages", () => {
     expect(flood.slice(0, 20).every((b) => b === HOW_TO_ASK)).toBe(true);
     expect(flood[20]).toBe(SLOW_DOWN);
     expect(await handleInbound(payload("hello", "447700900004"), config, async () => false)).toBe(0);
+    const batch = payload("hello", "447700900005");
+    batch.entry[0].changes[0].value.messages = Array.from({ length: 12 }, (_, i) => ({ id: `wamid.batch.${i}`, from: `4477009001${10 + i}`, timestamp: "1", type: "text", text: { body: "hello" } }));
+    expect(await handleInbound(batch, config, send)).toBe(12);
   });
 });
