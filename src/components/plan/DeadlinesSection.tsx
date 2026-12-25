@@ -176,6 +176,7 @@ export function DeadlinesSection({
         open={open !== null}
         onClose={() => setOpenId(null)}
         title={open?.title ?? ""}
+        scrollKey={open?.id}
         meta={
           open ? (
             <>

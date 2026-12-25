@@ -14,6 +14,7 @@ export function Drawer({
   meta,
   children,
   footer,
+  scrollKey,
 }: {
   open: boolean;
   onClose: () => void;
@@ -21,6 +22,8 @@ export function Drawer({
   meta?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
+  /** Changing this returns the body to the top, e.g. when stepping to another item. */
+  scrollKey?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -51,7 +54,7 @@ export function Drawer({
               <X aria-hidden size={20} strokeWidth={1.75} />
             </button>
           </header>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">{children}</div>
+          <div key={scrollKey} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">{children}</div>
           {footer ? <footer className="border-t border-line px-5 py-3 sm:px-6">{footer}</footer> : null}
         </div>
       ) : null}
