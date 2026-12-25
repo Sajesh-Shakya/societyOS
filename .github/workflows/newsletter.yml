@@ -24,33 +24,39 @@ jobs:
   read:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      REVIEW_BRANCH: newsletter/review
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # The list of issues already read is on the default branch, so a second run before the first
-      # review is merged would propose the same issues again.
-      - name: Wait for the last review
-        id: waiting
-        env:
-          GH_TOKEN: ${{ github.token }}
+      # One review branch holds everything not yet merged: the issues already read and what they
+      # proposed. A run before the last review is merged carries on from it, so nothing is proposed
+      # twice and no issue is missed while a review waits.
+      - name: Carry on from the open review
         run: |
-          prs=$(gh pr list --state open --limit 200 --json headRefName --jq '[.[] | select(.headRefName | startswith("newsletter/"))] | length')
-          issues=$(gh issue list --state open --limit 200 --search 'in:title "Union newsletter: updates to review"' --json number --jq 'length')
-          if [ "$prs" != "0" ] || [ "$issues" != "0" ]; then
-            echo "::notice::An earlier newsletter review is still open. Merge or close it and the next run reads the new issues."
-            echo "open=true" >> "$GITHUB_OUTPUT"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch origin "$REVIEW_BRANCH"; then
+            git checkout -B "$REVIEW_BRANCH" FETCH_HEAD
+            if ! git merge --no-edit "origin/$GITHUB_REF_NAME"; then
+              git merge --abort
+              echo "::error::The branch $REVIEW_BRANCH conflicts with $GITHUB_REF_NAME. Merge or delete it, then run this again."
+              exit 1
+            fi
+          else
+            git checkout -b "$REVIEW_BRANCH"
           fi
       - name: Read new issues
-        if: steps.waiting.outputs.open != 'true'
         env:
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_MODEL: ${{ secrets.LLM_MODEL }}
           LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
         run: node scripts/newsletter.mjs
       - name: Open a pull request
-        if: steps.waiting.outputs.open != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -58,20 +64,20 @@ jobs:
             echo "Nothing new."
             exit 0
           fi
-          branch="newsletter/$(date -u +%Y-%m-%d)-${GITHUB_RUN_ID}"
-          title="Union newsletter: updates to review ($(date -u +%Y-%m-%d))"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$branch"
+          title="Union newsletter: updates to review"
           git add docs/union-newsletters.json src/domain/union-updates/imperial.json
-          git commit -m "$title"
-          git push origin "$branch"
-          if ! gh pr create --base "$GITHUB_REF_NAME" --head "$branch" --title "$title" --body-file newsletter-report.md; then
+          git commit -m "Union newsletter: updates read on $(date -u +%Y-%m-%d)"
+          git push origin "$REVIEW_BRANCH"
+          # Only a pull request from this repository's own branch counts, never one from a fork.
+          open=$(gh pr list --state open --head "$REVIEW_BRANCH" --json number,isCrossRepository --jq 'map(select(.isCrossRepository | not))[0].number // empty')
+          if [ -n "$open" ]; then
+            gh pr comment "$open" --body-file newsletter-report.md
+          elif ! gh pr create --base "$GITHUB_REF_NAME" --head "$REVIEW_BRANCH" --title "$title" --body-file newsletter-report.md; then
             {
-              echo "The newsletter job pushed its proposals to the branch \`$branch\` but is not allowed to open a pull request."
-              echo "Open one here: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$GITHUB_REF_NAME...$branch?expand=1"
+              echo "The newsletter job pushed its proposals to the branch \`$REVIEW_BRANCH\` but is not allowed to open a pull request."
+              echo "Open one here: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$GITHUB_REF_NAME...$REVIEW_BRANCH?expand=1"
               echo
               cat newsletter-report.md
             } > issue.md
-            gh issue create --title "$title" --body-file issue.md
+            gh issue create --title "$title ($(date -u +%Y-%m-%d))" --body-file issue.md
           fi
