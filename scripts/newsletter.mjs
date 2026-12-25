@@ -91,6 +91,10 @@ const MONTH = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?
 const WEEKDAY = "(mon|tue|wed|thu|fri|sat|sun)[a-z]*\\.?,?\\s+";
 const DAY_MONTH = new RegExp(`\\b(?:${WEEKDAY})?(?:the\\s+)?(\\d{1,2})\\s?(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH}\\b\\.?,?(?:\\s+(\\d{4})\\b)?`, "gi");
 const MONTH_DAY = new RegExp(`\\b(?:${WEEKDAY})?${MONTH}\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b,?(?:\\s+(\\d{4})\\b)?`, "gi");
+// "11 - 26 March", "7th and 8th of May": the first day borrows the month of the second.
+const DAY_RANGE = new RegExp(`\\b(\\d{1,2})\\s?(?:st|nd|rd|th)?\\s*(?:-|to|and|&|until)\\s*(?:the\\s+)?\\d{1,2}\\s?(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH}\\b\\.?,?(?:\\s+(\\d{4})\\b)?`, "gi");
+// "18/12/2026", "04/01/27", "7.12.2026": day first, as the Union writes them. Never read without a year.
+const NUMERIC = /(?<![\d/.])(\d{1,2})([/.])(\d{1,2})\2(\d{4}|\d{2})(?![\d/.])/g;
 const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -126,6 +130,11 @@ export function datesNamed(text, publishedOn) {
   };
   for (const m of text.matchAll(DAY_MONTH)) add(m[1], m[2], m[3], m[4]);
   for (const m of text.matchAll(MONTH_DAY)) add(m[1], m[3], m[2], m[4]);
+  for (const m of text.matchAll(DAY_RANGE)) add(undefined, m[1], m[2], m[3]);
+  for (const m of text.matchAll(NUMERIC)) {
+    const iso = isoOf(Number(m[4].length === 2 ? `20${m[4]}` : m[4]), Number(m[3]), Number(m[1]));
+    if (iso) found.add(iso);
+  }
   return found;
 }
 
@@ -149,7 +158,9 @@ export function checkItems(raw, issue, processIds, existing = []) {
   const items = Array.isArray(raw?.items) ? raw.items.slice(0, MAX_ITEMS) : [];
   const text = issue.text.toLowerCase();
   const takenIds = new Set(existing.map((u) => u.id));
-  const knownQuotes = new Set(existing.map((u) => normalise(u.quote).toLowerCase()));
+  // The same words with the same dates are one announcement; the same words a year on are a new one.
+  const keyOf = (quote, d) => `${normalise(quote).toLowerCase()}|${d.appliesFrom ?? ""}|${d.appliesTo ?? ""}|${d.dueBy ?? ""}`;
+  const known = new Set(existing.map((u) => keyOf(u.quote, u)));
 
   for (const item of items) {
     const title = typeof item?.title === "string" ? normalise(item.title).slice(0, 120) : "";
@@ -163,12 +174,12 @@ export function checkItems(raw, issue, processIds, existing = []) {
     if (quote.length < 10 || quote.length > 600) { drop("quote missing, or longer than 600 characters"); continue; }
     const at = text.indexOf(quote.toLowerCase());
     if (at === -1) { drop("quote is not in the newsletter word for word"); continue; }
-    if (knownQuotes.has(quote.toLowerCase())) { drop("already recorded from an earlier issue"); continue; }
 
     const named = datesNamed(quote, issue.publishedOn);
     const dates = { appliesFrom: item.appliesFrom ?? null, appliesTo: item.appliesTo ?? null, dueBy: item.dueBy ?? null };
     const unsupported = Object.entries(dates).find(([, value]) => value !== null && !(asDate(value) && named.has(value)));
     if (unsupported) { drop(`${unsupported[0]} ${String(unsupported[1]).slice(0, 20)} is not a date the quote names`); continue; }
+    if (known.has(keyOf(quote, dates))) { drop("already recorded from an earlier issue"); continue; }
     if (dates.appliesTo && !dates.appliesFrom) { drop("a last day with no first day"); continue; }
     if (dates.appliesFrom && dates.appliesTo && dates.appliesTo < dates.appliesFrom) { drop("the last day is before the first"); continue; }
 
@@ -176,7 +187,7 @@ export function checkItems(raw, issue, processIds, existing = []) {
     let id = stem;
     for (let n = 2; takenIds.has(id); n += 1) id = `${stem.slice(0, UNIVERSITY.length + 12 + 46)}-${n}`;
     takenIds.add(id);
-    knownQuotes.add(quote.toLowerCase());
+    known.add(keyOf(quote, dates));
     kept.push({
       id,
       universityId: UNIVERSITY,
@@ -279,6 +290,8 @@ export async function run({ seen, updates, processes, feedXml, ask }) {
     let raw;
     try {
       raw = await ask(buildPrompt(issue, processes));
+      // A reply with no list is a failed read, not an issue with nothing in it.
+      if (!Array.isArray(raw?.items)) throw new Error("the reply had no list of items");
     } catch (error) {
       report.push(`### ${issue.title}\n${issue.url}\n\nNot read: ${error instanceof Error ? error.message.slice(0, 80) : "the model failed"}. The next run will try again.`);
       continue;

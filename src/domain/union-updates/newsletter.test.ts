@@ -68,6 +68,13 @@ describe("dates a passage names", () => {
     expect(named("opens on February 2nd and closes 13 Feb 2027")).toEqual(["2027-02-02", "2027-02-13"]);
   });
 
+  it("reads numeric dates day first, and a range that shares one month", () => {
+    expect(named("in January (18/12/2026 - 31/01/2027), proposals")).toEqual(["2026-12-18", "2027-01-31"]);
+    expect(named("respond to submissions w/b 04/01/27")).toEqual(["2027-01-04"]);
+    expect(named("bookings for 11 - 26 March, or the 7th and 8th of May")).toEqual(["2027-03-11", "2027-03-26", "2027-05-07", "2027-05-08"]);
+    expect(named("Term 2/3 coaches, version 1.2.3, 31/02/2027")).toEqual([]);
+  });
+
   it("drops a date whose weekday does not match, or that does not exist", () => {
     expect(named("on Tuesday 18th December")).toEqual([]);
     expect(named("on 31 February")).toEqual([]);
@@ -110,6 +117,15 @@ describe("checking what the model returned", () => {
     expect(UnionUpdateSchema.safeParse(again[0]).success).toBe(true);
   });
 
+  it("takes the same words with new dates as a new announcement", () => {
+    const text = "Committee Admin Form. Budgeting closes on 5 March.";
+    const lastYear = { ...issue, text, publishedOn: "2026-02-20" };
+    const item = { processId: null, kind: "deadline", title: "Budgeting closes", appliesFrom: null, appliesTo: null, quote: "Budgeting closes on 5 March." };
+    const old = checkItems({ items: [{ ...item, dueBy: "2026-03-05" }] }, lastYear, IDS).kept as UnionUpdate[];
+    const next = checkItems({ items: [{ ...item, dueBy: "2027-03-05" }] }, { ...lastYear, publishedOn: "2027-02-19" }, IDS, old);
+    expect(next.kept.map((u: UnionUpdate) => u.dueBy)).toEqual(["2027-03-05"]);
+  });
+
   it("survives a reply with the wrong shape", () => {
     for (const raw of [null, "text", {}, { items: "none" }, { items: [null, 3, "x"] }]) expect(checkItems(raw, issue, IDS).kept).toEqual([]);
   });
@@ -133,6 +149,14 @@ describe("a run", () => {
     const second = await run({ ...start, seen: result.seen, ask });
     expect(asked).toHaveLength(1);
     expect(second.added).toEqual([]);
+  });
+
+  it("leaves an issue unseen when the reply has no list of items", async () => {
+    for (const reply of [{}, { items: "none" }, null]) {
+      const result = await run({ ...start, ask: async () => reply });
+      expect(result.seen.issues).toEqual([]);
+      expect(result.report[0]).toContain("Not read");
+    }
   });
 
   it("leaves an issue unseen when the model fails, so the next run tries again", async () => {
