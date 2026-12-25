@@ -39,6 +39,7 @@ jobs:
           {
             echo "The weekly check found Union pages that differ from the copy the rules were written from."
             echo "Re-read each one, update the process or rule that cites it, then run \`node scripts/check-sources.mjs --write\`."
+            echo "If the Committee Admin Form is listed, also run \`node scripts/caf-fields.mjs\` so prefilled links use its current field names."
             echo
             echo '```'
             cat report.txt
