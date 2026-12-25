@@ -72,7 +72,18 @@ export default function LandingPage() {
     ],
   };
   const examples: RuleExample[] = RULEBOOKS.map((book) => {
-    const text = renderPreset(RULEBOOKS[0].presets[0], today);
+    // A society event that is not a sports club, so each union's first body applies.
+    const text = renderPreset(
+      {
+        id: "landing-ball",
+        label: "Society ball",
+        trigger: "high",
+        bodyId: book.bodies[0].id,
+        daysAhead: 75,
+        text: "Law Society ball on {date} at a city-centre hotel for 180 guests, with an external after-dinner speaker. Tickets £45. Venue and catering £6,300 under a venue contract, DJ £350, decorations £200.",
+      },
+      today,
+    );
     const { content } = toDraftPlan(heuristicExtract(text, "describe", today), book.id, book.bodies[0].id, text);
     const result = evaluate(content.facts, { today });
     return {
