@@ -12,14 +12,14 @@ const NAV = [
 
 export function SiteHeader() {
   return (
-    <header className="no-print bg-paper">
+    <header className="no-print border-b border-line bg-card">
       <div className="page flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
-        <Link href="/" className="rounded-lg" aria-label="SocOS home">
+        <Link href="/" className="rounded" aria-label="SocOS home">
           <Logo />
         </Link>
         <nav aria-label="Main" className="order-3 -mx-1 flex w-full flex-wrap items-center gap-x-0.5 md:order-none md:gap-1 md:mx-0 md:w-auto">
           {NAV.map(([href, label]) => (
-            <Link key={href} href={href} className="whitespace-nowrap rounded-full px-2 py-2 text-sm md:px-3 font-medium text-ink hover:bg-wash">
+            <Link key={href} href={href} className="whitespace-nowrap rounded px-2 py-2 text-sm font-medium text-mute hover:bg-wash hover:text-ink md:px-3">
               {label}
             </Link>
           ))}

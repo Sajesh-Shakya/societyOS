@@ -30,7 +30,7 @@ export function MemberFaq({ planId }: { planId: string }) {
 
   return (
     <section aria-labelledby="ask-heading" className="mt-10">
-      <h2 id="ask-heading" className="font-display text-2xl font-medium">Ask a question</h2>
+      <h2 id="ask-heading" className="sr-only">Ask a question</h2>
       <form
         className="mt-3 flex flex-col gap-2 sm:flex-row"
         onSubmit={(e) => {

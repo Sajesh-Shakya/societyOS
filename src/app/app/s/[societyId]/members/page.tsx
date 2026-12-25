@@ -19,7 +19,7 @@ export default async function MembersPage({ params }: { params: Promise<{ societ
       <nav aria-label="Breadcrumb" className="text-sm">
         <Link href={`/app/s/${society.id}`} className="text-accent underline underline-offset-4">{society.name}</Link>
       </nav>
-      <h1 className="mt-3 font-display text-3xl font-medium tracking-tight sm:text-4xl">Members</h1>
+      <h1 className="mt-3 page-title">Members</h1>
       <p className="mt-3 max-w-prose leading-relaxed text-mute">
         Owners manage members. Committee can plan and edit events. Viewers can read them.
       </p>
@@ -42,7 +42,7 @@ export default async function MembersPage({ params }: { params: Promise<{ societ
 
           {owner && invites.length > 0 ? (
             <>
-              <h2 className="mt-10 font-display text-xl font-medium">Pending invites</h2>
+              <h2 className="mt-10 section-title">Pending invites</h2>
               <ul className="mt-3 divide-y divide-line border-y border-line">
                 {invites.map((i) => (
                   <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
@@ -61,7 +61,7 @@ export default async function MembersPage({ params }: { params: Promise<{ societ
 
         {owner ? (
           <section aria-labelledby="invite-h" className="card self-start p-4 sm:p-6">
-            <h2 id="invite-h" className="font-display text-xl font-medium">Invite someone</h2>
+            <h2 id="invite-h" className="section-title">Invite someone</h2>
             <p className="mt-1 text-sm text-mute">They get an emailed link that works once, for that address only.</p>
             <div className="mt-4"><InviteForm action={inviteAction.bind(null, society.id)} /></div>
           </section>

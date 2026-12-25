@@ -33,12 +33,12 @@ export default async function SocietyPage({ params }: { params: Promise<{ societ
   const keyDates = upcomingKeyDates(society.universityId, today, 5);
 
   return (
-    <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12">
+    <div data-union={society.universityId} className="page py-8 sm:py-12">
       <p className="eyebrow">
         {rulebook?.name}
         {body && rulebook && rulebook.bodies.length > 1 ? ` · ${body.name}` : ""}
       </p>
-      <h1 className="mt-3 break-words font-display text-3xl font-medium tracking-tight sm:text-4xl">{society.name}</h1>
+      <h1 className="mt-3 break-words page-title">{society.name}</h1>
       <div className="mt-5 flex flex-wrap gap-3">
         {editor ? <Link href={`/app/s/${society.id}/new`} className="btn-primary">Plan an event</Link> : null}
         {editor && hasProcesses ? <Link href={`/app/s/${society.id}/requests/new`} className="btn-secondary">Track a union request</Link> : null}
@@ -48,7 +48,7 @@ export default async function SocietyPage({ params }: { params: Promise<{ societ
 
       {hasProcesses ? (
         <section aria-labelledby="requests-heading" className="mt-10">
-          <h2 id="requests-heading" className="font-display text-2xl font-medium">Union requests</h2>
+          <h2 id="requests-heading" className="text-xl font-semibold">Union requests</h2>
           {requests.length === 0 ? (
             <p className="mt-3 max-w-prose leading-relaxed text-mute">
               Nothing tracked yet. Room bookings, refunds, sponsorship agreements and grant applications can be tracked here, with a
@@ -80,7 +80,7 @@ export default async function SocietyPage({ params }: { params: Promise<{ societ
 
       {keyDates.length > 0 ? (
         <section className="mt-10">
-          <h2 id="key-dates-heading" className="font-display text-2xl font-medium">Union dates coming up</h2>
+          <h2 id="key-dates-heading" className="text-xl font-semibold">Union dates coming up</h2>
           <KeyDateList dates={keyDates} headingId="key-dates-heading" />
         </section>
       ) : null}
@@ -93,7 +93,7 @@ export default async function SocietyPage({ params }: { params: Promise<{ societ
 
       {years.map((year) => (
         <section key={year} aria-labelledby={`year-${year}`} className="mt-10">
-          <h2 id={`year-${year}`} className="font-display text-2xl font-medium">{year}</h2>
+          <h2 id={`year-${year}`} className="text-xl font-semibold">{year}</h2>
           <ul className="mt-3 divide-y divide-line border-y border-line">
             {events.filter((e) => e.academicYear === year).map((e) => {
               const { facts } = e.content;

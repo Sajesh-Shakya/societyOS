@@ -23,20 +23,20 @@ export function DeadlineRunway({ today, eventDate, marks, onDark = false }: { to
 
   return (
     <div>
-      <div className={`relative h-3 rounded-full ${track}`} aria-hidden>
-        <div className="absolute inset-y-0 left-0 rounded-full bg-accent/50" style={{ width: `${pct(today)}%` }} />
+      <div className={`relative h-1.5 rounded-full ${track}`} aria-hidden>
+        <div className="absolute inset-y-0 left-0 rounded-full bg-accent/30" style={{ width: `${pct(today)}%` }} />
         {/* Unfinished marks are drawn last so a finished one on the same day never covers them. */}
           {[...dated].sort((a, b) => Number(!!b.done) - Number(!!a.done)).map((m) => (
           <span
             key={m.id}
-            className={`absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] ${onDark ? "border-tile-ink" : "border-card"} ${
+            className={`absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 ${onDark ? "border-ink" : "border-paper"} ${
               m.done ? "bg-go" : m.dueDate < today ? "bg-stop" : "bg-accent"
             }`}
             style={{ left: `${pct(m.dueDate)}%` }}
           />
         ))}
       </div>
-      <div className={`mt-2 flex justify-between text-xs font-medium ${sub}`} aria-hidden>
+      <div className={`num mt-2 flex justify-between text-xs ${sub}`} aria-hidden>
         <span>{start === today ? "Today" : short(start)}</span>
         <span>Event {short(eventDate)}</span>
       </div>

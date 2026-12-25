@@ -1,12 +1,13 @@
 "use client";
 
+import { ArrowRight } from "lucide-react";
 import { MAX_RISK_ITEMS, OWNER_ROLES, OWNER_ROLE_LABEL, type RiskItem } from "@/domain/event";
 import { riskBand, riskScore, type RiskBand } from "@/domain/risk-library";
 
 const BAND_STYLE: Record<RiskBand, string> = {
-  low: "border-go/40 bg-go-soft text-go",
-  medium: "border-warn/40 bg-warn-soft text-warn",
-  high: "border-stop/40 bg-stop-soft text-stop",
+  low: "border-go-line bg-go-soft text-go",
+  medium: "border-warn-line bg-warn-soft text-warn",
+  high: "border-stop-line bg-stop-soft text-stop",
 };
 const BAND_LABEL: Record<RiskBand, string> = { low: "Low", medium: "Medium", high: "High" };
 
@@ -14,7 +15,7 @@ function Score({ likelihood, severity, label }: { likelihood: number; severity: 
   const score = riskScore(likelihood, severity);
   const band = riskBand(score);
   return (
-    <span className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-sm font-semibold tabular-nums ${BAND_STYLE[band]}`}>
+    <span className={`pill num ${BAND_STYLE[band]}`}>
       <span className="sr-only">{label}: </span>
       {score} · {BAND_LABEL[band]}
     </span>
@@ -54,10 +55,10 @@ export function RiskSection({ items, onChange }: { items: RiskItem[]; onChange: 
         A starting point based on what the event involves. Score each hazard 1 to 5 for likelihood and severity, before
         and after your controls. You are responsible for the final assessment.
       </p>
-      {items.length === 0 ? <p className="card mt-4 p-4 text-mute">No hazards listed yet.</p> : null}
-      <ul className="mt-4 space-y-4">
+      {items.length === 0 ? <p className="note mt-4 max-w-task">No hazards listed yet.</p> : null}
+      <ul className="mt-4 max-w-4xl divide-y divide-line border-y border-line">
         {items.map((r, i) => (
-          <li key={i} className="card p-4">
+          <li key={i} className="py-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 flex-1 basis-64">
                 <label htmlFor={`hazard-${i}`} className="label">Hazard</label>
@@ -65,7 +66,7 @@ export function RiskSection({ items, onChange }: { items: RiskItem[]; onChange: 
               </div>
               <div className="flex items-center gap-2 pt-6">
                 <Score likelihood={r.likelihood} severity={r.severity} label="Before controls" />
-                <span aria-hidden className="text-mute">→</span>
+                <ArrowRight aria-hidden size={16} strokeWidth={1.75} className="text-faint" />
                 <Score likelihood={r.residualLikelihood} severity={r.residualSeverity} label="After controls" />
               </div>
             </div>
@@ -94,7 +95,7 @@ export function RiskSection({ items, onChange }: { items: RiskItem[]; onChange: 
               <ScoreSelect id={`rs-${i}`} label="Severity after" value={r.residualSeverity} onChange={(n) => patch(i, { residualSeverity: n })} />
             </div>
             <div className="no-print mt-3 text-right">
-              <button type="button" className="btn-quiet text-stop decoration-stop/40" onClick={() => onChange(items.filter((_, j) => j !== i))}>
+              <button type="button" className="btn-quiet text-mute decoration-line" onClick={() => onChange(items.filter((_, j) => j !== i))}>
                 Remove<span className="sr-only"> {r.hazard}</span>
               </button>
             </div>
