@@ -136,7 +136,9 @@
       if (!first.multiple && wanted.length > 1) return "the form takes one option only";
       const picks = wanted.map((w) => [...first.options].filter((o) => key(o.textContent) === w || key(o.value) === w));
       if (picks.some((p) => p.length !== 1)) return "the form does not offer this option";
-      if ([...first.selectedOptions].some((o) => text(o.value) && !o.disabled && !picks.some(([p]) => p === o))) return TAKEN;
+      // The greyed-out first line of a list ("Choose…") is not an answer; any other selected line is, greyed out or not.
+      const prompt = (o) => !first.multiple && o.index === 0 && o.disabled;
+      if ([...first.selectedOptions].some((o) => text(o.value) && !prompt(o) && !picks.some(([p]) => p === o))) return TAKEN;
       if (first.multiple) {
         for (const o of first.options) o.selected = picks.some(([p]) => p === o);
         first.dispatchEvent(new Event("change", { bubbles: true }));
