@@ -17,7 +17,7 @@ export interface HandoverInput {
 }
 
 /**
- * Pure: a handover document for the incoming committee, as Markdown. It holds what Society OS knows:
+ * Pure: a handover document for the incoming committee, as Markdown. It holds what SocOS knows:
  * open requests, the year's dates and saved events. Logins, bank details and anything about named
  * people are deliberately left as headings for the outgoing committee to pass on in person.
  */
@@ -38,7 +38,7 @@ export function handoverMarkdown({ societyName, todayIso, plan, openRequests, ev
     out.push(`- **${mdCell(redactContacts(r.title))}** (${mdCell(r.processTitle)}${r.reference ? `, reference ${mdCell(r.reference)}` : ""}): ${mdCell(r.tracking.next)}`);
   }
   out.push("", "## This year's Union dates", "");
-  if (plan.datesMissing) out.push("The Union's dates for this year are not in Society OS yet. Check the Union's website.");
+  if (plan.datesMissing) out.push("The Union's dates for this year are not in SocOS yet. Check the Union's website.");
   for (const { keyDate: k, state } of plan.items) {
     const when = k.endDate ? `${formatLongDate(k.date)} to ${formatLongDate(k.endDate)}` : formatLongDate(k.date);
     const check = k.confidence === "policy-check" ? " The Union has not published an exact day: confirm it with the Union." : "";
@@ -49,7 +49,7 @@ export function handoverMarkdown({ societyName, todayIso, plan, openRequests, ev
   out.push("", "## Events on record", "");
   if (events.length === 0) out.push("No events are saved.");
   for (const e of events) out.push(`- ${mdCell(redactContacts(e.title))}${e.date ? `, ${formatLongDate(e.date)}` : ", no date set"}`);
-  out.push("", "## To pass on in person", "", "Society OS does not hold these. Hand them over directly and never write passwords in this document.", "");
+  out.push("", "## To pass on in person", "", "SocOS does not hold these. Hand them over directly and never write passwords in this document.", "");
   for (const step of handover?.steps ?? []) out.push(`- [ ] ${mdCell(step)}`);
   out.push("");
   return out.join("\n");

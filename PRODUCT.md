@@ -16,7 +16,7 @@ Describe an event in plain English and get every union approval it needs, the la
 
 ## Positioning
 
-An upstream layer, not a system of record. Thresholds, lead times and dates come from a versioned rulebook per union written in code and labelled verified or to-confirm; AI only reads the description. Society OS never submits to a union portal; it prepares copy-ready drafts and says where to file them.
+An upstream layer, not a system of record. Thresholds, lead times and dates come from a versioned rulebook per union written in code and labelled verified or to-confirm; AI only reads the description. SocOS never submits to a union portal; it prepares copy-ready drafts and says where to file them.
 
 ## Operating Context
 
@@ -33,7 +33,7 @@ Sits before eActivities and SUMS (Imperial), the Guild website and FIXR (Exeter)
 
 ## Brand Commitments
 
-Name: Society OS. Voice: plain, direct, British English; says what to do and by when; never claims affiliation with a union. A modern light bento-grid interface (user direction, December 2026).
+Name: SocOS. Voice: plain, direct, British English; says what to do and by when; never claims affiliation with a union. A modern light bento-grid interface (user direction, December 2026).
 
 ## Evidence on Hand
 

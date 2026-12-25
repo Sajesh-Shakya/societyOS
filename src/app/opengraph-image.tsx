@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "Society OS: know every approval deadline before you book anything";
+export const alt = "SocOS: know every approval deadline before you book anything";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -17,10 +17,19 @@ export default function OpenGraphImage() {
           background: "#f1f2f6",
           color: "#12131c",
           padding: 72,
-          fontFamily: "Georgia, serif",
+          fontFamily: "sans-serif",
         }}
       >
-        <div style={{ display: "flex", fontSize: 34, fontWeight: 600 }}>Society OS</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 16, fontSize: 40, fontWeight: 700 }}>
+          <svg width="56" height="56" viewBox="0 0 32 32">
+            <rect width="32" height="32" rx="9" fill="#2c3fe0" />
+            <rect x="6" y="6" width="12" height="9" rx="3" fill="#fff" />
+            <rect x="20" y="6" width="6" height="9" rx="3" fill="#fff" fillOpacity=".45" />
+            <rect x="6" y="17" width="6" height="9" rx="3" fill="#fff" fillOpacity=".45" />
+            <rect x="14" y="17" width="12" height="9" rx="3" fill="#dcf37a" />
+          </svg>
+          SocOS
+        </div>
         <div style={{ display: "flex", fontSize: 76, lineHeight: 1.05, maxWidth: 980 }}>
           Know every approval deadline before you book anything.
         </div>

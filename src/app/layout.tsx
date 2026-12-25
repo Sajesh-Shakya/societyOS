@@ -13,11 +13,11 @@ const description =
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
-  title: { default: "Society OS: approval autopilot for UK student societies", template: "%s | Society OS" },
+  title: { default: "SocOS: approval autopilot for UK student societies", template: "%s | SocOS" },
   description,
-  applicationName: "Society OS",
-  openGraph: { type: "website", siteName: "Society OS", title: "Society OS", description, locale: "en_GB" },
-  twitter: { card: "summary_large_image", title: "Society OS", description },
+  applicationName: "SocOS",
+  openGraph: { type: "website", siteName: "SocOS", title: "SocOS", description, locale: "en_GB" },
+  twitter: { card: "summary_large_image", title: "SocOS", description },
 };
 
 export const viewport: Viewport = { themeColor: "#f1f2f6", width: "device-width", initialScale: 1 };

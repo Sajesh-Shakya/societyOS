@@ -1,4 +1,4 @@
-# Society OS — Product Requirements (v1)
+# SocOS — Product Requirements (v1)
 
 **One-liner:** AI approval autopilot for UK student societies
 
@@ -11,16 +11,16 @@ UK higher education has about 2.86M students (HESA 2024/25), about 280 UCAS prov
 
 ## 2. Positioning
 
-Society OS is an **upstream layer**, not a replacement system of record.
+SocOS is an **upstream layer**, not a replacement system of record.
 
-| Layer | Examples | Society OS relationship |
+| Layer | Examples | SocOS relationship |
 | --- | --- | --- |
 | Union system of record | eActivities + SUMS (Imperial), MemPlus / my.exeterguild.com (Exeter), MSL, UnionCloud | Kept. We prepare what gets submitted there. |
 | Ticketing / sessions | FIXR, native, EverySession | Kept. We say when it is safe to publish. |
 | Campus suites | Sociora, Rubric | Different approach: they replace the workspace, we do not. |
 | Chat | WhatsApp | Kept. We turn chats into plans and give members a FAQ link. |
 
-Society OS never submits to a union portal and never claims to. It produces copy-ready drafts.
+SocOS never submits to a union portal and never claims to. It produces copy-ready drafts.
 
 ## 3. Personas
 

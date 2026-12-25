@@ -42,7 +42,7 @@ export function YearPlanView({ plan, societyId, canTrack = false }: { plan: Year
         ) : null}
         {plan.datesMissing ? (
           <p className="mt-3 max-w-prose leading-relaxed text-mute">
-            The Union&apos;s dates for {plan.year.label} are not in Society OS yet. Check the Union&apos;s website for this year&apos;s deadlines.
+            The Union&apos;s dates for {plan.year.label} are not in SocOS yet. Check the Union&apos;s website for this year&apos;s deadlines.
           </p>
         ) : (
           <ul aria-labelledby="year-dates" className="mt-3 divide-y divide-line border-y border-line">

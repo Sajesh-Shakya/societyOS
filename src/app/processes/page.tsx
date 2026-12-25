@@ -26,7 +26,7 @@ export default function ProcessesPage() {
           <h1 className="page-title mt-2">Union processes</h1>
           <p className="mt-4 max-w-prose leading-relaxed text-mute">
             The {total} processes a committee runs into over a year, taken from the Union&apos;s knowledge base, the eActivities training and
-            the Committee Admin Form. Society OS prepares and tracks them. A committee member always submits in the Union&apos;s own system.
+            the Committee Admin Form. SocOS prepares and tracks them. A committee member always submits in the Union&apos;s own system.
           </p>
         </div>
         <div className="tile-sky flex flex-col gap-3">

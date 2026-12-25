@@ -303,7 +303,7 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
       </section>
 
       <p className="mt-6 max-w-prose px-1 text-sm text-mute">
-        Society OS prepares your submissions; it does not file them. Your union decides, and its own systems remain the
+        SocOS prepares your submissions; it does not file them. Your union decides, and its own systems remain the
         record. Rules labelled &ldquo;Confirm with your union&rdquo; are our best reading, not published policy.
       </p>
     </div>

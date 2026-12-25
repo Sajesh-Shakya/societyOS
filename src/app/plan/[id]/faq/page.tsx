@@ -33,7 +33,7 @@ export default async function MemberFaqPage({ params }: { params: Promise<{ id: 
       <MemberFaq planId={plan.id} />
       <p className="mt-10 text-sm text-mute">
         Answers come only from details the committee has confirmed.{" "}
-        <Link href="/" className="text-accent underline underline-offset-4">About Society OS</Link>
+        <Link href="/" className="text-accent underline underline-offset-4">About SocOS</Link>
       </p>
     </div>
   );

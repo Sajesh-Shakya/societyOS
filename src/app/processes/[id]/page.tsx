@@ -54,7 +54,7 @@ export default async function ProcessPage({ params }: Props) {
             </section>
           ) : null}
           <p className="text-sm leading-relaxed text-mute">
-            Society OS does not submit anything. Sign in to track this request for your society and get a reminder before it is due.
+            SocOS does not submit anything. Sign in to track this request for your society and get a reminder before it is due.
           </p>
         </aside>
       </div>

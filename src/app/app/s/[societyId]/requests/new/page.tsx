@@ -33,7 +33,7 @@ export default async function NewRequestPage({
       </p>
       <h1 className="mt-6 font-display text-3xl font-medium tracking-tight">Track a union request</h1>
       <p className="mt-3 leading-relaxed text-mute">
-        Society OS works out when it has to go in and reminds the committee. A committee member submits it in the union&apos;s own system.
+        SocOS works out when it has to go in and reminds the committee. A committee member submits it in the union&apos;s own system.
       </p>
       <div className="mt-8">
         <RequestForm

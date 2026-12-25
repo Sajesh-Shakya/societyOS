@@ -249,6 +249,6 @@ describe("handoverMarkdown", () => {
     expect(other).not.toContain("1 August");
     expect(other).not.toContain("eActivities");
     expect(empty).toContain("No events are saved.");
-    expect(empty).toContain("not in Society OS yet");
+    expect(empty).toContain("not in SocOS yet");
   });
 });

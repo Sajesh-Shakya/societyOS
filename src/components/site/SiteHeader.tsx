@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Logo } from "./Logo";
 import { SignInLink } from "./SignInLink";
 
 const NAV = [
@@ -13,8 +14,8 @@ export function SiteHeader() {
   return (
     <header className="no-print bg-paper">
       <div className="page flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
-        <Link href="/" className="rounded-lg font-display text-[22px] font-semibold leading-none tracking-tight">
-          Society OS
+        <Link href="/" className="rounded-lg" aria-label="SocOS home">
+          <Logo />
         </Link>
         <nav aria-label="Main" className="order-3 -mx-1 flex w-full flex-wrap items-center gap-x-0.5 md:order-none md:gap-1 md:mx-0 md:w-auto">
           {NAV.map(([href, label]) => (

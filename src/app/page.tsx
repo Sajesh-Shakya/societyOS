@@ -7,6 +7,10 @@ import { formatGbp } from "@/domain/money";
 import { evaluate } from "@/domain/rules/evaluate";
 import { formatLongDate, renderPreset } from "@/domain/rules/presets";
 import { RULEBOOKS } from "@/domain/rules/registry";
+import { processesByArea } from "@/domain/processes/registry";
+import { STYLES } from "@/modules/merch/domain/catalogue";
+import { defaultDesignConfig } from "@/modules/merch/domain/schema";
+import { FlatSvg } from "@/modules/merch/ui/FlatSvg";
 import { EXETER } from "@/domain/rules/rulebooks/exeter";
 import { IMPERIAL } from "@/domain/rules/rulebooks/imperial";
 
@@ -37,6 +41,14 @@ const OUTPUTS = [
   ["Member FAQ", "Answers from confirmed details only. Anything else is passed to the committee instead of guessed."],
 ];
 
+const FAQS = [
+  ["Does SocOS submit forms to my union?", "No. It prepares the text, dates and files, and tells you where each one goes. A committee member submits in eActivities, the Guild website or FIXR."],
+  ["Do I need an account?", "Not to try it. The sandbox builds a full plan without signing in. An account lets a committee save events, invite members and get reminders."],
+  ["Where do the deadlines come from?", "From a versioned rulebook for each union, written in code and linked to the union page it came from. AI only reads your description; it never sets a threshold or a date."],
+  ["What if a rule is not confirmed?", "It is labelled \u201cConfirm with your union\u201d instead of \u201cVerified rule\u201d, so you know to check before relying on it."],
+  ["What should I keep out of a sandbox plan?", "Names, student numbers, phone numbers and emergency contacts. Sandbox plans are public links."],
+] as const;
+
 export default function LandingPage() {
   const today = new Date().toISOString().slice(0, 10);
   const imperial = RULEBOOKS[0];
@@ -44,17 +56,22 @@ export default function LandingPage() {
   const text = renderPreset(preset, today);
   const { content } = toDraftPlan(heuristicExtract(text, "describe", today), imperial.id, preset.bodyId, text);
   const example = evaluate(content.facts, { today });
+  const processCount = processesByArea("imperial").reduce((n, g) => n + g.processes.length, 0);
+  const garment = STYLES[0];
 
   return (
     <div className="page pb-4 pt-2">
       <section className="bento lg:grid-cols-12">
         <div className="tile flex flex-col justify-between lg:col-span-7 lg:p-10">
           <div>
-            <h1 className="font-display text-[2.5rem] font-semibold leading-[1.02] tracking-tight sm:text-6xl">
+            <p className="inline-flex items-center gap-2 rounded-full bg-tile-lime px-3 py-1 text-sm font-semibold">
+              Approval autopilot for student societies
+            </p>
+            <h1 className="mt-5 font-display text-[2.5rem] font-semibold leading-[1.02] tracking-tight sm:text-6xl">
               Know every approval deadline before you book anything.
             </h1>
             <p className="mt-5 max-w-prose text-lg leading-relaxed text-mute">
-              Describe your event in plain English. Society OS works out which union forms it needs, the last working day
+              Describe your event in plain English. SocOS works out which union forms it needs, the last working day
               to submit each one, and drafts the risk assessment and budget to go with them.
             </p>
           </div>
@@ -174,11 +191,68 @@ export default function LandingPage() {
         </article>
       </section>
 
+      <section className="mt-3 sm:mt-4" aria-labelledby="tools-h">
+        <div className="bento sm:grid-cols-2 lg:grid-cols-4">
+          <div className="tile lg:col-span-2">
+            <h2 id="tools-h" className="page-title">The rest of the committee year, in the same place.</h2>
+            <p className="mt-4 max-w-prose leading-relaxed text-mute">
+              Events are one job. SocOS also covers the paperwork around them, each as a small tool you can open without an account. The union tools cover Imperial College Union for now.
+            </p>
+          </div>
+          <Link href="/processes" className="tile-sky group flex flex-col">
+            <span className="figure">{processCount}</span>
+            <span className="tile-title mt-3">Union processes</span>
+            <span className="mt-1.5 text-[15px] leading-relaxed">Where each one goes, how far ahead, and what gets it sent back.</span>
+            <span className="mt-auto pt-4 text-sm font-semibold underline decoration-ink/30 underline-offset-4 group-hover:decoration-ink">Browse processes</span>
+          </Link>
+          <Link href="/money" className="tile-peach group flex flex-col">
+            <span className="tile-title">Money helper</span>
+            <span className="mt-1.5 text-[15px] leading-relaxed">Claim, purchase order or credit card? When it will be paid, and what an invoice comes to with VAT.</span>
+            <span className="mt-auto pt-4 text-sm font-semibold underline decoration-ink/30 underline-offset-4 group-hover:decoration-ink">Open the money helper</span>
+          </Link>
+          <Link href="/year" className="tile-lilac group flex flex-col">
+            <span className="tile-title">Committee year</span>
+            <span className="mt-1.5 text-[15px] leading-relaxed">The year&rsquo;s fixed dates in order, from handover to budgeting, so nothing arrives as a surprise.</span>
+            <span className="mt-auto pt-4 text-sm font-semibold underline decoration-ink/30 underline-offset-4 group-hover:decoration-ink">See the year</span>
+          </Link>
+          <Link href="/email" className="tile group flex flex-col">
+            <span className="tile-title">Email reader</span>
+            <span className="mt-1.5 text-[15px] leading-relaxed text-mute">Paste a reply from the Union and see what it is asking for and what to do next.</span>
+            <span className="mt-auto pt-4 text-sm font-semibold text-accent underline decoration-accent/40 underline-offset-4 group-hover:decoration-accent">Read an email</span>
+          </Link>
+          <Link href="/merch" className="tile-lime group grid items-center gap-4 sm:grid-cols-[1fr_9rem] lg:col-span-2">
+            <span className="flex flex-col">
+              <span className="tile-title">Merch Studio</span>
+              <span className="mt-1.5 text-[15px] leading-relaxed">Design society kit, open a group buy with a deadline, and hand the supplier a tech pack.</span>
+              <span className="mt-4 text-sm font-semibold underline decoration-ink/30 underline-offset-4 group-hover:decoration-ink">Open Merch Studio</span>
+            </span>
+            <FlatSvg config={defaultDesignConfig(garment.id)} view="front" className="hidden h-36 w-full sm:block" />
+          </Link>
+        </div>
+      </section>
+
+      <section className="bento mt-3 sm:mt-4 lg:grid-cols-3" aria-labelledby="faq-h">
+        <div className="tile">
+          <h2 id="faq-h" className="page-title">Questions committees ask first.</h2>
+        </div>
+        <div className="tile lg:col-span-2">
+          {FAQS.map(([q, a]) => (
+            <details key={q} className="group border-b border-line py-1 last:border-0">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-lg py-2 font-semibold [&::-webkit-details-marker]:hidden">
+                {q}
+                <span aria-hidden className="text-xl leading-none text-mute transition-transform group-open:rotate-45">+</span>
+              </summary>
+              <p className="max-w-prose pb-4 leading-relaxed text-mute">{a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
       <section className="bento mt-3 sm:mt-4 lg:grid-cols-3">
         <div className="tile-sky">
           <h2 className="tile-title text-2xl">Your union&rsquo;s systems stay the record.</h2>
           <p className="mt-3 leading-relaxed">
-            Society OS sits before eActivities, the Guild website and FIXR. It prepares what you need and tells you
+            SocOS sits before eActivities, the Guild website and FIXR. It prepares what you need and tells you
             where to file it. It never submits on your behalf, and WhatsApp stays where your members ask questions.
           </p>
         </div>

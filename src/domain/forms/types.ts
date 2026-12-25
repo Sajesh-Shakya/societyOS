@@ -1,5 +1,5 @@
 /**
- * A union form, described field by field, so Society OS can help a committee prepare the answers.
+ * A union form, described field by field, so SocOS can help a committee prepare the answers.
  * A committee member still fills in and submits the union's own form: nothing here is sent anywhere.
  */
 export type FieldKind = "text" | "longtext" | "number" | "date" | "time" | "choice" | "multi" | "confirm" | "upload";
@@ -23,7 +23,7 @@ export interface FormField {
   maxLength?: number;
   showIf?: ShowIf;
   /**
-   * Personal data about a named person (a student number, a phone number). Society OS never stores
+   * Personal data about a named person (a student number, a phone number). SocOS never stores
    * an answer for these: the pack tells the committee member to type it on the union's form.
    */
   enterOnForm?: boolean;

@@ -139,7 +139,7 @@ function rules(f: EventFacts, spendGbp: number): RuleOutput {
       notices.push({
         id: "exeter.roster",
         tone: "info",
-        title: "Keep the emergency contact roster out of Society OS",
+        title: "Keep the emergency contact roster out of SocOS",
         body: "The roster holds personal data. Upload it only to the Guild portal; do not paste it here.",
         confidence: "verified",
         source: PRIVACY,
@@ -289,7 +289,7 @@ export const exeterRulebook: Rulebook = {
       name: "Athletic Union sports club",
       shortName: "AU",
       notice:
-        "About 53 sports clubs sit under the Exeter Athletic Union, not the Guild. Society OS applies Guild rules as a starting point; confirm AU procedures and deadlines with the AU office.",
+        "About 53 sports clubs sit under the Exeter Athletic Union, not the Guild. SocOS applies Guild rules as a starting point; confirm AU procedures and deadlines with the AU office.",
     },
   ],
   calendar: {

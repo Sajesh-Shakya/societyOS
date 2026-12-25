@@ -77,7 +77,7 @@ export function planMarkdown(
     "## Member FAQ",
     "",
     ...content.faqItems.flatMap((f) => [`**${mdCell(f.question)}**`, "", mdCell(f.answer), ""]),
-    "_Prepared with Society OS. Not legal advice: confirm requirements with your union._",
+    "_Prepared with SocOS. Not legal advice: confirm requirements with your union._",
     "",
   );
   return out.join("\n");

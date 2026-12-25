@@ -143,7 +143,7 @@ export function MoneyHelper({ today }: { today: string }) {
             </ul>
             {evidence.blockers.map((b) => <p key={b} className="mt-2 font-medium text-stop">{b}</p>)}
           </div>
-          <p className="mt-3 text-sm text-mute">Society OS never asks for bank details or receipts. They go into eActivities only.</p>
+          <p className="mt-3 text-sm text-mute">SocOS never asks for bank details or receipts. They go into eActivities only.</p>
         </section>
       ) : null}
 

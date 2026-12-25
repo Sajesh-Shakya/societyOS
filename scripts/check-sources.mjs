@@ -1,4 +1,4 @@
-// Checks whether the Union pages Society OS's rules were read from have changed.
+// Checks whether the Union pages SocOS's rules were read from have changed.
 //   node scripts/check-sources.mjs           compare each page with docs/union-sources.json; exit 1 on any change
 //   node scripts/check-sources.mjs --write   record the pages as they are now
 // It only ever fetches the fixed list of URLs in docs/union-sources.json, which a unit test keeps
