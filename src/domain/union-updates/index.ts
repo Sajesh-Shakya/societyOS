@@ -115,6 +115,16 @@ export function updateCutoffs(processId: string, all: readonly UnionUpdate[] = U
   );
 }
 
+/**
+ * Days the whole union is closed, from approved closure announcements that name no single process.
+ * Working-day counts leave these out, like the closures written into the rulebook.
+ */
+export function updateClosures(universityId: string, all: readonly UnionUpdate[] = UNION_UPDATES): Array<{ from: string; to: string; label: string }> {
+  return standingUpdates(universityId, all).flatMap((u) =>
+    u.kind === "closure" && u.processId === null && u.appliesFrom && u.appliesTo ? [{ from: u.appliesFrom, to: u.appliesTo, label: u.title }] : [],
+  );
+}
+
 /** The cut-off for a date: the earliest one whose window holds it. */
 export function cutoffFor<T extends { from: string; to: string; dueBy: string }>(cutoffs: readonly T[] | undefined, dateIso: string): T | undefined {
   return (cutoffs ?? []).filter((c) => dateIso >= c.from && dateIso <= c.to).sort((a, b) => a.dueBy.localeCompare(b.dueBy))[0];

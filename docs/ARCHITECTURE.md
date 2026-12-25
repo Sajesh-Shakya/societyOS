@@ -199,6 +199,8 @@ file per union, one entry per announcement.
   publication when it has no dates), or when a newer approved entry names it in `supersedes`.
 - A `deadline` with a window and a due date becomes a cut-off for its process. A cut-off can only move
   a submit-by date earlier than the standing lead time, never later.
+- A `closure` with both dates and no process is added to the union's closures, so working-day counts
+  leave those days out.
 - `RULES_CHECKED_FOR` records the academic year the standing rules were last read against. From
   1 August the process pages say the rules have not been re-checked until that year is changed.
 
