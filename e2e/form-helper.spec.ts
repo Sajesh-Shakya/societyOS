@@ -120,6 +120,8 @@ test("keeps a choice already made on the form, and types nothing after it", asyn
     expect(report.filled).toEqual(["Floor"]);
     expect(report.left.map((l) => l.why).slice(-2)).toEqual([taken, "left because an earlier choice on the form is different"]);
   }
+  const greyed = await fill(page, [{ label: "Floor", kind: "choice", value: "Roof" }]);
+  expect(greyed).toEqual({ filled: [], left: [{ label: "Floor", why: "the form does not offer this option" }] });
   const kept = await fill(page, [{ label: "Wing", kind: "choice", value: "North" }]);
   expect(kept.left).toEqual([{ label: "Wing", why: taken }]);
   await expect(page.locator("#wing")).toHaveValue("s");

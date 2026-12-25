@@ -134,7 +134,7 @@
     if (first.tagName === "SELECT") {
       const wanted = values.map(key);
       if (!first.multiple && wanted.length > 1) return "the form takes one option only";
-      const picks = wanted.map((w) => [...first.options].filter((o) => key(o.textContent) === w || key(o.value) === w));
+      const picks = wanted.map((w) => [...first.options].filter((o) => !o.matches(":disabled") && (key(o.textContent) === w || key(o.value) === w)));
       if (picks.some((p) => p.length !== 1)) return "the form does not offer this option";
       // The greyed-out first line of a list ("Choose…") is not an answer; any other selected line is, greyed out or not.
       const prompt = (o) => !first.multiple && o.index === 0 && o.disabled;
