@@ -104,9 +104,17 @@ export function DeadlinesSection({
             </p>
           </div>
           <p className="mt-3 max-w-prose leading-relaxed">{next.action}</p>
+          {next.confidence === "policy-check" || next.leadConfidence === "policy-check" ? (
+            <p className="mt-3 flex flex-wrap gap-2">
+              {next.confidence === "policy-check" ? <ConfidenceBadge confidence={next.confidence} /> : null}
+              {next.dueDate && next.leadConfidence === "policy-check" ? (
+                <span className="pill state-warn">Date is a recommended buffer, not a published rule</span>
+              ) : null}
+            </p>
+          ) : null}
           <div className="mt-5 flex flex-wrap gap-2">
             <button type="button" className="btn-primary" onClick={() => setOpenId(next.id)}>
-              Open the draft
+              Open details
             </button>
             <button type="button" className="btn-secondary" onClick={() => update(next, { status: "submitted" })}>
               Mark as submitted
