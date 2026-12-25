@@ -41,10 +41,10 @@ export function Drawer({
       }}
     >
       {open ? (
-        <div className="flex max-h-[inherit] min-h-0 flex-1 flex-col">
+        <div className="flex max-h-[inherit] min-h-0 min-w-0 flex-1 flex-col [overflow-wrap:anywhere]">
           <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4 sm:px-6">
             <div className="min-w-0">
-              <h2 id="drawer-title" className="break-words text-lg font-semibold">{title}</h2>
+              <h2 id="drawer-title" className="line-clamp-3 break-words text-lg font-semibold">{title}</h2>
               {meta ? <div className="mt-0.5 text-sm text-mute">{meta}</div> : null}
             </div>
             <button type="button" className="btn-icon -mr-2 -mt-1 shrink-0" aria-label="Close" onClick={onClose}>
