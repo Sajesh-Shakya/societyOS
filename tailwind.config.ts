@@ -29,7 +29,7 @@ const config: Config = {
       },
       borderRadius: { DEFAULT: "8px", sheet: "10px" },
       boxShadow: { xs: "0 1px 2px 0 rgb(17 24 39 / 0.06)" },
-      maxWidth: { page: "72rem", task: "46rem", prose: "42rem" },
+      maxWidth: { page: "72rem", task: "46rem", prose: "34rem" },
       letterSpacing: { heading: "-0.02em" },
     },
   },

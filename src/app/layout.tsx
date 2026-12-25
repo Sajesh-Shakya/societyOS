@@ -26,7 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en-GB" className={`${sans.variable} ${mono.variable}`}>
       <body className="flex min-h-screen flex-col bg-paper font-sans text-ink antialiased">
-        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-card focus:px-3 focus:py-2 focus:shadow-xs">
+        <a href="#main" className="absolute left-3 top-3 z-50 -translate-y-[200%] rounded bg-card px-3 py-2 shadow-xs focus:translate-y-0">
           Skip to content
         </a>
         <SiteHeader />
