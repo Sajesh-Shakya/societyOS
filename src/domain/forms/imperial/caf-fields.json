@@ -1,0 +1,1230 @@
+{
+ "form": "https://www.cognitoforms.com/ICUActivities/COMMITTEEADMINFORM202627",
+ "fields": [
+  {
+   "name": "RejectionReasoning",
+   "label": "Rejection Reasoning",
+   "kind": "text"
+  },
+  {
+   "name": "ApprovalFeedbackFunding",
+   "label": "Approval Feedback (Funding)",
+   "kind": "text"
+  },
+  {
+   "name": "RejectionReasoningFunding",
+   "label": "Rejection Reasoning (Funding)",
+   "kind": "text"
+  },
+  {
+   "name": "ApprovalFeedback",
+   "label": "Approval Feedback",
+   "kind": "text"
+  },
+  {
+   "name": "RejectionReasoningRoomBookings",
+   "label": "Rejection Reasoning (Room Bookings)",
+   "kind": "text"
+  },
+  {
+   "name": "FundingApprovalAmount",
+   "label": "Funding Approval Amount",
+   "kind": "text"
+  },
+  {
+   "name": "Id",
+   "label": "Id",
+   "kind": "text"
+  }
+ ],
+ "sections": [
+  {
+   "name": "Section",
+   "label": "Section",
+   "fields": [
+    {
+     "name": "COMMITTEEROLE",
+     "label": "COMMITTEE ROLE",
+     "kind": "text"
+    },
+    {
+     "name": "YOUREMAIL",
+     "label": "YOUR EMAIL",
+     "kind": "text"
+    },
+    {
+     "name": "CSPEmail",
+     "label": "CSP email",
+     "kind": "text"
+    }
+   ],
+   "sections": []
+  },
+  {
+   "name": "WhatDoYouNeedSupportWith",
+   "label": "What do you need support with?",
+   "fields": [
+    {
+     "name": "WHATDOYOUNEEDSUPPORTWITH",
+     "label": "WHAT DO YOU NEED SUPPORT WITH?",
+     "kind": "text"
+    },
+    {
+     "name": "WhatDoYouNeedSupportWithextra",
+     "label": "What do you need support with? (extra)",
+     "kind": "text"
+    }
+   ],
+   "sections": [
+    {
+     "name": "ConstitutionSubmission",
+     "label": "Constitution Submission",
+     "fields": [
+      {
+       "name": "PleaseConfirmTheConstitutionYouAreSubmittingHasBeenSharedAndAgreedAcrossYourCommittee",
+       "label": "Please confirm the constitution you are submitting has been shared and agreed across your committee.",
+       "kind": "text"
+      },
+      {
+       "name": "PleaseProvideAnyAdditionalContextOrInformationYouWouldLikeToShareRegardingYourConstitution",
+       "label": "Please provide any additional context or information you would like to share regarding your constitution.",
+       "kind": "text"
+      },
+      {
+       "name": "AreYouSubmittingANewConstitutionOrMakingChangesToYourCurrentApprovedConstitution",
+       "label": "Are you submitting a new constitution or making changes to your current approved constitution?",
+       "kind": "text"
+      }
+     ],
+     "sections": []
+    },
+    {
+     "name": "FUNDRAISINGREQUEST",
+     "label": "FUNDRAISING REQUEST",
+     "fields": [
+      {
+       "name": "WeWillBeFundraisingFor",
+       "label": "We will be fundraising for:",
+       "kind": "text"
+      }
+     ],
+     "sections": [
+      {
+       "name": "OurStudentGroupOnly",
+       "label": "Our Student Group Only",
+       "fields": [
+        {
+         "name": "WhatFundraisingMethodsWillYouUse",
+         "label": "What fundraising methods will you use?",
+         "kind": "list"
+        },
+        {
+         "name": "WhatIsYourActivityProposalID",
+         "label": "What is your Activity Proposal ID?",
+         "kind": "text"
+        },
+        {
+         "name": "AreYouFundraisingForASpecificPurchaseEventOrActivityForYourGroup",
+         "label": "Are you fundraising for a specific purchase, event or activity for your group?",
+         "kind": "bool"
+        },
+        {
+         "name": "IfYesPleaseDescribeWhatTheFundsWillBeUsedFor",
+         "label": "If 'Yes', please describe what the funds will be used for.",
+         "kind": "text"
+        },
+        {
+         "name": "WeAgreeToFollowStudentsUnionFundraisingAndFinancialPolicies",
+         "label": "We agree to follow Students’ Union fundraising and financial policies.",
+         "kind": "text"
+        },
+        {
+         "name": "WeUnderstandThatAllFundsRaisedMustBeHeldByTheStudentsUnionAndAllocatedOrTransferredInLineWithUnionProcedures",
+         "label": "We understand that all funds raised must be held by the Students’ Union and allocated or transferred in line with Union procedures.",
+         "kind": "text"
+        },
+        {
+         "name": "HowWillYouMakeItClearToDonorsWhoTheyAreDonatingToAndWhatTheirDonationWillSupport",
+         "label": "How will you make it clear to donors who they are donating to and what their donation will support?",
+         "kind": "text"
+        }
+       ],
+       "sections": []
+      },
+      {
+       "name": "AUKRegisteredCharityOnly",
+       "label": "A UK Registered Charity Only",
+       "fields": [
+        {
+         "name": "NameOfCharityOrganisation",
+         "label": "Name of Charity/ Organisation",
+         "kind": "text"
+        },
+        {
+         "name": "RegisteredCharityNumber",
+         "label": "Registered Charity Number",
+         "kind": "text"
+        },
+        {
+         "name": "DoesYourCharityOrganisationHaveARegisteredCharityNumber",
+         "label": "Does your Charity/ Organisation have a Registered Charity Number?",
+         "kind": "text"
+        },
+        {
+         "name": "WhatFundraisingMethodsWillYouUse",
+         "label": "What fundraising methods will you use?",
+         "kind": "list"
+        },
+        {
+         "name": "WhatIsYourActivityProposalID",
+         "label": "What is your Activity Proposal ID?",
+         "kind": "text"
+        },
+        {
+         "name": "WeUnderstandThatAllFundsRaisedMustBeHeldByTheStudentsUnionAndAllocatedOrTransferredInLineWithUnionProcedures",
+         "label": "We understand that all funds raised must be held by the Students’ Union and allocated or transferred in line with Union procedures.",
+         "kind": "text"
+        },
+        {
+         "name": "WeAgreeToFollowStudentsUnionFundraisingAndFinancialPolicies",
+         "label": "We agree to follow Students’ Union fundraising and financial policies.",
+         "kind": "text"
+        },
+        {
+         "name": "HowWillYouMakeItClearToDonorsWhoTheyAreDonatingToAndWhatTheirDonationWillSupport",
+         "label": "How will you make it clear to donors who they are donating to and what their donation will support?",
+         "kind": "text"
+        }
+       ],
+       "sections": []
+      },
+      {
+       "name": "OurStudentGroupAndAnotherUKRegisteredCharity",
+       "label": "Our Student Group and another UK Registered Charity",
+       "fields": [
+        {
+         "name": "NameOfCharityOrganisation",
+         "label": "Name of Charity/ Organisation",
+         "kind": "text"
+        },
+        {
+         "name": "DoesThisCharityOrganisationHaveARegisteredCharityNumber",
+         "label": "Does this Charity/Organisation have a Registered Charity Number?",
+         "kind": "text"
+        },
+        {
+         "name": "RegisteredCharityNumber",
+         "label": "Registered Charity Number",
+         "kind": "text"
+        },
+        {
+         "name": "WhatFundraisingMethodsWillYouUse",
+         "label": "What fundraising methods will you use?",
+         "kind": "list"
+        },
+        {
+         "name": "IntendedSplitOfFunds",
+         "label": "Intended split of funds",
+         "kind": "text"
+        },
+        {
+         "name": "WhatIsYourActivityProposalID",
+         "label": "What is your Activity Proposal ID?",
+         "kind": "text"
+        },
+        {
+         "name": "AreYouFundraisingForASpecificPurchaseEventOrActivityForYourGroup",
+         "label": "Are you fundraising for a specific purchase, event or activity for your group?",
+         "kind": "bool"
+        },
+        {
+         "name": "IfYesPleaseDescribeWhatTheFundsWillBeUsedFor",
+         "label": "If 'Yes', please describe what the funds will be used for.",
+         "kind": "text"
+        },
+        {
+         "name": "WeUnderstandThatAllFundsRaisedMustBeHeldByTheStudentsUnionAndAllocatedOrTransferredInLineWithUnionProcedures",
+         "label": "We understand that all funds raised must be held by the Students’ Union and allocated or transferred in line with Union procedures.",
+         "kind": "text"
+        },
+        {
+         "name": "WeAgreeToFollowStudentsUnionFundraisingAndFinancialPolicies",
+         "label": "We agree to follow Students’ Union fundraising and financial policies.",
+         "kind": "text"
+        },
+        {
+         "name": "HowWillYouMakeItClearToDonorsWhoTheyAreDonatingToAndWhatTheirDonationWillSupport",
+         "label": "How will you make it clear to donors who they are donating to and what their donation will support?",
+         "kind": "text"
+        }
+       ],
+       "sections": []
+      },
+      {
+       "name": "OurStudentGroupAndMoreThanOneOtherUKRegisteredCharity",
+       "label": "Our Student Group and more than one other UK Registered Charity",
+       "fields": [
+        {
+         "name": "NameOfCharityOrganisations",
+         "label": "Name of Charity/ Organisation/s",
+         "kind": "text"
+        },
+        {
+         "name": "DoesEachCharityOrganisationHaveARegisteredCharityNumber",
+         "label": "Does each Charity/Organisation have a Registered Charity Number?",
+         "kind": "text"
+        },
+        {
+         "name": "RegisteredCharityNumbers",
+         "label": "Registered Charity Numbers",
+         "kind": "text"
+        },
+        {
+         "name": "WhatFundraisingMethodsWillYouUse",
+         "label": "What fundraising methods will you use?",
+         "kind": "list"
+        },
+        {
+         "name": "IntendedSplitOfFunds",
+         "label": "Intended split of funds",
+         "kind": "text"
+        },
+        {
+         "name": "WhatIsYourActivityProposalID",
+         "label": "What is your Activity Proposal ID?",
+         "kind": "text"
+        },
+        {
+         "name": "AreYouFundraisingForASpecificPurchaseEventOrActivityForYourGroup",
+         "label": "Are you fundraising for a specific purchase, event or activity for your group?",
+         "kind": "bool"
+        },
+        {
+         "name": "IfYesPleaseDescribeWhatTheFundsWillBeUsedFor",
+         "label": "If 'Yes', please describe what the funds will be used for.",
+         "kind": "text"
+        },
+        {
+         "name": "WeUnderstandThatAllFundsRaisedMustBeHeldByTheStudentsUnionAndAllocatedOrTransferredInLineWithUnionProcedures",
+         "label": "We understand that all funds raised must be held by the Students’ Union and allocated or transferred in line with Union procedures.",
+         "kind": "text"
+        },
+        {
+         "name": "WeAgreeToFollowStudentsUnionFundraisingAndFinancialPolicies",
+         "label": "We agree to follow Students’ Union fundraising and financial policies.",
+         "kind": "text"
+        },
+        {
+         "name": "HowWillYouMakeItClearToDonorsWhoTheyAreDonatingToAndWhatTheirDonationWillSupport",
+         "label": "How will you make it clear to donors who they are donating to and what their donation will support?",
+         "kind": "text"
+        }
+       ],
+       "sections": []
+      },
+      {
+       "name": "MoreThanOneUKRegisteredCharity",
+       "label": "More than one UK Registered Charity",
+       "fields": [
+        {
+         "name": "NameOfCharityOrganisations",
+         "label": "Name of Charity/ Organisation/s",
+         "kind": "text"
+        },
+        {
+         "name": "DoesEachCharityOrganisationHaveARegisteredCharityNumber",
+         "label": "Does each Charity/Organisation have a Registered Charity Number?",
+         "kind": "text"
+        },
+        {
+         "name": "RegisteredCharityNumbers",
+         "label": "Registered Charity Numbers",
+         "kind": "text"
+        },
+        {
+         "name": "WhatFundraisingMethodsWillYouUse",
+         "label": "What fundraising methods will you use?",
+         "kind": "list"
+        },
+        {
+         "name": "IntendedSplitOfFunds",
+         "label": "Intended split of funds",
+         "kind": "text"
+        },
+        {
+         "name": "WhatIsYourActivityProposalID",
+         "label": "What is your Activity Proposal ID?",
+         "kind": "text"
+        },
+        {
+         "name": "WeUnderstandThatAllFundsRaisedMustBeHeldByTheStudentsUnionAndAllocatedOrTransferredInLineWithUnionProcedures",
+         "label": "We understand that all funds raised must be held by the Students’ Union and allocated or transferred in line with Union procedures.",
+         "kind": "text"
+        },
+        {
+         "name": "WeAgreeToFollowStudentsUnionFundraisingAndFinancialPolicies",
+         "label": "We agree to follow Students’ Union fundraising and financial policies.",
+         "kind": "text"
+        },
+        {
+         "name": "HowWillYouMakeItClearToDonorsWhoTheyAreDonatingToAndWhatTheirDonationWillSupport",
+         "label": "How will you make it clear to donors who they are donating to and what their donation will support?",
+         "kind": "text"
+        }
+       ],
+       "sections": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "RefundRequest",
+   "label": "Refund Request",
+   "fields": [
+    {
+     "name": "PleaseProvideTheProductName",
+     "label": "Please provide the product name",
+     "kind": "text"
+    },
+    {
+     "name": "ProductCost",
+     "label": "Product cost",
+     "kind": "number"
+    },
+    {
+     "name": "HowMuchAreYouRefunding",
+     "label": "How much are you refunding?",
+     "kind": "number"
+    },
+    {
+     "name": "OrderNumber",
+     "label": "Order Number",
+     "kind": "number"
+    },
+    {
+     "name": "WhyYouAreIssuingARefundForThisPurchasepurchases",
+     "label": "Why you are issuing a refund for this purchase/purchases?",
+     "kind": "text"
+    },
+    {
+     "name": "PleaseProvideAnyOtherRelevantInformation",
+     "label": "Please provide any other relevant information",
+     "kind": "text"
+    },
+    {
+     "name": "WhatTypeOfRefundAreYouRequesting2",
+     "label": "What type of refund are you requesting?",
+     "kind": "text"
+    }
+   ],
+   "sections": []
+  },
+  {
+   "name": "SpaceAccessRequest",
+   "label": "Space Access Request",
+   "fields": [
+    {
+     "name": "PleaseConfirmYouHaveCheckedTheKeyListAccessSheetBeforeRequestingAccess",
+     "label": "Please confirm you have checked the Key List access sheet before requesting access",
+     "kind": "list"
+    },
+    {
+     "name": "WhatTypeOfAccessDoYouNeed2",
+     "label": "What type of access do you need?",
+     "kind": "text"
+    },
+    {
+     "name": "WhichSecureCardsDoYouNeedAccessTo",
+     "label": "Which secure card(s) do you need access to?",
+     "kind": "list"
+    },
+    {
+     "name": "WhichSpacesDoYouNeedPersonalCIDAccessTo",
+     "label": "Which space(s) do you need personal CID access to?",
+     "kind": "list"
+    },
+    {
+     "name": "PleaseConfirmThatOnlyMembersOfYourCSPHaveBeenAddedToTheExcelSheet",
+     "label": "Please confirm that only members of your CSP have been added to the excel sheet",
+     "kind": "list"
+    }
+   ],
+   "sections": []
+  },
+  {
+   "name": "EmailManagement",
+   "label": "Email Management",
+   "fields": [
+    {
+     "name": "RoleAccountNamethatYouNeedSupportWith",
+     "label": "Role account name (that you need support with)",
+     "kind": "text"
+    },
+    {
+     "name": "RequestType",
+     "label": "Request type",
+     "kind": "text"
+    },
+    {
+     "name": "NewDisplayName",
+     "label": "New Display Name",
+     "kind": "text"
+    }
+   ],
+   "sections": []
+  },
+  {
+   "name": "RoomBookings",
+   "label": "Room Bookings",
+   "fields": [
+    {
+     "name": "StartDate",
+     "label": "Start Date",
+     "kind": "date"
+    },
+    {
+     "name": "StartTime",
+     "label": "Start Time",
+     "kind": "time"
+    },
+    {
+     "name": "EndTime",
+     "label": "End Time",
+     "kind": "time"
+    },
+    {
+     "name": "ActivityDescription",
+     "label": "Activity Description",
+     "kind": "text"
+    },
+    {
+     "name": "NumberOfAttendees",
+     "label": "Number of attendees",
+     "kind": "number"
+    },
+    {
+     "name": "ActivityTitle",
+     "label": "Activity Title",
+     "kind": "text"
+    },
+    {
+     "name": "BookingType",
+     "label": "Booking type",
+     "kind": "text"
+    },
+    {
+     "name": "RepeatFor",
+     "label": "Repeat for...",
+     "kind": "text"
+    },
+    {
+     "name": "ClashWeeks",
+     "label": "Clash weeks",
+     "kind": "text"
+    },
+    {
+     "name": "RepeatFor2",
+     "label": "Repeat for",
+     "kind": "text"
+    },
+    {
+     "name": "ClashDays",
+     "label": "Clash days",
+     "kind": "text"
+    },
+    {
+     "name": "IHaveReadAndAgreeToTheImperialCollegeUnionRoomBookingTermsAndConditions",
+     "label": "I have read and agree to the Imperial College Union Room Booking Terms and Conditions",
+     "kind": "text"
+    },
+    {
+     "name": "AlternativeSpaceTime",
+     "label": "Alternative Space/Time",
+     "kind": "text"
+    },
+    {
+     "name": "WhichBuildingcampusWouldYouLikeToRequestSpaceIn",
+     "label": "Which building/campus would you like to request space in?",
+     "kind": "text"
+    },
+    {
+     "name": "HaveYouHeldSpaceInTheUnionBuildingDuringAutumnTerm2",
+     "label": "Have you held space in the Union Building during Autumn Term?",
+     "kind": "text"
+    },
+    {
+     "name": "IAmApplyingForAnAllocationThatIHeldInTheAutumnTerm",
+     "label": "I am applying for an allocation that I held in the Autumn term",
+     "kind": "text"
+    },
+    {
+     "name": "StartDate2",
+     "label": "Start Date",
+     "kind": "date"
+    },
+    {
+     "name": "StartTime2",
+     "label": "Start Time",
+     "kind": "time"
+    },
+    {
+     "name": "EndTime2",
+     "label": "End Time",
+     "kind": "time"
+    }
+   ],
+   "sections": []
+  },
+  {
+   "name": "Funding",
+   "label": "Funding",
+   "fields": [
+    {
+     "name": "WhichFundingApplicationWouldYouLikeToFillOut",
+     "label": "Which funding application would you like to fill out?",
+     "kind": "text"
+    }
+   ],
+   "sections": [
+    {
+     "name": "HarlingtonFund",
+     "label": "Harlington Fund",
+     "fields": [
+      {
+       "name": "IsYourApplicationMinorModerateOrMajor",
+       "label": "Is your application Minor, Moderate, or Major?",
+       "kind": "text"
+      },
+      {
+       "name": "WhatIsTheTotalAmountYouAreApplyingFor",
+       "label": "What is the total amount you are applying for?",
+       "kind": "number"
+      },
+      {
+       "name": "WhatIsThePurposeOfSubmittingThisGrantApplicationAndHowWouldYourMembersBenefit",
+       "label": "What is the purpose of submitting this grant application and how would your members benefit?",
+       "kind": "text"
+      },
+      {
+       "name": "WhyDoYouThinkThatThisProposalShouldBeSupportedByTheHarlingtonGrantsFundCommittee",
+       "label": "Why do you think that this proposal should be supported by the Harlington Grants Fund Committee?",
+       "kind": "text"
+      },
+      {
+       "name": "WhichOfTheFollowingHarlingtonValuesDoesThisApplicationAlignWith",
+       "label": "Which of the following Harlington values does this application align with?",
+       "kind": "list"
+      },
+      {
+       "name": "PleaseElaborateOnHowThisApplicationLinksToTheValueBasedCriteriaAbove",
+       "label": "Please elaborate on how this application links to the value based criteria above?",
+       "kind": "text"
+      },
+      {
+       "name": "HowWouldThisApplicationBeOperationallyEffective",
+       "label": "How would this application be operationally effective?",
+       "kind": "text"
+      },
+      {
+       "name": "PleaseGiveDetailsOfYourClubSocietyOrProjectsCurrentFinances",
+       "label": "Please give details of your Club, Society or Project's current finances",
+       "kind": "text"
+      },
+      {
+       "name": "PleaseGiveDetailsAsToWhyTheBidCannotBeProvidedOutOfTheClubSocietyOrProjectsOwnFunds",
+       "label": "Please give details as to why the bid cannot be provided out of the Club, Society or Project’s own funds",
+       "kind": "text"
+      },
+      {
+       "name": "HaveAnyOtherSourcesOfFinancialSupportBeenConfirmedFromImperialCollegeTrust",
+       "label": "Have any other sources of financial support been confirmed from Imperial College Trust?",
+       "kind": "text"
+      },
+      {
+       "name": "HaveYouReceivedAnyHarlingtonFundingInTheLastThreeYears",
+       "label": "Have you received any Harlington funding in the last three years?",
+       "kind": "text"
+      },
+      {
+       "name": "PleaseProvideTheDetailsOfThePreviousApplicationsMadeByYourClubSocietyOrProjectToTheHarlingtonCommittee",
+       "label": "Please provide the details of the previous applications made by your Club, Society or Project to the Harlington Committee",
+       "kind": "text"
+      },
+      {
+       "name": "HowLongDoYouThinkYourProjectIsGoingToTakeToComplete",
+       "label": "How long do you think your project is going to take to complete?",
+       "kind": "text"
+      },
+      {
+       "name": "IfApplicablePleaseProvideDetailsOfWhereTheClubSocietyOrProjectIntendsToSafelyStoreTheEquipmentListedInTheApplicationAndWhatStepsYouHaveTakenToEnsureThatSufficientStorageSpaceIsAvailable",
+       "label": "If applicable, please provide details of where the Club, Society or Project intends to safely store the equipment listed in the application, and what steps you have taken to ensure that sufficient storage space is available?",
+       "kind": "text"
+      },
+      {
+       "name": "ByCompletingAndSubmittingThisFormYouConfirmTheFollowing",
+       "label": "By completing and submitting this form you confirm the following:",
+       "kind": "list"
+      },
+      {
+       "name": "_1ProduceReceiptsAsProofThatAnyMoneyAwardedHasBeenSpentAsSpecifiedInThisApplication",
+       "label": "1. Produce receipts as proof that any money awarded has been spent as specified in this application.",
+       "kind": "list"
+      },
+      {
+       "name": "_2SafeguardEquipmentBoughtWithTrustFundsAndProduceItOnRequest",
+       "label": "2. Safeguard equipment bought with Trust funds and produce it on request",
+       "kind": "list"
+      },
+      {
+       "name": "_3ProduceAReportForTheCommitteeDetailingHowTheAwardOfMoneyHasBeenSpent2",
+       "label": "3. Produce a report for the Committee detailing how the award of money has been spent.",
+       "kind": "list"
+      }
+     ],
+     "sections": []
+    },
+    {
+     "name": "ActivityDevelopmentFund",
+     "label": "Activity Development Fund",
+     "fields": [
+      {
+       "name": "ApplicationPurpose",
+       "label": "Application Purpose",
+       "kind": "list"
+      },
+      {
+       "name": "WhatIsTheTotalAmountYouWouldLikeToReceiveFromTheActivitiesDevelopmentFundForThisApplication",
+       "label": "What is the total amount you would like to receive from the Activities Development Fund for this application?",
+       "kind": "number"
+      },
+      {
+       "name": "HasYourClubOrSocietyReceivedFundingFromTheActivitiesDevelopmentFundInThisAcademicYearAlready",
+       "label": "Has your Club or Society received funding from the Activities Development Fund in this academic year already?",
+       "kind": "text"
+      },
+      {
+       "name": "PleaseExplainHowReceivingThisFundingWouldImpactYourClubOrSociety",
+       "label": "Please explain how receiving this funding would impact your Club or Society?",
+       "kind": "text"
+      },
+      {
+       "name": "IHaveReadTheADFPolicyPriorToSubmittingThisApplication",
+       "label": "I have read the ADF Policy prior to submitting this application.",
+       "kind": "list"
+      }
+     ],
+     "sections": []
+    },
+    {
+     "name": "TripFund",
+     "label": "Trip Fund",
+     "fields": [
+      {
+       "name": "PleaseStateTheNameAndActivityProposalIDForYourTrip",
+       "label": "Please state the name and activity proposal ID for your trip",
+       "kind": "text"
+      },
+      {
+       "name": "PleaseStateTheTripBudgetForYourProposedTrip",
+       "label": "Please state the trip budget for your proposed trip",
+       "kind": "text"
+      },
+      {
+       "name": "WillThereBeAnyNonMembersIntendingToAttendThisTrip",
+       "label": "Will there be any non- members intending to attend this trip?",
+       "kind": "text"
+      },
+      {
+       "name": "HowManyPeopleDoYouExpectToAttendThisProposedTrip",
+       "label": "How many people do you expect to attend this proposed trip?",
+       "kind": "number"
+      },
+      {
+       "name": "WhatIsTheTotalIncomePlannedForThisProposedTrip",
+       "label": "What is the total income planned for this proposed trip?",
+       "kind": "number"
+      },
+      {
+       "name": "HowMuchFundingWouldYouLikeToApplyFor",
+       "label": "How much funding would you like to apply for?",
+       "kind": "number"
+      },
+      {
+       "name": "PleaseExplainHowReceivingThisFundingWouldImpactYourClubOrSocietiesTrip",
+       "label": "Please explain how receiving this funding would impact your Club or Societies Trip?",
+       "kind": "text"
+      },
+      {
+       "name": "IfMyApplicationIsSuccessfulIAgreeToSubmitATripReportWithin3WeeksOfTheEndOfThisTrip",
+       "label": "If my application is successful I agree to submit a Trip Report within 3 weeks of the end of this trip",
+       "kind": "list"
+      },
+      {
+       "name": "IHaveReadTheTripFundingPolicyPriorToSubmittingThisApplication",
+       "label": "I have read the Trip Funding Policy prior to submitting this application.",
+       "kind": "list"
+      },
+      {
+       "name": "WhatIsTheStartDateOfYourTrip",
+       "label": "What is the start date of your trip?",
+       "kind": "date"
+      },
+      {
+       "name": "WhatIsTheEndDateOfYourTrip",
+       "label": "What is the end date of your trip?",
+       "kind": "date"
+      }
+     ],
+     "sections": []
+    },
+    {
+     "name": "ExpandingReachFund",
+     "label": "Expanding Reach Fund",
+     "fields": [
+      {
+       "name": "HaveYouSubmittedAnEventProposal",
+       "label": "Have you submitted an Event Proposal?",
+       "kind": "text"
+      },
+      {
+       "name": "PleaseLetUsKnowYourEventProposalID",
+       "label": "Please let us know your Event Proposal ID",
+       "kind": "text"
+      },
+      {
+       "name": "WhatsTheTitleOfYourGiveItAGoActivity",
+       "label": "What's the title of your Give it a Go activity?",
+       "kind": "text"
+      },
+      {
+       "name": "HaveYouCreatedAWhatsOnAndCategorisedItAsAGiveItAGoEvent",
+       "label": "Have you created a 'What's on' and categorised it as a 'Give it a Go' event?",
+       "kind": "text"
+      },
+      {
+       "name": "WhatIsThisEventactivityHopingToAchieve",
+       "label": "What is this event/activity hoping to achieve?",
+       "kind": "list"
+      },
+      {
+       "name": "WhatBarriersIsThisEventactivityAttemptingToAddress",
+       "label": "What barriers is this event/activity attempting to address?",
+       "kind": "list"
+      },
+      {
+       "name": "IsYourEventactivityExpandingReachToAnyMarginalisedOrUnderrepresentedGroups",
+       "label": "Is your event/activity expanding reach to any marginalised or underrepresented groups?",
+       "kind": "text"
+      },
+      {
+       "name": "PleaseTellUsWhichUnderrepresentedOrMarginalisedGroupsYouAreLookingToEngageWith",
+       "label": "Please tell us which underrepresented or marginalised group(s) you are looking to engage with",
+       "kind": "text"
+      },
+      {
+       "name": "PleaseTellUsHowYourEventactivityAddressTheBarriersOrEngagesUnderrepresentedOrMarginalisedGroups",
+       "label": "Please tell us how your event/activity address the barriers or engages underrepresented or marginalised groups",
+       "kind": "text"
+      },
+      {
+       "name": "PleaseTellUsHowMuchMoneyYouWouldNeedToSupportOrAdaptThisEventactivity",
+       "label": "Please tell us how much money you would need to support or adapt this event/activity",
+       "kind": "text"
+      },
+      {
+       "name": "PleaseProvideABreakdownOfHowThisMoneyWouldBeSpent",
+       "label": "Please provide a breakdown of how this money would be spent",
+       "kind": "text"
+      }
+     ],
+     "sections": []
+    }
+   ]
+  },
+  {
+   "name": "VehicleCheckForm",
+   "label": "Vehicle check Form",
+   "fields": [
+    {
+     "name": "MinibusBookingReferenceNumber",
+     "label": "Minibus booking reference number",
+     "kind": "text"
+    },
+    {
+     "name": "ApprovedDriversName",
+     "label": "Approved Driver/s Name",
+     "kind": "text"
+    },
+    {
+     "name": "TripActivityOrganiserContactNumber",
+     "label": "Trip/Activity organiser contact number",
+     "kind": "text"
+    },
+    {
+     "name": "VehicleHired",
+     "label": "Vehicle Hired",
+     "kind": "text"
+    },
+    {
+     "name": "TickToConfirmFollowingRequiredChecksWereCarriedOut",
+     "label": "Tick to confirm following required checks were carried out.",
+     "kind": "list"
+    },
+    {
+     "name": "IfAnyOfTheAboveChecksWereNotAbleToBeCarriedOutPleaseStateWhy",
+     "label": "If any of the above checks were not able to be carried out, please state why",
+     "kind": "text"
+    },
+    {
+     "name": "AreYouReturningOrCollectingTheVehicle",
+     "label": "Are you returning or collecting the vehicle?",
+     "kind": "text"
+    }
+   ],
+   "sections": [
+    {
+     "name": "Collecting",
+     "label": "Collecting",
+     "fields": [
+      {
+       "name": "PleaseStateTheLevelOfFuelInTheMinibus",
+       "label": "Please state the level of fuel in the minibus.",
+       "kind": "text"
+      },
+      {
+       "name": "IConfirmIUnderstandThatItMyResponsibilityToPayInATimelyManner",
+       "label": "I confirm I understand that it my responsibility to pay in a timely manner",
+       "kind": "text"
+      },
+      {
+       "name": "WasTheVehicleParkedInItsAllocatedMinibusBay2",
+       "label": "Was the vehicle parked in its allocated Minibus Bay?",
+       "kind": "text"
+      },
+      {
+       "name": "IsTheFuelTankGaugeFull2",
+       "label": "Is the fuel tank gauge full?",
+       "kind": "text"
+      }
+     ],
+     "sections": []
+    },
+    {
+     "name": "Returning",
+     "label": "Returning",
+     "fields": [
+      {
+       "name": "PleaseStateWhy",
+       "label": "Please state why?",
+       "kind": "text"
+      },
+      {
+       "name": "PleaseNoteTheDetailsOfAnyCongestiontollAreasYouMayHaveEnteredOnYourTrip",
+       "label": "Please note the details of any congestion/toll areas you may have entered on your trip.",
+       "kind": "text"
+      },
+      {
+       "name": "PleaseProvideABriefDescriptionHereAndCompleteTheCoreStreamProcess",
+       "label": "Please provide a brief description here and complete the CoreStream process",
+       "kind": "text"
+      },
+      {
+       "name": "HaveYouEnteredTheCongestionZoneOrUsedAnyTollRoadsWhileOnYourCSPTrip2",
+       "label": "Have you entered the Congestion Zone or used any toll roads while on your CSP trip?",
+       "kind": "text"
+      },
+      {
+       "name": "PleaseConfirmYouHaveReturnedTheVehicleToItsAllocatedMinibusBay2",
+       "label": "Please confirm you have returned the vehicle to its allocated Minibus Bay",
+       "kind": "text"
+      },
+      {
+       "name": "DidYouHaveAnIncidentOrAccident2",
+       "label": "Did you have an incident or accident?",
+       "kind": "text"
+      },
+      {
+       "name": "PleaseStateAnyMinibusIssuesInTheBoxBelow",
+       "label": "Please state any minibus issues in the box below",
+       "kind": "text"
+      }
+     ],
+     "sections": []
+    },
+    {
+     "name": "Declaration",
+     "label": "Declaration",
+     "fields": [
+      {
+       "name": "AllSubmittedInformationIsTrueAndAccurateAtTheTimeOfSubmission",
+       "label": "All submitted information is true and accurate at the time of submission.",
+       "kind": "list"
+      },
+      {
+       "name": "VehicleChecksIncludedInThisFormHaveBeenFullyCarriedOutbeforeAndAfterBooking",
+       "label": "Vehicle checks included in this form have been fully carried out (before and after booking)",
+       "kind": "list"
+      },
+      {
+       "name": "MinibusKeysMustBeReturnedToTheUnionHelpdesk",
+       "label": "Minibus keys must be returned to the Union Helpdesk",
+       "kind": "list"
+      },
+      {
+       "name": "TheVehicleMustBeReturnedWithAFullTankOfFuelAndLeftInACleanAndTidyState",
+       "label": "The vehicle must be returned with a full tank of fuel and left in a clean and tidy state",
+       "kind": "list"
+      },
+      {
+       "name": "ConsumptionOfAlcoholAndSmokingIsIllegalAndNotPermittedInAnyVehiclesAtAnyTime",
+       "label": "Consumption of alcohol and smoking is illegal and not permitted in any vehicles at any time",
+       "kind": "list"
+      },
+      {
+       "name": "YouMustNotExceedTheSeatingCapacityOfTheMinibus",
+       "label": "You must not exceed the seating capacity of the minibus.",
+       "kind": "list"
+      },
+      {
+       "name": "ImperialCollegeUnionHasTheRightToImposeCancellationChargesAsWellAsMisuseFines",
+       "label": "Imperial College Union has the right to impose cancellation charges as well as misuse fines",
+       "kind": "list"
+      },
+      {
+       "name": "AllDriversMustDriveInAResponsibleMannerAtAllTimesAndWillObeyTheLaw",
+       "label": "All drivers must drive in a responsible manner at all times and will obey the law",
+       "kind": "list"
+      },
+      {
+       "name": "AllDriversMustBeApprovedICUDrivers",
+       "label": "All drivers must be approved ICU drivers",
+       "kind": "list"
+      },
+      {
+       "name": "ImperialCollegeUnionHasTheRightToBanDriversWhoAreMisusingTheService",
+       "label": "Imperial College Union has the right to ban drivers who are misusing the service",
+       "kind": "list"
+      }
+     ],
+     "sections": []
+    }
+   ]
+  },
+  {
+   "name": "SPONSORSHIPSUBMISSION",
+   "label": "SPONSORSHIP SUBMISSION",
+   "fields": [],
+   "sections": [
+    {
+     "name": "YourSponsorOrganisationsDetails",
+     "label": "Your Sponsor/Organisations Details",
+     "fields": [
+      {
+       "name": "OrganisationSponsorName",
+       "label": "Organisation/ Sponsor Name",
+       "kind": "text"
+      },
+      {
+       "name": "FullNameOfPrimarySponsorContact",
+       "label": "Full Name of Primary Sponsor Contact",
+       "kind": "text"
+      },
+      {
+       "name": "LocationOfOrganisation",
+       "label": "Location of Organisation",
+       "kind": "text"
+      },
+      {
+       "name": "WhereIsYourSponsorLocated",
+       "label": "Where is your sponsor located?",
+       "kind": "text"
+      },
+      {
+       "name": "SponsorContactEmail",
+       "label": "Sponsor Contact Email",
+       "kind": "text"
+      },
+      {
+       "name": "OrganisationType",
+       "label": "Organisation Type",
+       "kind": "text"
+      },
+      {
+       "name": "IfOther",
+       "label": "If 'Other'",
+       "kind": "text"
+      },
+      {
+       "name": "PositionInOrganisation",
+       "label": "Position in Organisation",
+       "kind": "text"
+      }
+     ],
+     "sections": [
+      {
+       "name": "YourSponsorshipAgreement",
+       "label": "Your Sponsorship Agreement",
+       "fields": [
+        {
+         "name": "SponsorshipFeeExclusiveOfVAT",
+         "label": "Sponsorship Fee Exclusive of VAT",
+         "kind": "number"
+        },
+        {
+         "name": "IHaveReadAndConfirmThatThisSponsorshipAgreementAlignsWithImperialCollegeUnionsPrincipalsOfSociallyResponsibleEngagement",
+         "label": "I have read and confirm that this sponsorship agreement aligns with Imperial College Union's Principals of Socially Responsible Engagement",
+         "kind": "list"
+        },
+        {
+         "name": "AgreementStartDate",
+         "label": "Agreement Start Date",
+         "kind": "date"
+        },
+        {
+         "name": "AgreementEndDate",
+         "label": "Agreement End Date",
+         "kind": "date"
+        },
+        {
+         "name": "IHaveReadAndAgreeToTheTermsConditions",
+         "label": "I have read and agree to the Terms & Conditions",
+         "kind": "list"
+        },
+        {
+         "name": "SponsorshipActivitiesAndAdditionalObligationsOfTheStudentGroup",
+         "label": "Sponsorship activities and additional obligations of the Student Group",
+         "kind": "text"
+        },
+        {
+         "name": "ObligationsOfTheSponsor",
+         "label": "Obligations of the Sponsor",
+         "kind": "text"
+        },
+        {
+         "name": "VAT",
+         "label": "VAT",
+         "kind": "number"
+        },
+        {
+         "name": "PleaseProvideAnyOtherRelevantInformation",
+         "label": "Please provide any other relevant information:",
+         "kind": "text"
+        }
+       ],
+       "sections": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "CoOpting2",
+   "label": "Co-Opting",
+   "fields": [
+    {
+     "name": "PleaseConfirmYouHaveReadAndUnderstoodTheCooptingKnowledgeBaseArticle",
+     "label": "Please confirm you have read and understood the co-opting knowledge base article.",
+     "kind": "list"
+    },
+    {
+     "name": "WhatWasTheDateOfYourCommitteeMeeting",
+     "label": "What was the date of your committee meeting?",
+     "kind": "date"
+    },
+    {
+     "name": "WhoAttendedTheCommitteeMeeting",
+     "label": "Who attended the committee meeting?",
+     "kind": "text"
+    },
+    {
+     "name": "PleaseProvideUsWithTheNewlyElectedCommitteeMembersDetails",
+     "label": "Please provide us with the newly elected committee members details.",
+     "kind": "text"
+    },
+    {
+     "name": "AreThereAnyAdditionalDetailsFromThisMeetingYouWouldLikeToShareWithUs",
+     "label": "Are there any additional details from this meeting you would like to share with us?",
+     "kind": "text"
+    },
+    {
+     "name": "PleaseConfirmOnlyOfficiallyElectedCommitteeMembersHaveVotedInThisCooption",
+     "label": "Please confirm only officially elected committee members have voted in this co-option?",
+     "kind": "list"
+    },
+    {
+     "name": "WhyAreYouCoopting",
+     "label": "Why are you co-opting?",
+     "kind": "list"
+    }
+   ],
+   "sections": []
+  },
+  {
+   "name": "RequestingStorage",
+   "label": "Requesting Storage",
+   "fields": [
+    {
+     "name": "PleaseTellUsWhyYouNeedThisStorage",
+     "label": "Please tell us why you need this storage",
+     "kind": "text"
+    },
+    {
+     "name": "WhatStorageDoYouRequireForYourEquipment",
+     "label": "What storage do you require for your equipment?",
+     "kind": "text"
+    },
+    {
+     "name": "HowAreYouCurrentlyStoringThisEquipment",
+     "label": "How are you currently storing this equipment?",
+     "kind": "text"
+    },
+    {
+     "name": "WhatStorageDoesYourClubsocietyCurrentlyHave",
+     "label": "What storage does your club/society currently have?",
+     "kind": "text"
+    },
+    {
+     "name": "DoesYourClubsocietyCurrentlyHaveStorageAllocatedForYourEquipment",
+     "label": "Does your club/society currently have storage allocated for your equipment?",
+     "kind": "text"
+    }
+   ],
+   "sections": []
+  },
+  {
+   "name": "SubmittingAReport",
+   "label": "Submitting a Report",
+   "fields": [
+    {
+     "name": "WhatReportAreYouSubmitting",
+     "label": "What report are you submitting?",
+     "kind": "text"
+    }
+   ],
+   "sections": []
+  },
+  {
+   "name": "PositionTypeUpdate",
+   "label": "Position Type Update",
+   "fields": [
+    {
+     "name": "PleaseConfirmYouHaveReadAndUnderstoodTheKnowledgeBaseArticle",
+     "label": "Please confirm you have read and understood the knowledge base article?",
+     "kind": "list"
+    },
+    {
+     "name": "ListAllRoleAndPreferredPositionTypesThatYouWouldLikeUpdatedHere",
+     "label": "List all role  and preferred position types that you would like updated here",
+     "kind": "text"
+    },
+    {
+     "name": "AsAReminderHereAreThePositionTypesAvailableToChooseFrom",
+     "label": "As a reminder, here are the position types available to choose from",
+     "kind": "text"
+    }
+   ],
+   "sections": []
+  }
+ ]
+}
