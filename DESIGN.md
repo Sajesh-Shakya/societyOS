@@ -42,3 +42,12 @@ Set `data-union={universityId}` on the root of any view that belongs to one unio
 - Lists and tables stack at 390px; nothing scrolls sideways.
 - Copy: plain British English, written like a handbook. No hype words, no jokes on warnings or errors.
 - `.tile`, `.card`, `.bento` remain as neutral aliases for Merch Studio; do not use them in new work screens.
+
+## Showing less at once (plan and sandbox)
+
+- **One next action.** The Deadlines tab leads with a single raised "Do next" card. It is the only raised surface on a work screen (`shadow-lift`).
+- **Rows, then a drawer.** Submissions and hazards are one-line rows. The detail (why, source, status, owner, notes, draft, scores) opens in `Drawer`: a native modal dialog that slides in from the right, or up from the bottom below 640px, over a blurred scrim (`shadow-float`).
+- **Fold what is rarely needed.** Notices and extra union requests use `Disclosure`: a title line that expands. Folded content still prints.
+- **Toggle chips** replace the long checkbox list for what an event involves. They are real checkboxes.
+- **Motion** is short (220 to 320ms, ease-out) and only marks a layer arriving. It is off under `prefers-reduced-motion`.
+- Depth is reserved for layers that float or move. Lists, forms and tables stay flat with hairlines.
