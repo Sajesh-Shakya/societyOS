@@ -56,6 +56,7 @@ The agent prepares, checks and tracks; a committee member always submits in the 
 | 4 | Finance copilot: payment route, evidence checks, pay-run timing | Built: `/money` helper, `src/domain/finance`, money note on tracked requests |
 | 5 | People and the yearly cycle: summer checklist, coaches, drivers, handover pack | Built: `/year`, the society year page with a handover document, `src/domain/processes/year.ts` |
 | 6 | Email intake and source freshness monitor | Built: `/email` and the request form read a pasted Union email (`src/domain/intake`); `scripts/check-sources.mjs` and a weekly workflow flag changed Union pages. Automatic inbound email is not built: it needs a decision on storing email |
+| 7 | Dated updates from the Committee Newsletter | Built: `src/domain/union-updates` holds approved announcements and turns dated cut-offs into submit-by dates; `scripts/newsletter.mjs` and a daily workflow propose new ones in a pull request. Needs `LLM_API_KEY` and `LLM_MODEL` as repository secrets to read anything |
 
 Not browser-tested in CI: the signed-in request and pack pages need Supabase, which the Playwright run leaves unset. The same pack builder is browser-tested on the public `/forms/[id]` pages.
 

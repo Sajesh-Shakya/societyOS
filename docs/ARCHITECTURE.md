@@ -204,6 +204,15 @@ file per union, one entry per announcement.
 - `RULES_CHECKED_FOR` records the academic year the standing rules were last read against. From
   1 August the process pages say the rules have not been re-checked until that year is changed.
 
+### The newsletter job
+
+`scripts/newsletter.mjs`, run daily by `.github/workflows/newsletter.yml`, reads the Union's public
+Mailchimp archive feed. The feed carries every Union mailing list, so only issues that look like the
+Committee Newsletter are read. A model turns each new issue into typed items, and code then drops any
+item whose quote is not in the issue word for word, or whose dates are not ones the quote names. What
+is left is added as `proposed` in a pull request. The newsletter text is never saved; only the
+address, title and date of each issue read are kept in `docs/union-newsletters.json`.
+
 ## 12. Trade-offs taken
 
 - Demo plans are immutable server-side; anonymous edits live in `localStorage`. This avoids any public
