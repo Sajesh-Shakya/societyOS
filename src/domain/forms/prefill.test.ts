@@ -81,6 +81,8 @@ describe("prefilled link to the Committee Admin Form", () => {
     expect(methods("A UK Registered Charity")).toEqual([["Cash", "Charity Cash Buckets"], []]);
     expect(methods("Our Student Group and another UK Registered Charity")).toEqual([["Cash", "Charity Cash Bucket"], []]);
     expect(methods("More than one UK Registered Charity")).toEqual([["Cash", "Charity Cash Bucket(s)"], []]);
+    // A group fundraising alone is not offered charity buckets on the form: the rest are still carried.
+    expect(methods("Our Student Group only")).toEqual([["Cash"], []]);
   });
 
   it("carries every option of every choice, whichever path shows it", () => {

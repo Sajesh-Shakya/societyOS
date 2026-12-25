@@ -192,7 +192,7 @@ export function PackBuilder({ form, initial, today, calendar, save, readOnly = f
             {copied ? "Copied" : "Copy the pack as text"}
           </button>
           <a href={typedIn ? prefill.url : form.url} target="_blank" rel="noopener noreferrer" className="btn-secondary">
-            {typedIn ? "Open the union\u2019s form with these answers" : "Open the union\u2019s form"}
+            {typedIn ? "Open the union's form with these answers" : "Open the union's form"}
           </a>
         </div>
         {typedIn && (

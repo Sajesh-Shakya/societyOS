@@ -94,8 +94,9 @@ function optionOn(target: CafField, answer: string): string | undefined {
 function valueFor(target: CafField, field: FormField, answer: string | string[]): unknown {
   const kind = target.kind as CafKind;
   if (kind === "list") {
-    const picked = (Array.isArray(answer) ? answer : [answer]).map((a) => optionOn(target, a));
-    return picked.every((p): p is string => p !== undefined) ? picked : undefined;
+    // An option this part of the form does not offer cannot be ticked there at all, so the rest still go.
+    const picked = (Array.isArray(answer) ? answer : [answer]).flatMap((a) => optionOn(target, a) ?? []);
+    return picked.length > 0 ? picked : undefined;
   }
   if (Array.isArray(answer)) return undefined;
   if (kind === "bool") return answer === "Yes" ? true : answer === "No" ? false : undefined;
