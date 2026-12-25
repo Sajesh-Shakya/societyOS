@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getProcess, PROCESSES } from "../processes/registry";
 import { submitByFor } from "../processes/request";
+import { imperialRulebook } from "../rules/rulebooks/imperial";
 import {
   currentUpdates,
   cutoffFor,
@@ -9,6 +10,7 @@ import {
   standingUpdates,
   UNION_UPDATES,
   UnionUpdateSchema,
+  updateClosures,
   updateCutoffs,
   type UnionUpdate,
 } from "./index";
@@ -129,5 +131,22 @@ describe("the year the rules were checked for", () => {
     expect(rulesAwaitingCheck("imperial", "2027-07-31")).toBeNull();
     expect(rulesAwaitingCheck("imperial", "2027-08-01")).toEqual({ checkedFor: "2026/27", current: "2027/28" });
     expect(rulesAwaitingCheck("exeter", "2027-08-01")).toBeNull();
+  });
+});
+
+describe("announced closures", () => {
+  const closed = make({ id: "imperial.2026-12-18.closed", processId: null, kind: "closure", appliesFrom: "2026-12-18", appliesTo: "2027-01-03", dueBy: null });
+
+  it("come only from approved, union-wide closures with both dates", () => {
+    expect(updateClosures("imperial", [closed])).toEqual([{ from: "2026-12-18", to: "2027-01-03", label: closed.title }]);
+    for (const over of [{ status: "proposed" as const }, { processId: "imperial.room-booking" }, { kind: "delay" as const }, { appliesTo: null }]) {
+      expect(updateClosures("imperial", [make({ ...closed, ...over })])).toEqual([]);
+    }
+    expect(updateClosures("exeter", [closed])).toEqual([]);
+  });
+
+  it("are left out of working-day counts: staff away from 18 December are not counted", () => {
+    const room = getProcess("imperial.room-booking")!;
+    expect(submitByFor(room, "2027-01-08", "", imperialRulebook.calendar)).toBe("2026-12-17");
   });
 });

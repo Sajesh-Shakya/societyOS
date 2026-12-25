@@ -1,6 +1,6 @@
 import type { CalendarLead } from "../../calendar/working-days";
 import type { EventFacts } from "../../event";
-import { cutoffFor, updateCutoffs, type UpdateCutoff } from "../../union-updates";
+import { cutoffFor, updateClosures, updateCutoffs, type UpdateCutoff } from "../../union-updates";
 import type { Notice, PaymentRoute, Rulebook, RuleOutput, Source } from "../types";
 
 /** Configurable defaults. Change here, bump `version`, and the boundary tests tell you what moved. */
@@ -266,6 +266,8 @@ export const imperialRulebook: Rulebook = {
       { from: "2026-12-24", to: "2027-01-01", label: "College winter closure" },
       { from: "2027-12-24", to: "2028-01-03", label: "College winter closure" },
       { from: "2028-12-22", to: "2029-01-01", label: "College winter closure" },
+      // Closures the Union announces during the year, once approved.
+      ...updateClosures("imperial"),
     ],
   },
   systems: ["eActivities", "SUMS"],
