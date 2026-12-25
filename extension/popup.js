@@ -31,14 +31,26 @@ $("fill").addEventListener("click", async () => {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     // Every frame of this tab only, and only because the button was pressed: the helper has no
     // standing access to any site.
-    await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ["fill.js"] });
-    const runs = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: (p) => globalThis.societyOsFill(p), args: [pack] });
-    const results = runs.map((r) => r.result).filter(Boolean);
-    const filled = [...new Set(results.flatMap((r) => r.filled))];
-    // A question is left over only when no frame could take it.
-    const left = pack.fields
-      .filter((f) => !filled.includes(f.label.replace(/\s+/g, " ").trim()))
-      .map((f) => results.flatMap((r) => r.left).filter((l) => l.label === f.label.replace(/\s+/g, " ").trim()).sort((a, b) => (a.why === "not on this page") - (b.why === "not on this page"))[0] ?? { label: f.label, why: "not on this page" });
+    const frames = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ["fill.js"] });
+    const clean = (s) => s.replace(/\s+/g, " ").trim();
+    const filled = [];
+    const reasons = new Map();
+    let waiting = pack.fields;
+    // One frame at a time, each offered only what is still unanswered, so a question is typed once.
+    for (const { frameId } of frames) {
+      if (waiting.length === 0) break;
+      const [run] = await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [frameId] }, func: (p) => globalThis.societyOsFill(p), args: [{ ...pack, fields: waiting }] });
+      if (!run?.result) continue;
+      filled.push(...run.result.filled);
+      for (const l of run.result.left) if (!reasons.has(l.label) || reasons.get(l.label) === "not on this page") reasons.set(l.label, l.why);
+      const done = [...run.result.filled];
+      waiting = waiting.filter((f) => {
+        const at = done.indexOf(clean(f.label));
+        if (at >= 0) done.splice(at, 1);
+        return at < 0;
+      });
+    }
+    const left = waiting.map((f) => ({ label: f.label, why: reasons.get(clean(f.label)) ?? "not on this page" }));
     $("filled-title").textContent = `Typed in (${filled.length})`;
     $("left-title").textContent = `Left for you (${left.length})`;
     list("filled", filled.map((label) => ({ label })));
