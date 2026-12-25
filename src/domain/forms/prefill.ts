@@ -10,7 +10,7 @@ import type { Answers, FormDefinition, FormField } from "./types";
  */
 
 type CafKind = "text" | "number" | "bool" | "list" | "date" | "time";
-interface CafField { name: string; label: string; kind: string }
+interface CafField { name: string; label: string; kind: string; options?: string[] }
 interface CafSection { name: string; label: string; fields: CafField[]; sections: CafSection[] }
 
 const TREE = fieldsFile as { form: string; fields: CafField[]; sections: CafSection[] };
@@ -41,8 +41,8 @@ const ALSO_WORDED: Readonly<Record<string, Readonly<Record<string, readonly stri
   },
 };
 
-/** Browsers and servers differ on long addresses; this length is safe everywhere. */
-export const MAX_PREFILL_URL = 6000;
+/** The form's host answers 404 once the address passes about 4,100 characters. */
+export const MAX_PREFILL_URL = 4000;
 
 const same = (a: string, b: string): boolean => a.trim() === b.trim();
 const loose = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -82,14 +82,27 @@ function locate(def: FormDefinition, field: FormField, answers: Answers): Found 
   return exact[0] ?? all.find((f) => labels.some((l) => loose(f.field.label) === loose(l)));
 }
 
-function valueFor(kind: CafKind, field: FormField, answer: string | string[]): unknown {
-  if (kind === "list") return Array.isArray(answer) ? answer : [answer];
+/** "Charity Cash Bucket(s)", "Charity Cash Bucket" and "Charity Cash Buckets" are one option. */
+const optionKey = (text: string): string => loose(text).replace(/ s$/, "").replace(/s$/, "");
+
+/** The form's own spelling of an option: it ignores a choice spelled any other way. */
+function optionOn(target: CafField, answer: string): string | undefined {
+  if (!target.options) return answer;
+  return target.options.find((o) => o === answer) ?? target.options.find((o) => loose(o) === loose(answer)) ?? target.options.find((o) => optionKey(o) === optionKey(answer));
+}
+
+function valueFor(target: CafField, field: FormField, answer: string | string[]): unknown {
+  const kind = target.kind as CafKind;
+  if (kind === "list") {
+    const picked = (Array.isArray(answer) ? answer : [answer]).map((a) => optionOn(target, a));
+    return picked.every((p): p is string => p !== undefined) ? picked : undefined;
+  }
   if (Array.isArray(answer)) return undefined;
   if (kind === "bool") return answer === "Yes" ? true : answer === "No" ? false : undefined;
   if (kind === "number") return Number.isFinite(Number(answer)) ? Number(answer) : undefined;
   if (kind === "date") return field.kind === "date" ? answer : undefined;
   if (kind === "time") return field.kind === "time" ? answer : undefined;
-  return answer;
+  return optionOn(target, answer);
 }
 
 function put(entry: Record<string, unknown>, path: readonly string[], value: unknown): void {
@@ -117,7 +130,7 @@ export function prefillLink(def: FormDefinition, raw: Answers): Prefill | null {
     const answer = answers[field.id];
     if (!isStored(field) || answer === undefined) continue;
     const found = locate(def, field, answers);
-    const value = found && valueFor(found.field.kind as CafKind, field, answer);
+    const value = found && valueFor(found.field, field, answer);
     if (found && value !== undefined) placed.push({ field, path: found.path, value, size: encodeURIComponent(JSON.stringify(value)).length });
     else byHand.push(field);
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isStored } from "./check";
+import { cleanAnswers, isStored, visibleFields } from "./check";
 import { MAX_PREFILL_URL, prefillLink } from "./prefill";
 import { FORMS, getForm } from "./registry";
 import type { Answers, FormDefinition, FormField } from "./types";
@@ -69,6 +69,35 @@ describe("prefilled link to the Committee Admin Form", () => {
     const section = entryOf(link.url).WhatDoYouNeedSupportWith.FUNDRAISINGREQUEST as Record<string, Record<string, unknown>>;
     expect(section.AUKRegisteredCharityOnly).toEqual({ WhatIsYourActivityProposalID: "12345" });
     expect(Object.keys(section).filter((k) => typeof section[k] === "object")).toEqual(["AUKRegisteredCharityOnly"]);
+  });
+
+  it("spells an option the way the form does in the sub-section it lands in", () => {
+    const def = getForm("imperial.caf.fundraising")!;
+    const methods = (beneficiary: string) => {
+      const link = prefillLink(def, { [def.fields[0].id]: beneficiary, methods: ["Cash", "Charity Cash Bucket(s)"] })!;
+      const section = entryOf(link.url).WhatDoYouNeedSupportWith.FUNDRAISINGREQUEST as Record<string, Record<string, unknown>>;
+      return [Object.values(section).find((v) => typeof v === "object")?.WhatFundraisingMethodsWillYouUse, link.byHand.map((f) => f.id)];
+    };
+    expect(methods("A UK Registered Charity")).toEqual([["Cash", "Charity Cash Buckets"], []]);
+    expect(methods("Our Student Group and another UK Registered Charity")).toEqual([["Cash", "Charity Cash Bucket"], []]);
+    expect(methods("More than one UK Registered Charity")).toEqual([["Cash", "Charity Cash Bucket(s)"], []]);
+  });
+
+  it("carries every option of every choice, whichever path shows it", () => {
+    const dropped: string[] = [];
+    for (const def of FORMS) {
+      for (const base of walks(def)) {
+        for (const field of def.fields.filter((f) => isStored(f) && f.options && !def.fields.some((g) => g.showIf?.field === f.id))) {
+          for (const option of field.options!) {
+            const link = prefillLink(def, { ...base, [field.id]: field.kind === "multi" ? [option] : option })!;
+            if (link.filled.some((f) => f.id === field.id) || !visibleFields(def, cleanAnswers(def, { ...base, [field.id]: option })).includes(field)) continue;
+            dropped.push(`${def.id} ${field.id}: ${option}`);
+          }
+        }
+      }
+    }
+    // A group fundraising alone is not offered charity buckets on the form.
+    expect([...new Set(dropped)]).toEqual(["imperial.caf.fundraising methods: Charity Cash Bucket(s)"]);
   });
 
   it("leaves the longest answers to copy by hand when the link would be too long", () => {
