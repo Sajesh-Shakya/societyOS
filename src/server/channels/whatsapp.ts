@@ -18,6 +18,8 @@ const GRAPH = "https://graph.facebook.com/v21.0";
 const SEND_TIMEOUT_MS = 8_000;
 
 const PER_SENDER: RateLimit = { scope: "whatsapp-sender", windowSeconds: 600, max: 20 };
+/** Across every sender, as the web FAQ has across every address. */
+export const EVERYONE: RateLimit = { scope: "whatsapp-everyone", windowSeconds: 600, max: 600 };
 /** Meta delivers a message again when a reply is slow; each message id is answered once a day at most. */
 const ONCE: RateLimit = { scope: "whatsapp-message", windowSeconds: 86_400, max: 1 };
 
@@ -145,7 +147,10 @@ async function answer(message: InboundMessage, config: WhatsAppConfig, send: Sen
     // One past the limit gets a single "slow down"; after that, silence.
     const allowed = await takeRateLimitFor(PER_SENDER, message.from);
     if (!allowed && !(await takeRateLimitFor({ ...ONCE, scope: "whatsapp-slow", windowSeconds: 600 }, message.from))) return false;
-    return await send(message.from, allowed ? await replyTo(message.text) : SLOW_DOWN, config);
+    if (!allowed) return await send(message.from, SLOW_DOWN, config);
+    // Past the ceiling for all senders together nothing is answered, so many numbers cannot run up model calls.
+    if (!(await takeRateLimitFor(EVERYONE, "everyone"))) return false;
+    return await send(message.from, await replyTo(message.text), config);
   } catch {
     console.error("whatsapp: could not answer a message");
     return false;

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/webhooks/whatsapp/route";
 import { POST as demoPlans } from "@/app/api/demo-plans/route";
 import { POST as extract } from "@/app/api/extract/route";
-import { handleInbound, HOW_TO_ASK, inboundMessages, PLAN_NOT_FOUND, replyTo, SLOW_DOWN, whatsAppConfig, type Send } from "./whatsapp";
+import { EVERYONE, handleInbound, HOW_TO_ASK, inboundMessages, PLAN_NOT_FOUND, replyTo, SLOW_DOWN, whatsAppConfig, type Send } from "./whatsapp";
 
 const SECRET = "app-secret";
 const NUMBER_ID = "1055500000";
@@ -140,5 +140,12 @@ describe("WhatsApp messages", () => {
     const batch = payload("hello", "447700900005");
     batch.entry[0].changes[0].value.messages = Array.from({ length: 12 }, (_, i) => ({ id: `wamid.batch.${i}`, from: `4477009001${10 + i}`, timestamp: "1", type: "text", text: { body: "hello" } }));
     expect(await handleInbound(batch, config, send)).toBe(12);
+  });
+
+  it("stops answering everyone past the shared ceiling", async () => {
+    const { takeInMemory, rateLimitKey } = await import("../rate-limit");
+    const key = rateLimitKey(EVERYONE.scope, "everyone");
+    while (takeInMemory(key, EVERYONE, Date.now())) { /* use up this window */ }
+    expect(await handleInbound(payload("hello", "447700900006"), config, async () => true)).toBe(0);
   });
 });
