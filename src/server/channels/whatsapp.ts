@@ -117,7 +117,7 @@ export async function replyTo(text: string | null): Promise<string> {
   const plan = await loadDemoPlan(match[1].toLowerCase());
   if (!plan) return PLAN_NOT_FOUND;
   const question = text.replace(match[0], " ").replace(/\s+/g, " ").trim().slice(0, MAX_QUESTION_CHARS);
-  if (question.length < 2) return `I have the plan for ${plan.content.facts.title}. What would you like to know?`;
+  if (question.length < 2) return `I have the plan for ${plan.content.facts.title}. Send the link again with your question in the same message: I don't keep track of earlier messages.`;
   const { answer, telemetry } = await answerMemberQuestion(plan.content, question);
   await recordAiCall("faq", telemetry);
   return answer;
