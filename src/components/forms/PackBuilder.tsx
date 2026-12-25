@@ -5,7 +5,7 @@ import type { FormState } from "@/app/app/actions";
 import type { WorkingCalendar } from "@/domain/calendar/working-days";
 import { checkAnswers, cleanAnswers, isStored, maxLengthOf, visibleFields } from "@/domain/forms/check";
 import { prefillLink } from "@/domain/forms/prefill";
-import { copySheet, sheetText } from "@/domain/forms/sheet";
+import { copySheet, helperPack, sheetText } from "@/domain/forms/sheet";
 import type { Answers, FormDefinition, FormField } from "@/domain/forms/types";
 
 const inputId = (field: FormField) => `pack-${field.id}`;
@@ -116,6 +116,7 @@ export function PackBuilder({ form, initial, today, calendar, save, readOnly = f
   const [answers, setAnswers] = useState<Answers>(initial);
   const [state, setState] = useState<FormState>({});
   const [copied, setCopied] = useState(false);
+  const [copiedForHelper, setCopiedForHelper] = useState(false);
   const [pending, startTransition] = useTransition();
   const shown = useMemo(() => visibleFields(form, cleanAnswers(form, answers)), [form, answers]);
   const check = useMemo(() => checkAnswers(form, answers, { today, calendar }), [form, answers, today, calendar]);
@@ -127,6 +128,7 @@ export function PackBuilder({ form, initial, today, calendar, save, readOnly = f
     setAnswers((prev) => ({ ...prev, [id]: value }));
     setState({});
     setCopied(false);
+    setCopiedForHelper(false);
   };
 
   return (
@@ -191,6 +193,20 @@ export function PackBuilder({ form, initial, today, calendar, save, readOnly = f
           >
             {copied ? "Copied" : "Copy the pack as text"}
           </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(JSON.stringify(helperPack(form, answers)));
+                setCopiedForHelper(true);
+              } catch {
+                setCopiedForHelper(false);
+              }
+            }}
+          >
+            {copiedForHelper ? "Copied" : "Copy for the form helper"}
+          </button>
           <a href={typedIn ? prefill.url : form.url} target="_blank" rel="noopener noreferrer" className="btn-secondary">
             {typedIn ? "Open the union's form with these answers" : "Open the union's form"}
           </a>
@@ -203,6 +219,10 @@ export function PackBuilder({ form, initial, today, calendar, save, readOnly = f
             {prefill.byHand.length > 0 && <p className="mt-2">Copy across by hand: {prefill.byHand.map((f) => f.label).join("; ")}.</p>}
           </div>
         )}
+        <p className="mt-3 text-sm leading-relaxed text-mute">
+          The form helper is a browser add-on that types a copied pack into the form open in your own tab. It never presses Submit.{" "}
+          <a className="underline" href="https://github.com/Sajesh-Shakya/societyOS/tree/main/extension#readme" target="_blank" rel="noopener noreferrer">How to add it</a>
+        </p>
         <p className="mt-3 text-sm leading-relaxed text-mute">
           Society OS does not submit anything. A committee member opens the union&apos;s form, {typedIn ? "checks every answer, adds the personal details and files" : "copies these answers across"}, and submits it.
         </p>

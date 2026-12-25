@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "Society OS form helper",
+  "version": "0.1.0",
+  "description": "Types a pack prepared in Society OS into the form open in this tab. It never presses Submit.",
+  "permissions": ["activeTab", "scripting"],
+  "action": { "default_title": "Fill this form from a Society OS pack", "default_popup": "popup.html" }
+}

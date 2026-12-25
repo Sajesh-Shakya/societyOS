@@ -286,3 +286,17 @@ describe("copy sheet", () => {
     expect(out).toContain("A committee member reviews this and submits the union's form.");
   });
 });
+
+describe("pack for the browser form helper", () => {
+  it("holds the form's wording and only the answers Society OS keeps", async () => {
+    const { helperPack } = await import("./sheet");
+    const { getForm } = await import("./registry");
+    const pack = helperPack(getForm("imperial.caf.vehicle-check")!, { drivers: "A. Student", "organiser-phone": "07700 900123", "booking-ref": "MB-1", direction: "Collecting", "return-bay-why": "hidden" });
+    expect(pack.fields).toEqual([
+      { label: "WHAT DO YOU NEED SUPPORT WITH?", kind: "choice", value: "Vehicle Check Form" },
+      { label: "Minibus booking reference number", kind: "text", value: "MB-1" },
+      { label: "Are you returning or collecting the vehicle?", kind: "choice", value: "Collecting" },
+    ]);
+    expect(JSON.stringify(pack)).not.toMatch(/Student|07700|hidden/);
+  });
+});
