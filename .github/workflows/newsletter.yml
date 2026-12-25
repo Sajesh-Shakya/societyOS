@@ -22,6 +22,8 @@ concurrency:
 
 jobs:
   read:
+    # Only ever from the default branch, so a manual run elsewhere cannot add its commits to the review.
+    if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -36,11 +38,15 @@ jobs:
       # One review branch holds everything not yet merged: the issues already read and what they
       # proposed. A run before the last review is merged carries on from it, so nothing is proposed
       # twice and no issue is missed while a review waits.
+      # A review that was merged or closed is finished: its branch is left behind and replaced.
       - name: Carry on from the open review
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if git fetch origin "$REVIEW_BRANCH"; then
+          last=$(gh pr list --state all --head "$REVIEW_BRANCH" --json number,state,isCrossRepository --jq 'map(select(.isCrossRepository | not)) | sort_by(.number) | last | .state // empty')
+          if [ "$last" != "MERGED" ] && [ "$last" != "CLOSED" ] && git fetch origin "$REVIEW_BRANCH"; then
             git checkout -B "$REVIEW_BRANCH" FETCH_HEAD
             if ! git merge --no-edit "origin/$GITHUB_REF_NAME"; then
               git merge --abort
@@ -67,7 +73,7 @@ jobs:
           title="Union newsletter: updates to review"
           git add docs/union-newsletters.json src/domain/union-updates/imperial.json
           git commit -m "Union newsletter: updates read on $(date -u +%Y-%m-%d)"
-          git push origin "$REVIEW_BRANCH"
+          git push --force origin "$REVIEW_BRANCH"
           # Only a pull request from this repository's own branch counts, never one from a fork.
           open=$(gh pr list --state open --head "$REVIEW_BRANCH" --json number,isCrossRepository --jq 'map(select(.isCrossRepository | not))[0].number // empty')
           if [ -n "$open" ]; then
