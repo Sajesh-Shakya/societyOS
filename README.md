@@ -57,9 +57,13 @@ CI runs both on every pull request.
 5. **Resend.** Verify the sending domain (SPF and DKIM) and use an address on it for `EMAIL_FROM`.
 6. **Cron.** [`vercel.json`](./vercel.json) schedules `/api/cron/reminders` daily at 07:00 UTC. Check
    the first run in the Vercel dashboard.
-7. **Smoke test in production.** Build a sandbox plan, sign in, create a society, save an event,
+7. **Keep-alive (free Supabase plan only).** A free project is paused after 7 days without database
+   activity. Add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` as GitHub Actions repository secrets and
+   [`keepalive.yml`](./.github/workflows/keepalive.yml) runs one query every 3 days. GitHub only runs
+   scheduled workflows from the default branch.
+8. **Smoke test in production.** Build a sandbox plan, sign in, create a society, save an event,
    invite a second address and accept the invite.
-8. **Rules.** Re-check the encoded rules against the union pages listed in
+9. **Rules.** Re-check the encoded rules against the union pages listed in
    [`docs/PRD.md`](./docs/PRD.md) at the start of each academic year, and add the new year's closure
    dates and bank holidays.
 
