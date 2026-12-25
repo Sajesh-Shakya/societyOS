@@ -45,8 +45,13 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          last=$(gh pr list --state all --head "$REVIEW_BRANCH" --json number,state,isCrossRepository --jq 'map(select(.isCrossRepository | not)) | sort_by(.number) | last | .state // empty')
-          if [ "$last" != "MERGED" ] && [ "$last" != "CLOSED" ] && git fetch origin "$REVIEW_BRANCH"; then
+          # The branch as it stands now. The push later refuses to replace anything newer than this.
+          tip=$(git ls-remote origin "refs/heads/$REVIEW_BRANCH" | cut -f1)
+          echo "REVIEW_TIP=$tip" >> "$GITHUB_ENV"
+          # Finished means the branch still ends where a merged or closed pull request ended.
+          done_at=$(gh pr list --state all --head "$REVIEW_BRANCH" --json number,state,headRefOid,isCrossRepository --jq 'map(select(.isCrossRepository | not)) | sort_by(.number) | last | select(.state != "OPEN") | .headRefOid // empty')
+          if [ -n "$tip" ] && [ "$tip" != "$done_at" ]; then
+            git fetch origin "$REVIEW_BRANCH"
             git checkout -B "$REVIEW_BRANCH" FETCH_HEAD
             if ! git merge --no-edit "origin/$GITHUB_REF_NAME"; then
               git merge --abort
@@ -73,7 +78,9 @@ jobs:
           title="Union newsletter: updates to review"
           git add docs/union-newsletters.json src/domain/union-updates/imperial.json
           git commit -m "Union newsletter: updates read on $(date -u +%Y-%m-%d)"
-          git push --force origin "$REVIEW_BRANCH"
+          # A commit someone added to the review since this run started is never overwritten: the push
+          # fails, the issues stay unread, and the next run picks both up.
+          git push --force-with-lease="$REVIEW_BRANCH:$REVIEW_TIP" origin "$REVIEW_BRANCH"
           # Only a pull request from this repository's own branch counts, never one from a fork.
           open=$(gh pr list --state open --head "$REVIEW_BRANCH" --json number,isCrossRepository --jq 'map(select(.isCrossRepository | not))[0].number // empty')
           if [ -n "$open" ]; then
