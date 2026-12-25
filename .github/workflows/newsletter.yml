@@ -29,13 +29,28 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # The list of issues already read is on the default branch, so a second run before the first
+      # review is merged would propose the same issues again.
+      - name: Wait for the last review
+        id: waiting
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prs=$(gh pr list --state open --limit 200 --json headRefName --jq '[.[] | select(.headRefName | startswith("newsletter/"))] | length')
+          issues=$(gh issue list --state open --limit 200 --search 'in:title "Union newsletter: updates to review"' --json number --jq 'length')
+          if [ "$prs" != "0" ] || [ "$issues" != "0" ]; then
+            echo "::notice::An earlier newsletter review is still open. Merge or close it and the next run reads the new issues."
+            echo "open=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Read new issues
+        if: steps.waiting.outputs.open != 'true'
         env:
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_MODEL: ${{ secrets.LLM_MODEL }}
           LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
         run: node scripts/newsletter.mjs
       - name: Open a pull request
+        if: steps.waiting.outputs.open != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
