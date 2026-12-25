@@ -75,7 +75,7 @@ export function EventRequestsList({
         </div>
       ) : null}
       <p className="text-sm leading-relaxed text-mute">
-        Society OS does not submit any of these. A committee member submits each one in the union&apos;s own system.
+        SocOS does not submit any of these. A committee member submits each one in the union&apos;s own system.
       </p>
     </div>
   );

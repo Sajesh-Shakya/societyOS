@@ -72,7 +72,7 @@ These cannot run without credentials and are listed in each PR they affect:
 - 2026-12-23 — Bank holidays 2026–2028 confirmed against `gov.uk/bank-holidays.json`.
 - 2026-12-23 — Compliance is derived from facts at render time rather than stored.
 - 2026-12-23 — Demo plans are immutable on the server; anonymous edits stay in the browser.
-- 2026-12-23 — Union requests are prepared and tracked by Society OS and submitted by a committee member. No student logins are held.
+- 2026-12-23 — Union requests are prepared and tracked by SocOS and submitted by a committee member. No student logins are held.
 - 2026-12-23 — Where the union's own pages disagree (purchase order threshold £200 or £250; budgets "over" or "from" £500), the stricter reading is shown and the difference is stated.
 - 2026-12-23 — Form answers are stored without files or personal details. Questions that ask for a CID, phone number or named person are marked `enterOnForm` and typed on the union's form only.
 - 2026-12-23 — The Committee Admin Form was transcribed from its public definition on 23 December 2026 and is not fetched at run time. The closed "Spring term repeat weekly" booking type and staff-only fields are left out.

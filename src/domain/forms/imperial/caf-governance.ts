@@ -64,7 +64,7 @@ export const SPACE_ACCESS = caf("space-access", "Space Access Request", ["imperi
   { id: ACCESS, label: "What type of access do you need?", kind: "choice", required: true, options: ["Secure Card Access", "Personal/CID Access", "Both"] },
   { id: "secure-cards", label: "Which secure card(s) do you need access to?", kind: "multi", options: SECURE_CARDS, showIf: { field: ACCESS, in: ["Secure Card Access", "Both"] } },
   { id: "key-lists", label: "Which space(s) do you need personal CID access to?", kind: "multi", options: KEY_LISTS, showIf: { field: ACCESS, in: ["Personal/CID Access", "Both"] } },
-  { id: "members", label: "Upload your list of members here as an excel sheet", kind: "upload", required: true, help: "Full names and CIDs only, in separate columns, with the key list number beside each name if you have more than one. Keep this file out of Society OS." },
+  { id: "members", label: "Upload your list of members here as an excel sheet", kind: "upload", required: true, help: "Full names and CIDs only, in separate columns, with the key list number beside each name if you have more than one. Keep this file out of SocOS." },
   { id: "members-only", label: "Please confirm that only members of your CSP have been added to the excel sheet", kind: "confirm", required: true, options: ["Yes"] },
 ]);
 

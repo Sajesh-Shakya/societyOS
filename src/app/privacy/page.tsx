@@ -3,14 +3,14 @@ import { Prose } from "@/components/site/Prose";
 
 export const metadata: Metadata = {
   title: "Privacy notice",
-  description: "What Society OS stores, what it sends to an AI provider and how to keep personal data out of plans.",
+  description: "What SocOS stores, what it sends to an AI provider and how to keep personal data out of plans.",
 };
 
 export default function PrivacyPage() {
   return (
     <Prose title="Privacy notice" updated="23 December 2026">
       <p>
-        Society OS helps student society committees prepare union paperwork. It is designed to work with facts about
+        SocOS helps student society committees prepare union paperwork. It is designed to work with facts about
         events, not information about people.
       </p>
 

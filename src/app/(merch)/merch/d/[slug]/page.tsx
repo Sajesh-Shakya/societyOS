@@ -26,10 +26,10 @@ export default async function DesignPage({ params, searchParams }: { params: Pro
   return (
     <div className="mx-auto max-w-page px-4 sm:px-6 py-6">
       <p className="text-xs font-semibold uppercase tracking-wide text-mute">{style.name} · version {version.version} of {design.latest_version} · saved {version.created_at.slice(0, 10)}</p>
-      <h1 className="mt-1 text-2xl font-serif font-medium tracking-tight sm:text-3xl">{config.name}</h1>
+      <h1 className="mt-1 text-2xl font-display font-medium tracking-tight sm:text-3xl">{config.name}</h1>
       <div className="mt-4 grid grid-cols-2 gap-3">
         {(["front", "back"] as const).map((v) => (
-          <figure key={v} className="rounded-[4px] border border-line bg-card p-2">
+          <figure key={v} className="rounded-2xl border border-line bg-card p-2">
             <FlatSvg config={config} view={v} artwork={artwork} className="h-56 w-full sm:h-96" />
             <figcaption className="text-center text-xs font-semibold capitalize text-mute">{v}</figcaption>
           </figure>
@@ -43,7 +43,7 @@ export default async function DesignPage({ params, searchParams }: { params: Pro
       {loaded.versions.length > 1 && (
         <p className="mt-3 flex flex-wrap items-center gap-2 text-sm">
           <span className="text-mute">Versions:</span>
-          {loaded.versions.map((n) => <Link key={n} href={`/merch/d/${design.slug}?v=${n}`} className={`flex h-11 min-w-[44px] items-center justify-center rounded-[3px] border px-2 font-semibold ${n === version.version ? "border-accent bg-accent text-white" : "border-line bg-card"}`}>v{n}</Link>)}
+          {loaded.versions.map((n) => <Link key={n} href={`/merch/d/${design.slug}?v=${n}`} className={`flex h-11 min-w-[44px] items-center justify-center rounded-lg border px-2 font-semibold ${n === version.version ? "border-accent bg-accent text-white" : "border-line bg-card"}`}>v{n}</Link>)}
         </p>
       )}
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
@@ -71,7 +71,7 @@ export default async function DesignPage({ params, searchParams }: { params: Pro
               {bundle.artworkUrls.map((u, i) => <li key={u}><a className="font-semibold text-accent underline" href={u} download>Original artwork file {i + 1}</a></li>)}
             </ul>
           )}
-          <textarea readOnly rows={8} aria-label="Supplier brief" className="mt-3 w-full rounded-[3px] border border-line bg-wash p-2 font-mono text-xs" value={bundle.text} />
+          <textarea readOnly rows={8} aria-label="Supplier brief" className="mt-3 w-full rounded-lg border border-line bg-wash p-2 font-mono text-xs" value={bundle.text} />
         </section>
       </div>
     </div>

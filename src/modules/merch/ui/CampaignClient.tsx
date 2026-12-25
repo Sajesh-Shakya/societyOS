@@ -37,7 +37,7 @@ export function OrderForm({ campaign, oneSize, sandbox }: { campaign: PublicCamp
           <div className="flex flex-wrap gap-2">
             {campaign.sizes.map((s) => (
               <button key={s} type="button" aria-pressed={size === s} onClick={() => setSize(s)}
-                className={cx("min-h-11 min-w-[52px] rounded-[3px] border px-3 text-sm font-semibold", size === s ? "border-accent bg-accent text-white" : "border-line hover:bg-wash")}>{s}</button>
+                className={cx("min-h-11 min-w-[52px] rounded-lg border px-3 text-sm font-semibold", size === s ? "border-accent bg-accent text-white" : "border-line hover:bg-wash")}>{s}</button>
             ))}
           </div>
         </div>
@@ -72,7 +72,7 @@ export function OrderForm({ campaign, oneSize, sandbox }: { campaign: PublicCamp
           {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
       </div>
-      {error && <p role="alert" className="rounded-[3px] border border-stop/30 bg-stop-soft px-3 py-2 text-sm text-stop">{error}</p>}
+      {error && <p role="alert" className="rounded-lg border border-stop/30 bg-stop-soft px-3 py-2 text-sm text-stop">{error}</p>}
       <button type="submit" className={cx(btnPrimary, "w-full")} disabled={busy}>
         {busy ? "Starting checkout…" : `Pay ${formatGbp(unit * qty)}`}
       </button>
