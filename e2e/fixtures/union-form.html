@@ -29,6 +29,19 @@
       <label for="pw">Password</label><input id="pw" type="password" />
       <label for="up">Budget file</label><input id="up" type="file" />
       <label for="ro">Club name</label><input id="ro" readonly value="Chess" />
+      <fieldset><legend>Who is it for?</legend>
+        <label><input type="radio" name="who" value="m" checked />Members</label>
+        <label><input type="radio" name="who" value="a" />Anyone</label>
+      </fieldset>
+      <label for="term">Term</label><select id="term"><option value="">Choose</option><option value="a" selected>Autumn</option><option value="s">Spring</option></select>
+      <fieldset><legend>What do you need?</legend>
+        <label><input type="checkbox" name="need" checked />Tables</label>
+        <label><input type="checkbox" name="need" />Chairs</label>
+      </fieldset>
+      <fieldset disabled><legend>Approved by</legend>
+        <label for="locked">Treasurer</label><input id="locked" />
+        <label><input type="radio" name="ok" value="y" />Approved</label>
+      </fieldset>
       <button type="submit">Submit</button>
       <a href="#left" id="link">Save and leave</a>
     </form>

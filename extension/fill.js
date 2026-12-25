@@ -12,7 +12,8 @@
     text(s).toLowerCase().replace(/\(\s*(required|optional)\s*\)/g, " ").replace(/[^a-z0-9£]+/g, " ").trim();
 
   const shown = (el) => {
-    if (el.disabled || el.closest("[hidden],[aria-hidden='true']")) return false;
+    // :disabled also covers a box locked by the group around it.
+    if (el.matches(":disabled") || el.closest("[hidden],[aria-hidden='true']")) return false;
     const style = getComputedStyle(el);
     if (style.display === "none" || style.visibility === "hidden") return false;
     // Radios and tick boxes are often hidden behind a styled label, so their label is checked instead.
@@ -95,6 +96,8 @@
     box.style.outlineOffset = "2px";
   };
 
+  const TAKEN = "the form already has a different answer here";
+  const REFUSED = "the form would not take this answer";
   const YES = new Set(["yes", "agree", "true", "i agree", "confirm", "confirmed"]);
   const ukDate = (iso) => iso.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1");
 
@@ -110,6 +113,7 @@
       if (target.els.length === 1 && first.type === "checkbox" && key(labelOf(first)) === target.questions[0]) {
         if (!YES.has(key(values[0]))) return "the pack does not say yes";
         if (!first.checked) first.click();
+        if (!first.checked) return REFUSED;
         mark(first);
         return "";
       }
@@ -117,10 +121,11 @@
       const picks = wanted.map((w) => target.els.filter((el) => key(labelOf(el)) === w || key(el.value) === w));
       if (picks.some((p) => p.length !== 1)) return "the form does not offer this option";
       if (first.type === "radio" && picks.length > 1) return "the form takes one option only";
-      for (const [el] of picks) {
-        if (!el.checked) el.click();
-        mark(el);
-      }
+      // A choice already made on the form is the member's: it is never changed or added to.
+      if (target.els.some((el) => el.checked && !picks.some(([p]) => p === el))) return TAKEN;
+      for (const [el] of picks) if (!el.checked) el.click();
+      if (picks.some(([el]) => !el.checked)) return REFUSED;
+      for (const [el] of picks) mark(el);
       return "";
     }
 
@@ -129,6 +134,7 @@
       if (!first.multiple && wanted.length > 1) return "the form takes one option only";
       const picks = wanted.map((w) => [...first.options].filter((o) => key(o.textContent) === w || key(o.value) === w));
       if (picks.some((p) => p.length !== 1)) return "the form does not offer this option";
+      if ([...first.selectedOptions].some((o) => text(o.value) && !picks.some(([p]) => p === o))) return TAKEN;
       if (first.multiple) {
         for (const o of first.options) o.selected = picks.some(([p]) => p === o);
         first.dispatchEvent(new Event("change", { bubbles: true }));
@@ -143,7 +149,7 @@
     if (item.kind === "date" && first.type !== "date") value = ukDate(value);
     if (first.type === "number" && !Number.isFinite(Number(value))) return "the form wants a number here";
     if (first.maxLength > 0 && value.length > first.maxLength) return `the form allows ${first.maxLength} characters here`;
-    if (text(first.value) && text(first.value) !== text(value)) return "the box already has something else in it";
+    if (text(first.value) && text(first.value) !== text(value)) return TAKEN;
     setValue(first, value);
     mark(first);
     return "";

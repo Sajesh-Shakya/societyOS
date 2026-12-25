@@ -41,7 +41,7 @@ test("types each answer into the one box that carries its question", async ({ pa
   await expect(page.locator("input[type=number]")).toHaveValue("40");
   await expect(page.getByPlaceholder("dd/mm/yyyy")).toHaveValue("10/02/2027");
   await expect(page.locator("input[type=date]")).toHaveValue("2027-02-11");
-  await expect(page.locator("select")).toHaveValue("2");
+  await expect(page.locator("select").first()).toHaveValue("2");
   await expect(page.getByLabel("Repeat weekly")).toBeChecked();
   // The question the choice above opened is filled on the second pass.
   await expect(page.locator("#w")).toHaveValue("Three weeks");
@@ -82,11 +82,21 @@ test("leaves an answer for the member rather than guessing", async ({ page }) =>
     { label: "Number of attendees", kind: "number", value: "about forty" },
     { label: "I agree to the terms", kind: "confirm", value: "No" },
     { label: "Activity", kind: "text", value: "Only part of a name" },
+    { label: "Who is it for?", kind: "choice", value: "Anyone" },
+    { label: "Term", kind: "choice", value: "Spring" },
+    { label: "What do you need?", kind: "multi", value: ["Chairs"] },
+    { label: "Treasurer", kind: "text", value: "Sam" },
+    { label: "Approved by", kind: "choice", value: "Approved" },
   ]);
   expect(report.filled).toEqual([]);
   expect(Object.fromEntries(report.left.map((l) => [l.label, l.why]))).toEqual({
     Notes: "2 boxes on this page have this name",
-    "Contact email": "the box already has something else in it",
+    "Contact email": "the form already has a different answer here",
+    "Who is it for?": "the form already has a different answer here",
+    Term: "the form already has a different answer here",
+    "What do you need?": "the form already has a different answer here",
+    Treasurer: "not on this page",
+    "Approved by": "not on this page",
     "Short code": "the form allows 4 characters here",
     Building: "the form does not offer this option",
     "Booking type": "the form does not offer this option",
@@ -97,6 +107,10 @@ test("leaves an answer for the member rather than guessing", async ({ page }) =>
   await expect(page.locator("#n1")).toHaveValue("");
   await expect(page.locator("#kept")).toHaveValue("already@here.example");
   await expect(page.locator("#agree")).not.toBeChecked();
+  await expect(page.locator("[name=who][value=m]")).toBeChecked();
+  await expect(page.locator("#term")).toHaveValue("a");
+  await expect(page.locator("[name=need]").nth(1)).not.toBeChecked();
+  await expect(page.locator("#locked")).toHaveValue("");
   await expect(page.locator("[data-society-os-filled]")).toHaveCount(0);
 });
 
@@ -107,5 +121,6 @@ test("refuses pasted text that is not a pack", async ({ page }) => {
   expect((await read('{"fields":[{"label":"A","kind":"text","value":"b"}]}')).error).toContain("not a Society OS pack");
   expect((await read('{"societyOs":1,"fields":[{"label":"A","kind":"script","value":"b"}]}')).error).toContain("damaged");
   expect((await read('{"societyOs":1,"fields":[{"label":"A","kind":"text","value":{"x":1}}]}')).error).toContain("damaged");
+  expect((await read('{"societyOs":1,"fields":[{"label":"A","kind":"text","value":["b","c"]}]}')).error).toContain("damaged");
   expect((await read('{"societyOs":1,"title":"T","fields":[{"label":"A","kind":"multi","value":["b","c"],"extra":1}]}')).pack).toEqual({ societyOs: 1, title: "T", fields: [{ label: "A", kind: "multi", value: ["b", "c"] }] });
 });
