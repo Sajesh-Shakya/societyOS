@@ -41,6 +41,9 @@ export function readFields(source) {
       const format = /^ {6}format: "(.*)",?$/.exec(lines[k]);
       if (format) field.format = format[1];
       if (/^ {6}calculated: /.test(lines[k])) field.calculated = true;
+      // The answers a choice accepts: a fixed list written out in the definition.
+      const options = /^ {8}function: function\(\) \{ return (\[".*"\]); \}$/.exec(lines[k]);
+      if (options && /^ {6}allowedValues: \{$/.test(lines.slice(n, k).reverse().find((l) => /^ {6}\S/.test(l)) ?? "")) field.options = JSON.parse(options[1]);
     }
     types.get(current).push(field);
   }
@@ -55,7 +58,7 @@ export function readFields(source) {
         sections.push({ name: f.name, label: f.label, ...build(f.type, [...seen, typeName]) });
       } else {
         const kind = f.type === "Date" ? (f.format === "t" ? "time" : "date") : KINDS[f.type];
-        if (kind) fields.push({ name: f.name, label: f.label, kind });
+        if (kind) fields.push({ name: f.name, label: f.label, kind, ...(f.options ? { options: f.options } : {}) });
       }
     }
     return { fields, sections };

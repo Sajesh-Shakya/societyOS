@@ -45,7 +45,14 @@
     {
      "name": "COMMITTEEROLE",
      "label": "COMMITTEE ROLE",
-     "kind": "text"
+     "kind": "text",
+     "options": [
+      "Chair/President/Club Captain",
+      "Treasurer",
+      "Secretary",
+      "Vice-President",
+      "Other"
+     ]
     },
     {
      "name": "YOUREMAIL",
@@ -67,12 +74,29 @@
     {
      "name": "WHATDOYOUNEEDSUPPORTWITH",
      "label": "WHAT DO YOU NEED SUPPORT WITH?",
-     "kind": "text"
+     "kind": "text",
+     "options": [
+      "Constitution Submission",
+      "Refunds",
+      "Email Management",
+      "Vehicle Check Form",
+      "Space Access Request",
+      "Room Booking",
+      "Sponsorship Agreement",
+      "Funding Applications",
+      "Fundraising Request",
+      "Requesting Storage",
+      "Co-Opting",
+      "Submitting a Report"
+     ]
     },
     {
      "name": "WhatDoYouNeedSupportWithextra",
      "label": "What do you need support with? (extra)",
-     "kind": "text"
+     "kind": "text",
+     "options": [
+      "Position Type Update"
+     ]
     }
    ],
    "sections": [
@@ -83,7 +107,10 @@
       {
        "name": "PleaseConfirmTheConstitutionYouAreSubmittingHasBeenSharedAndAgreedAcrossYourCommittee",
        "label": "Please confirm the constitution you are submitting has been shared and agreed across your committee.",
-       "kind": "text"
+       "kind": "text",
+       "options": [
+        "I confirm this constitution has been agreed by all committee members."
+       ]
       },
       {
        "name": "PleaseProvideAnyAdditionalContextOrInformationYouWouldLikeToShareRegardingYourConstitution",
@@ -93,7 +120,11 @@
       {
        "name": "AreYouSubmittingANewConstitutionOrMakingChangesToYourCurrentApprovedConstitution",
        "label": "Are you submitting a new constitution or making changes to your current approved constitution?",
-       "kind": "text"
+       "kind": "text",
+       "options": [
+        "New Constitution",
+        "Making Changes"
+       ]
       }
      ],
      "sections": []
@@ -105,7 +136,14 @@
       {
        "name": "WeWillBeFundraisingFor",
        "label": "We will be fundraising for:",
-       "kind": "text"
+       "kind": "text",
+       "options": [
+        "Our Student Group only",
+        "Our Student Group and another UK Registered Charity",
+        "Our Student Group and more than one other UK Registered Charity",
+        "A UK Registered Charity",
+        "More than one UK Registered Charity"
+       ]
       }
      ],
      "sections": [
@@ -116,7 +154,12 @@
         {
          "name": "WhatFundraisingMethodsWillYouUse",
          "label": "What fundraising methods will you use?",
-         "kind": "list"
+         "kind": "list",
+         "options": [
+          "Card payments",
+          "Cash",
+          "Union Shop Products"
+         ]
         },
         {
          "name": "WhatIsYourActivityProposalID",
@@ -136,12 +179,20 @@
         {
          "name": "WeAgreeToFollowStudentsUnionFundraisingAndFinancialPolicies",
          "label": "We agree to follow Students’ Union fundraising and financial policies.",
-         "kind": "text"
+         "kind": "text",
+         "options": [
+          "Yes",
+          "No"
+         ]
         },
         {
          "name": "WeUnderstandThatAllFundsRaisedMustBeHeldByTheStudentsUnionAndAllocatedOrTransferredInLineWithUnionProcedures",
          "label": "We understand that all funds raised must be held by the Students’ Union and allocated or transferred in line with Union procedures.",
-         "kind": "text"
+         "kind": "text",
+         "options": [
+          "Yes",
+          "No"
+         ]
         },
         {
          "name": "HowWillYouMakeItClearToDonorsWhoTheyAreDonatingToAndWhatTheirDonationWillSupport",
@@ -168,12 +219,22 @@
         {
          "name": "DoesYourCharityOrganisationHaveARegisteredCharityNumber",
          "label": "Does your Charity/ Organisation have a Registered Charity Number?",
-         "kind": "text"
+         "kind": "text",
+         "options": [
+          "Yes",
+          "No"
+         ]
         },
         {
          "name": "WhatFundraisingMethodsWillYouUse",
          "label": "What fundraising methods will you use?",
-         "kind": "list"
+         "kind": "list",
+         "options": [
+          "Card payments",
+          "Cash",
+          "Union Shop Products",
+          "Charity Cash Buckets"
+         ]
         },
         {
          "name": "WhatIsYourActivityProposalID",
@@ -183,12 +244,20 @@
         {
          "name": "WeUnderstandThatAllFundsRaisedMustBeHeldByTheStudentsUnionAndAllocatedOrTransferredInLineWithUnionProcedures",
          "label": "We understand that all funds raised must be held by the Students’ Union and allocated or transferred in line with Union procedures.",
-         "kind": "text"
+         "kind": "text",
+         "options": [
+          "Yes",
+          "No"
+         ]
         },
         {
          "name": "WeAgreeToFollowStudentsUnionFundraisingAndFinancialPolicies",
          "label": "We agree to follow Students’ Union fundraising and financial policies.",
-         "kind": "text"
+         "kind": "text",
+         "options": [
+          "Yes",
+          "No"
+         ]
         },
         {
          "name": "HowWillYouMakeItClearToDonorsWhoTheyAreDonatingToAndWhatTheirDonationWillSupport",
@@ -210,7 +279,11 @@
         {
          "name": "DoesThisCharityOrganisationHaveARegisteredCharityNumber",
          "label": "Does this Charity/Organisation have a Registered Charity Number?",
-         "kind": "text"
+         "kind": "text",
+         "options": [
+          "Yes",
+          "No"
+         ]
         },
         {
          "name": "RegisteredCharityNumber",
@@ -220,7 +293,13 @@
         {
          "name": "WhatFundraisingMethodsWillYouUse",
          "label": "What fundraising methods will you use?",
-         "kind": "list"
+         "kind": "list",
+         "options": [
+          "Card payments",
+          "Cash",
+          "Union Shop Products",
+          "Charity Cash Bucket"
+         ]
         },
         {
          "name": "IntendedSplitOfFunds",
@@ -245,12 +324,20 @@
         {
          "name": "WeUnderstandThatAllFundsRaisedMustBeHeldByTheStudentsUnionAndAllocatedOrTransferredInLineWithUnionProcedures",
          "label": "We understand that all funds raised must be held by the Students’ Union and allocated or transferred in line with Union procedures.",
-         "kind": "text"
+         "kind": "text",
+         "options": [
+          "Yes",
+          "No"
+         ]
         },
         {
          "name": "WeAgreeToFollowStudentsUnionFundraisingAndFinancialPolicies",
          "label": "We agree to follow Students’ Union fundraising and financial policies.",
-         "kind": "text"
+         "kind": "text",
+         "options": [
+          "Yes",
+          "No"
+         ]
         },
         {
          "name": "HowWillYouMakeItClearToDonorsWhoTheyAreDonatingToAndWhatTheirDonationWillSupport",
@@ -272,7 +359,11 @@
         {
          "name": "DoesEachCharityOrganisationHaveARegisteredCharityNumber",
          "label": "Does each Charity/Organisation have a Registered Charity Number?",
-         "kind": "text"
+         "kind": "text",
+         "options": [
+          "Yes",
+          "No"
+         ]
         },
         {
          "name": "RegisteredCharityNumbers",
@@ -282,7 +373,13 @@
         {
          "name": "WhatFundraisingMethodsWillYouUse",
          "label": "What fundraising methods will you use?",
-         "kind": "list"
+         "kind": "list",
+         "options": [
+          "Card payments",
+          "Cash",
+          "Union Shop Products",
+          "Charity Cash Bucket(s)"
+         ]
         },
         {
          "name": "IntendedSplitOfFunds",
@@ -307,12 +404,20 @@
         {
          "name": "WeUnderstandThatAllFundsRaisedMustBeHeldByTheStudentsUnionAndAllocatedOrTransferredInLineWithUnionProcedures",
          "label": "We understand that all funds raised must be held by the Students’ Union and allocated or transferred in line with Union procedures.",
-         "kind": "text"
+         "kind": "text",
+         "options": [
+          "Yes",
+          "No"
+         ]
         },
         {
          "name": "WeAgreeToFollowStudentsUnionFundraisingAndFinancialPolicies",
          "label": "We agree to follow Students’ Union fundraising and financial policies.",
-         "kind": "text"
+         "kind": "text",
+         "options": [
+          "Yes",
+          "No"
+         ]
         },
         {
          "name": "HowWillYouMakeItClearToDonorsWhoTheyAreDonatingToAndWhatTheirDonationWillSupport",
@@ -334,7 +439,11 @@
         {
          "name": "DoesEachCharityOrganisationHaveARegisteredCharityNumber",
          "label": "Does each Charity/Organisation have a Registered Charity Number?",
-         "kind": "text"
+         "kind": "text",
+         "options": [
+          "Yes",
+          "No"
+         ]
         },
         {
          "name": "RegisteredCharityNumbers",
@@ -344,7 +453,13 @@
         {
          "name": "WhatFundraisingMethodsWillYouUse",
          "label": "What fundraising methods will you use?",
-         "kind": "list"
+         "kind": "list",
+         "options": [
+          "Card payments",
+          "Cash",
+          "Union Shop Products",
+          "Charity Cash Bucket(s)"
+         ]
         },
         {
          "name": "IntendedSplitOfFunds",
@@ -359,12 +474,20 @@
         {
          "name": "WeUnderstandThatAllFundsRaisedMustBeHeldByTheStudentsUnionAndAllocatedOrTransferredInLineWithUnionProcedures",
          "label": "We understand that all funds raised must be held by the Students’ Union and allocated or transferred in line with Union procedures.",
-         "kind": "text"
+         "kind": "text",
+         "options": [
+          "Yes",
+          "No"
+         ]
         },
         {
          "name": "WeAgreeToFollowStudentsUnionFundraisingAndFinancialPolicies",
          "label": "We agree to follow Students’ Union fundraising and financial policies.",
-         "kind": "text"
+         "kind": "text",
+         "options": [
+          "Yes",
+          "No"
+         ]
         },
         {
          "name": "HowWillYouMakeItClearToDonorsWhoTheyAreDonatingToAndWhatTheirDonationWillSupport",
@@ -415,7 +538,13 @@
     {
      "name": "WhatTypeOfRefundAreYouRequesting2",
      "label": "What type of refund are you requesting?",
-     "kind": "text"
+     "kind": "text",
+     "options": [
+      "Individual Refund",
+      "Mass Refund (All Purchases)",
+      "Mass Refund (All Purchases - Partial Amount)",
+      "Mass Refund (Select Individuals)"
+     ]
     }
    ],
    "sections": []
@@ -427,27 +556,65 @@
     {
      "name": "PleaseConfirmYouHaveCheckedTheKeyListAccessSheetBeforeRequestingAccess",
      "label": "Please confirm you have checked the Key List access sheet before requesting access",
-     "kind": "list"
+     "kind": "list",
+     "options": [
+      "I have checked the list access"
+     ]
     },
     {
      "name": "WhatTypeOfAccessDoYouNeed2",
      "label": "What type of access do you need?",
-     "kind": "text"
+     "kind": "text",
+     "options": [
+      "Secure Card Access",
+      "Personal/CID Access",
+      "Both"
+     ]
     },
     {
      "name": "WhichSecureCardsDoYouNeedAccessTo",
      "label": "Which secure card(s) do you need access to?",
-     "kind": "list"
+     "kind": "list",
+     "options": [
+      "Secure Card 2 - IC Radio",
+      "Secure Card 3 - Live Music",
+      "Secure Card 4 - Art Club",
+      "Secure Card 5 - Musical Theatre",
+      "Secure Card 6 - UDH Storage",
+      "Secure Card 7 - Mirror Cupboard",
+      "Secure Card 9 - Union Gym Stores",
+      "Secure Card 11 - Snooker Club",
+      "Secure Card 13 - PhotoSoc",
+      "Secure Card 20 - Underwater Club"
+     ]
     },
     {
      "name": "WhichSpacesDoYouNeedPersonalCIDAccessTo",
      "label": "Which space(s) do you need personal CID access to?",
-     "kind": "list"
+     "kind": "list",
+     "options": [
+      "Key List 101 - Basement Stores",
+      "Key List 102 - West Basement Kit Room",
+      "Key List 103 - Union Gym",
+      "Key List 105 - Music Practice Room",
+      "Key List 106 - Art Room",
+      "Key List 107 - West Basement Media Suite",
+      "Key List 108 - IC Radio",
+      "Key List 109 - Music Control Room",
+      "Key List 111 - All Media Spaces",
+      "Key List 112 - Sci Fi",
+      "Key List 113 - Underwater Storage",
+      "Key List 114 - Caving",
+      "Union Concert Hall"
+     ]
     },
     {
      "name": "PleaseConfirmThatOnlyMembersOfYourCSPHaveBeenAddedToTheExcelSheet",
      "label": "Please confirm that only members of your CSP have been added to the excel sheet",
-     "kind": "list"
+     "kind": "list",
+     "options": [
+      "Yes"
+     ]
     }
    ],
    "sections": []
@@ -464,7 +631,12 @@
     {
      "name": "RequestType",
      "label": "Request type",
-     "kind": "text"
+     "kind": "text",
+     "options": [
+      "Role account extension request",
+      "Password reset",
+      "Display name change request"
+     ]
     },
     {
      "name": "NewDisplayName",
@@ -511,12 +683,29 @@
     {
      "name": "BookingType",
      "label": "Booking type",
-     "kind": "text"
+     "kind": "text",
+     "options": [
+      "Single",
+      "Repeat weekly",
+      "Repeat daily (Max. 5 consecutive)",
+      "Spring term repeat weekly (process CLOSED)"
+     ]
     },
     {
      "name": "RepeatFor",
      "label": "Repeat for...",
-     "kind": "text"
+     "kind": "text",
+     "options": [
+      "Two weeks",
+      "Three weeks",
+      "Four weeks",
+      "Five weeks",
+      "Six weeks",
+      "Seven weeks",
+      "Eight weeks",
+      "Nine weeks",
+      "Ten weeks"
+     ]
     },
     {
      "name": "ClashWeeks",
@@ -526,7 +715,13 @@
     {
      "name": "RepeatFor2",
      "label": "Repeat for",
-     "kind": "text"
+     "kind": "text",
+     "options": [
+      "Two days",
+      "Three days",
+      "Four days",
+      "Five days"
+     ]
     },
     {
      "name": "ClashDays",
@@ -536,7 +731,10 @@
     {
      "name": "IHaveReadAndAgreeToTheImperialCollegeUnionRoomBookingTermsAndConditions",
      "label": "I have read and agree to the Imperial College Union Room Booking Terms and Conditions",
-     "kind": "text"
+     "kind": "text",
+     "options": [
+      "Agree"
+     ]
     },
     {
      "name": "AlternativeSpaceTime",
@@ -546,17 +744,31 @@
     {
      "name": "WhichBuildingcampusWouldYouLikeToRequestSpaceIn",
      "label": "Which building/campus would you like to request space in?",
-     "kind": "text"
+     "kind": "text",
+     "options": [
+      "South Kensington - College Spaces",
+      "South Kensington - Union Building",
+      "Charing Cross",
+      "White City"
+     ]
     },
     {
      "name": "HaveYouHeldSpaceInTheUnionBuildingDuringAutumnTerm2",
      "label": "Have you held space in the Union Building during Autumn Term?",
-     "kind": "text"
+     "kind": "text",
+     "options": [
+      "Yes",
+      "No"
+     ]
     },
     {
      "name": "IAmApplyingForAnAllocationThatIHeldInTheAutumnTerm",
      "label": "I am applying for an allocation that I held in the Autumn term",
-     "kind": "text"
+     "kind": "text",
+     "options": [
+      "Yes",
+      "No"
+     ]
     },
     {
      "name": "StartDate2",
@@ -583,7 +795,13 @@
     {
      "name": "WhichFundingApplicationWouldYouLikeToFillOut",
      "label": "Which funding application would you like to fill out?",
-     "kind": "text"
+     "kind": "text",
+     "options": [
+      "Harlington Fund",
+      "Activity Development Fund (ADF)",
+      "Trips Fund",
+      "Expanding Reach Fund"
+     ]
     }
    ],
    "sections": [
@@ -594,7 +812,12 @@
       {
        "name": "IsYourApplicationMinorModerateOrMajor",
        "label": "Is your application Minor, Moderate, or Major?",
-       "kind": "text"
+       "kind": "text",
+       "options": [
+        "Minor",
+        "Moderate",
+        "Major"
+       ]
       },
       {
        "name": "WhatIsTheTotalAmountYouAreApplyingFor",
@@ -614,7 +837,15 @@
       {
        "name": "WhichOfTheFollowingHarlingtonValuesDoesThisApplicationAlignWith",
        "label": "Which of the following Harlington values does this application align with?",
-       "kind": "list"
+       "kind": "list",
+       "options": [
+        "Student Community Impact",
+        "Equity and Inclusion",
+        "Merit",
+        "Outside benefit",
+        "Sustainability",
+        "Impact Measures"
+       ]
       },
       {
        "name": "PleaseElaborateOnHowThisApplicationLinksToTheValueBasedCriteriaAbove",
@@ -644,7 +875,11 @@
       {
        "name": "HaveYouReceivedAnyHarlingtonFundingInTheLastThreeYears",
        "label": "Have you received any Harlington funding in the last three years?",
-       "kind": "text"
+       "kind": "text",
+       "options": [
+        "Yes",
+        "No"
+       ]
       },
       {
        "name": "PleaseProvideTheDetailsOfThePreviousApplicationsMadeByYourClubSocietyOrProjectToTheHarlingtonCommittee",
@@ -664,22 +899,34 @@
       {
        "name": "ByCompletingAndSubmittingThisFormYouConfirmTheFollowing",
        "label": "By completing and submitting this form you confirm the following:",
-       "kind": "list"
+       "kind": "list",
+       "options": [
+        "You have read the criteria and eligibility on the ICU Harlington Page"
+       ]
       },
       {
        "name": "_1ProduceReceiptsAsProofThatAnyMoneyAwardedHasBeenSpentAsSpecifiedInThisApplication",
        "label": "1. Produce receipts as proof that any money awarded has been spent as specified in this application.",
-       "kind": "list"
+       "kind": "list",
+       "options": [
+        "Yes"
+       ]
       },
       {
        "name": "_2SafeguardEquipmentBoughtWithTrustFundsAndProduceItOnRequest",
        "label": "2. Safeguard equipment bought with Trust funds and produce it on request",
-       "kind": "list"
+       "kind": "list",
+       "options": [
+        "Yes"
+       ]
       },
       {
        "name": "_3ProduceAReportForTheCommitteeDetailingHowTheAwardOfMoneyHasBeenSpent2",
        "label": "3. Produce a report for the Committee detailing how the award of money has been spent.",
-       "kind": "list"
+       "kind": "list",
+       "options": [
+        "Yes"
+       ]
       }
      ],
      "sections": []
@@ -711,7 +958,10 @@
       {
        "name": "IHaveReadTheADFPolicyPriorToSubmittingThisApplication",
        "label": "I have read the ADF Policy prior to submitting this application.",
-       "kind": "list"
+       "kind": "list",
+       "options": [
+        "Yes"
+       ]
       }
      ],
      "sections": []
@@ -733,7 +983,11 @@
       {
        "name": "WillThereBeAnyNonMembersIntendingToAttendThisTrip",
        "label": "Will there be any non- members intending to attend this trip?",
-       "kind": "text"
+       "kind": "text",
+       "options": [
+        "Yes",
+        "No"
+       ]
       },
       {
        "name": "HowManyPeopleDoYouExpectToAttendThisProposedTrip",
@@ -758,12 +1012,18 @@
       {
        "name": "IfMyApplicationIsSuccessfulIAgreeToSubmitATripReportWithin3WeeksOfTheEndOfThisTrip",
        "label": "If my application is successful I agree to submit a Trip Report within 3 weeks of the end of this trip",
-       "kind": "list"
+       "kind": "list",
+       "options": [
+        "Yes"
+       ]
       },
       {
        "name": "IHaveReadTheTripFundingPolicyPriorToSubmittingThisApplication",
        "label": "I have read the Trip Funding Policy prior to submitting this application.",
-       "kind": "list"
+       "kind": "list",
+       "options": [
+        "Yes"
+       ]
       },
       {
        "name": "WhatIsTheStartDateOfYourTrip",
@@ -785,7 +1045,11 @@
       {
        "name": "HaveYouSubmittedAnEventProposal",
        "label": "Have you submitted an Event Proposal?",
-       "kind": "text"
+       "kind": "text",
+       "options": [
+        "Yes",
+        "No"
+       ]
       },
       {
        "name": "PleaseLetUsKnowYourEventProposalID",
@@ -800,22 +1064,43 @@
       {
        "name": "HaveYouCreatedAWhatsOnAndCategorisedItAsAGiveItAGoEvent",
        "label": "Have you created a 'What's on' and categorised it as a 'Give it a Go' event?",
-       "kind": "text"
+       "kind": "text",
+       "options": [
+        "Yes",
+        "No"
+       ]
       },
       {
        "name": "WhatIsThisEventactivityHopingToAchieve",
        "label": "What is this event/activity hoping to achieve?",
-       "kind": "list"
+       "kind": "list",
+       "options": [
+        "Address participation barriers students face at Imperial",
+        "Expand your club/society reach to underrepresented or marginalised students",
+        "Engaging students that don't currently engage with your society"
+       ]
       },
       {
        "name": "WhatBarriersIsThisEventactivityAttemptingToAddress",
        "label": "What barriers is this event/activity attempting to address?",
-       "kind": "list"
+       "kind": "list",
+       "options": [
+        "Time",
+        "Academic Commitments",
+        "Cost",
+        "Lack of awareness or information",
+        "Confidence or social anxieties",
+        "Your club or societies perception"
+       ]
       },
       {
        "name": "IsYourEventactivityExpandingReachToAnyMarginalisedOrUnderrepresentedGroups",
        "label": "Is your event/activity expanding reach to any marginalised or underrepresented groups?",
-       "kind": "text"
+       "kind": "text",
+       "options": [
+        "Yes",
+        "No"
+       ]
       },
       {
        "name": "PleaseTellUsWhichUnderrepresentedOrMarginalisedGroupsYouAreLookingToEngageWith",
@@ -864,12 +1149,33 @@
     {
      "name": "VehicleHired",
      "label": "Vehicle Hired",
-     "kind": "text"
+     "kind": "text",
+     "options": [
+      "CTO (SK-9)",
+      "DXB (SK-15)",
+      "AEP (SK-15)",
+      "AEU (SK-15)",
+      "CLY (SK-17)",
+      "VOP (SK-5)"
+     ]
     },
     {
      "name": "TickToConfirmFollowingRequiredChecksWereCarriedOut",
      "label": "Tick to confirm following required checks were carried out.",
-     "kind": "list"
+     "kind": "list",
+     "options": [
+      "Engine Oil Level (between min and max)",
+      "Brake Fluid Level (between min and max)",
+      "Engine Coolant Level (between min and max)",
+      "Power Steering Fluid Level (between min and max)",
+      "Windscreen Washer Level (between min and max)",
+      "Tyre Condition (pressure and tread depth)",
+      "All Lights Functioning",
+      "All Mirrors (unbroken and correctly adjusted)",
+      "Jack Handle and Wheel brace present",
+      "First Aid Kit Present",
+      "Minibus Guide Present"
+     ]
     },
     {
      "name": "IfAnyOfTheAboveChecksWereNotAbleToBeCarriedOutPleaseStateWhy",
@@ -879,7 +1185,11 @@
     {
      "name": "AreYouReturningOrCollectingTheVehicle",
      "label": "Are you returning or collecting the vehicle?",
-     "kind": "text"
+     "kind": "text",
+     "options": [
+      "Collecting",
+      "Returning"
+     ]
     }
    ],
    "sections": [
@@ -895,17 +1205,28 @@
       {
        "name": "IConfirmIUnderstandThatItMyResponsibilityToPayInATimelyManner",
        "label": "I confirm I understand that it my responsibility to pay in a timely manner",
-       "kind": "text"
+       "kind": "text",
+       "options": [
+        "If we enter a Congestion Zone, use any toll bridges or roads"
+       ]
       },
       {
        "name": "WasTheVehicleParkedInItsAllocatedMinibusBay2",
        "label": "Was the vehicle parked in its allocated Minibus Bay?",
-       "kind": "text"
+       "kind": "text",
+       "options": [
+        "Yes",
+        "No"
+       ]
       },
       {
        "name": "IsTheFuelTankGaugeFull2",
        "label": "Is the fuel tank gauge full?",
-       "kind": "text"
+       "kind": "text",
+       "options": [
+        "Yes",
+        "No"
+       ]
       }
      ],
      "sections": []
@@ -932,17 +1253,29 @@
       {
        "name": "HaveYouEnteredTheCongestionZoneOrUsedAnyTollRoadsWhileOnYourCSPTrip2",
        "label": "Have you entered the Congestion Zone or used any toll roads while on your CSP trip?",
-       "kind": "text"
+       "kind": "text",
+       "options": [
+        "Yes",
+        "No"
+       ]
       },
       {
        "name": "PleaseConfirmYouHaveReturnedTheVehicleToItsAllocatedMinibusBay2",
        "label": "Please confirm you have returned the vehicle to its allocated Minibus Bay",
-       "kind": "text"
+       "kind": "text",
+       "options": [
+        "Yes",
+        "No"
+       ]
       },
       {
        "name": "DidYouHaveAnIncidentOrAccident2",
        "label": "Did you have an incident or accident?",
-       "kind": "text"
+       "kind": "text",
+       "options": [
+        "Yes",
+        "No"
+       ]
       },
       {
        "name": "PleaseStateAnyMinibusIssuesInTheBoxBelow",
@@ -959,52 +1292,82 @@
       {
        "name": "AllSubmittedInformationIsTrueAndAccurateAtTheTimeOfSubmission",
        "label": "All submitted information is true and accurate at the time of submission.",
-       "kind": "list"
+       "kind": "list",
+       "options": [
+        "Yes"
+       ]
       },
       {
        "name": "VehicleChecksIncludedInThisFormHaveBeenFullyCarriedOutbeforeAndAfterBooking",
        "label": "Vehicle checks included in this form have been fully carried out (before and after booking)",
-       "kind": "list"
+       "kind": "list",
+       "options": [
+        "Yes"
+       ]
       },
       {
        "name": "MinibusKeysMustBeReturnedToTheUnionHelpdesk",
        "label": "Minibus keys must be returned to the Union Helpdesk",
-       "kind": "list"
+       "kind": "list",
+       "options": [
+        "Yes"
+       ]
       },
       {
        "name": "TheVehicleMustBeReturnedWithAFullTankOfFuelAndLeftInACleanAndTidyState",
        "label": "The vehicle must be returned with a full tank of fuel and left in a clean and tidy state",
-       "kind": "list"
+       "kind": "list",
+       "options": [
+        "Yes"
+       ]
       },
       {
        "name": "ConsumptionOfAlcoholAndSmokingIsIllegalAndNotPermittedInAnyVehiclesAtAnyTime",
        "label": "Consumption of alcohol and smoking is illegal and not permitted in any vehicles at any time",
-       "kind": "list"
+       "kind": "list",
+       "options": [
+        "Yes"
+       ]
       },
       {
        "name": "YouMustNotExceedTheSeatingCapacityOfTheMinibus",
        "label": "You must not exceed the seating capacity of the minibus.",
-       "kind": "list"
+       "kind": "list",
+       "options": [
+        "Yes"
+       ]
       },
       {
        "name": "ImperialCollegeUnionHasTheRightToImposeCancellationChargesAsWellAsMisuseFines",
        "label": "Imperial College Union has the right to impose cancellation charges as well as misuse fines",
-       "kind": "list"
+       "kind": "list",
+       "options": [
+        "Yes"
+       ]
       },
       {
        "name": "AllDriversMustDriveInAResponsibleMannerAtAllTimesAndWillObeyTheLaw",
        "label": "All drivers must drive in a responsible manner at all times and will obey the law",
-       "kind": "list"
+       "kind": "list",
+       "options": [
+        "Yes"
+       ]
       },
       {
        "name": "AllDriversMustBeApprovedICUDrivers",
        "label": "All drivers must be approved ICU drivers",
-       "kind": "list"
+       "kind": "list",
+       "options": [
+        "Yes"
+       ]
       },
       {
        "name": "ImperialCollegeUnionHasTheRightToBanDriversWhoAreMisusingTheService",
        "label": "Imperial College Union has the right to ban drivers who are misusing the service",
-       "kind": "list"
+       "kind": "list",
+       "options": [
+        "Yes"
+       ]
       }
      ],
      "sections": []
@@ -1033,7 +1396,11 @@
       {
        "name": "LocationOfOrganisation",
        "label": "Location of Organisation",
-       "kind": "text"
+       "kind": "text",
+       "options": [
+        "Within the UK",
+        "Outside the UK"
+       ]
       },
       {
        "name": "WhereIsYourSponsorLocated",
@@ -1048,7 +1415,14 @@
       {
        "name": "OrganisationType",
        "label": "Organisation Type",
-       "kind": "text"
+       "kind": "text",
+       "options": [
+        "Charity",
+        "Finance",
+        "Healthcare",
+        "Automobiles",
+        "Other"
+       ]
       },
       {
        "name": "IfOther",
@@ -1074,7 +1448,10 @@
         {
          "name": "IHaveReadAndConfirmThatThisSponsorshipAgreementAlignsWithImperialCollegeUnionsPrincipalsOfSociallyResponsibleEngagement",
          "label": "I have read and confirm that this sponsorship agreement aligns with Imperial College Union's Principals of Socially Responsible Engagement",
-         "kind": "list"
+         "kind": "list",
+         "options": [
+          "Yes"
+         ]
         },
         {
          "name": "AgreementStartDate",
@@ -1089,7 +1466,10 @@
         {
          "name": "IHaveReadAndAgreeToTheTermsConditions",
          "label": "I have read and agree to the Terms & Conditions",
-         "kind": "list"
+         "kind": "list",
+         "options": [
+          "Yes"
+         ]
         },
         {
          "name": "SponsorshipActivitiesAndAdditionalObligationsOfTheStudentGroup",
@@ -1125,7 +1505,10 @@
     {
      "name": "PleaseConfirmYouHaveReadAndUnderstoodTheCooptingKnowledgeBaseArticle",
      "label": "Please confirm you have read and understood the co-opting knowledge base article.",
-     "kind": "list"
+     "kind": "list",
+     "options": [
+      "I confirm"
+     ]
     },
     {
      "name": "WhatWasTheDateOfYourCommitteeMeeting",
@@ -1150,12 +1533,20 @@
     {
      "name": "PleaseConfirmOnlyOfficiallyElectedCommitteeMembersHaveVotedInThisCooption",
      "label": "Please confirm only officially elected committee members have voted in this co-option?",
-     "kind": "list"
+     "kind": "list",
+     "options": [
+      "I confirm"
+     ]
     },
     {
      "name": "WhyAreYouCoopting",
      "label": "Why are you co-opting?",
-     "kind": "list"
+     "kind": "list",
+     "options": [
+      "There has been a resignation",
+      "We have an approved Committee Structure Change Request",
+      "The role is still vacant following the Summer Elections"
+     ]
     }
    ],
    "sections": []
@@ -1187,7 +1578,11 @@
     {
      "name": "DoesYourClubsocietyCurrentlyHaveStorageAllocatedForYourEquipment",
      "label": "Does your club/society currently have storage allocated for your equipment?",
-     "kind": "text"
+     "kind": "text",
+     "options": [
+      "Yes",
+      "No"
+     ]
     }
    ],
    "sections": []
@@ -1199,7 +1594,12 @@
     {
      "name": "WhatReportAreYouSubmitting",
      "label": "What report are you submitting?",
-     "kind": "text"
+     "kind": "text",
+     "options": [
+      "Trip Report",
+      "Harlington Report",
+      "Incubator Report"
+     ]
     }
    ],
    "sections": []
@@ -1211,7 +1611,10 @@
     {
      "name": "PleaseConfirmYouHaveReadAndUnderstoodTheKnowledgeBaseArticle",
      "label": "Please confirm you have read and understood the knowledge base article?",
-     "kind": "list"
+     "kind": "list",
+     "options": [
+      "I confirm"
+     ]
     },
     {
      "name": "ListAllRoleAndPreferredPositionTypesThatYouWouldLikeUpdatedHere",
@@ -1221,7 +1624,21 @@
     {
      "name": "AsAReminderHereAreThePositionTypesAvailableToChooseFrom",
      "label": "As a reminder, here are the position types available to choose from",
-     "kind": "text"
+     "kind": "text",
+     "options": [
+      "CSP Chair / President",
+      "CSP Treasurer",
+      "CSP Secretary",
+      "CSP Vice Chair / President",
+      "Communications / Publications Officer",
+      "Equipment Officer",
+      "Events / Trips Officer",
+      "Fixtures Secretary",
+      "Fundraiser / External Relations Officer",
+      "Social Secretary",
+      "Sports Team Captain",
+      "Committee Member"
+     ]
     }
    ],
    "sections": []
