@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { KeyDateList } from "@/components/processes/ProcessParts";
+import { RulesYearNotice, UnionUpdateList } from "@/components/processes/UnionUpdates";
 import { ConfidenceBadge } from "@/components/ui/badges";
 import { processesByArea, upcomingKeyDates } from "@/domain/processes/registry";
 import { PROCESS_AREA_LABEL } from "@/domain/processes/types";
+import { currentUpdates, rulesAwaitingCheck } from "@/domain/union-updates";
 import { todayIso } from "@/server/env";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +18,10 @@ const UNIVERSITY = "imperial";
 
 export default function ProcessesPage() {
   const groups = processesByArea(UNIVERSITY);
-  const dates = upcomingKeyDates(UNIVERSITY, todayIso(), 6);
+  const today = todayIso();
+  const dates = upcomingKeyDates(UNIVERSITY, today, 6);
+  const updates = currentUpdates(UNIVERSITY, today);
+  const awaiting = rulesAwaitingCheck(UNIVERSITY, today);
   const total = groups.reduce((n, g) => n + g.processes.length, 0);
   return (
     <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12">
@@ -26,6 +31,18 @@ export default function ProcessesPage() {
         The {total} processes a committee runs into over a year, taken from the Union&apos;s knowledge base, the eActivities training and
         the Committee Admin Form. Society OS prepares and tracks them. A committee member always submits in the Union&apos;s own system.
       </p>
+
+      {awaiting ? <RulesYearNotice {...awaiting} /> : null}
+
+      {updates.length > 0 ? (
+        <section className="mt-10">
+          <h2 id="updates-heading" className="font-serif text-2xl font-medium">Latest from the Union</h2>
+          <p className="mt-2 max-w-prose text-sm leading-relaxed text-mute">
+            Taken from the Committee Newsletter and checked by a person before it appears here. Each one drops off once its dates have passed.
+          </p>
+          <UnionUpdateList updates={updates} headingId="updates-heading" />
+        </section>
+      ) : null}
 
       {dates.length > 0 ? (
         <section className="mt-10">

@@ -186,7 +186,23 @@ event and deleting the event keeps the request. Tracking from the event page goe
 `trackEventRequestAction`, which re-derives the suggestion on the server and takes nothing but the
 process id from the browser.
 
-## 11. Trade-offs taken
+## 11. Dated updates from the union
+
+Standing rules (lead times, thresholds, steps) live in `src/domain/processes` and `src/domain/rules`.
+What the union announces during the year lives beside them in `src/domain/union-updates`: one JSON
+file per union, one entry per announcement.
+
+- Each entry is typed (`launch`, `delay`, `deadline`, `closure`, `reminder`, `info`), names a process
+  id or none, and carries the union's own words (`quote`), a link to them and the day they were published.
+- Only entries with `status: "approved"` are read. A person approves an entry in a pull request.
+- Nothing is deleted. An entry stops applying the day after its last date (four weeks after
+  publication when it has no dates), or when a newer approved entry names it in `supersedes`.
+- A `deadline` with a window and a due date becomes a cut-off for its process. A cut-off can only move
+  a submit-by date earlier than the standing lead time, never later.
+- `RULES_CHECKED_FOR` records the academic year the standing rules were last read against. From
+  1 August the process pages say the rules have not been re-checked until that year is changed.
+
+## 12. Trade-offs taken
 
 - Demo plans are immutable server-side; anonymous edits live in `localStorage`. This avoids any public
   write path.
