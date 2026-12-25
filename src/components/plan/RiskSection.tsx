@@ -1,6 +1,8 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { Drawer } from "@/components/ui/Drawer";
 import { MAX_RISK_ITEMS, OWNER_ROLES, OWNER_ROLE_LABEL, type RiskItem } from "@/domain/event";
 import { riskBand, riskScore, type RiskBand } from "@/domain/risk-library";
 
@@ -47,30 +49,102 @@ const BLANK: RiskItem = {
 };
 
 export function RiskSection({ items, onChange }: { items: RiskItem[]; onChange: (items: RiskItem[]) => void }) {
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
   const patch = (i: number, p: Partial<RiskItem>) => onChange(items.map((r, j) => (j === i ? { ...r, ...p } : r)));
+  const i = openIndex !== null && openIndex < items.length ? openIndex : null;
+  const r = i !== null ? items[i] : null;
+  const worst = items.reduce((m, x) => Math.max(m, riskScore(x.residualLikelihood, x.residualSeverity)), 0);
 
   return (
-    <div>
+    <div className="max-w-4xl">
       <p className="max-w-prose text-mute">
-        A starting point based on what the event involves. Score each hazard 1 to 5 for likelihood and severity, before
-        and after your controls. You are responsible for the final assessment.
+        A starting point based on what the event involves. Open a hazard to change its controls and scores. You are
+        responsible for the final assessment.
       </p>
-      {items.length === 0 ? <p className="note mt-4 max-w-task">No hazards listed yet.</p> : null}
-      <ul className="mt-4 max-w-4xl divide-y divide-line border-y border-line">
-        {items.map((r, i) => (
-          <li key={i} className="py-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0 flex-1 basis-64">
-                <label htmlFor={`hazard-${i}`} className="label">Hazard</label>
-                <input id={`hazard-${i}`} className="field" maxLength={200} value={r.hazard} onChange={(e) => patch(i, { hazard: e.target.value })} />
-              </div>
-              <div className="flex items-center gap-2 pt-6">
-                <Score likelihood={r.likelihood} severity={r.severity} label="Before controls" />
+      {items.length === 0 ? (
+        <p className="note mt-4 max-w-task">No hazards listed yet.</p>
+      ) : (
+        <p className="mt-4 text-sm font-semibold text-mute">
+          <span className="num">{items.length}</span> hazard{items.length === 1 ? "" : "s"} · highest after controls:{" "}
+          <span className="num">{worst}</span> ({BAND_LABEL[riskBand(worst)]})
+        </p>
+      )}
+      <ul className="mt-1 divide-y divide-line border-b border-line" aria-label="Hazards">
+        {items.map((x, j) => (
+          <li key={j}>
+            <button type="button" className="row flex-wrap" aria-haspopup="dialog" onClick={() => setOpenIndex(j)}>
+              <span className="min-w-0 flex-1 basis-48">
+                <span className="block font-semibold">{x.hazard}</span>
+                <span className="block text-sm text-mute">{OWNER_ROLE_LABEL[x.ownerRole]} · {x.whoHarmed}</span>
+              </span>
+              <span className="flex shrink-0 items-center gap-2">
+                <Score likelihood={x.likelihood} severity={x.severity} label="Before controls" />
                 <ArrowRight aria-hidden size={16} strokeWidth={1.75} className="text-faint" />
-                <Score likelihood={r.residualLikelihood} severity={r.residualSeverity} label="After controls" />
-              </div>
+                <Score likelihood={x.residualLikelihood} severity={x.residualSeverity} label="After controls" />
+                <ChevronRight aria-hidden size={18} strokeWidth={1.75} className="no-print text-faint" />
+              </span>
+            </button>
+            <p className="hidden max-w-prose pb-4 text-sm [overflow-wrap:anywhere] print:block">
+              Controls: {x.controls || "None listed."} (Likelihood × severity: {x.likelihood} × {x.severity} before, {x.residualLikelihood} × {x.residualSeverity} after.)
+            </p>
+          </li>
+        ))}
+      </ul>
+      {items.length < MAX_RISK_ITEMS ? (
+        <button
+          type="button"
+          className="btn-secondary no-print mt-5"
+          onClick={() => {
+            onChange([...items, BLANK]);
+            setOpenIndex(items.length);
+          }}
+        >
+          <Plus aria-hidden size={18} strokeWidth={1.75} />
+          Add a hazard
+        </button>
+      ) : null}
+
+      <Drawer
+        open={r !== null}
+        onClose={() => setOpenIndex(null)}
+        title={r?.hazard || "Hazard"}
+        meta={
+          r ? (
+            <span className="flex items-center gap-2">
+              <Score likelihood={r.likelihood} severity={r.severity} label="Before controls" />
+              <ArrowRight aria-hidden size={16} strokeWidth={1.75} className="text-faint" />
+              <Score likelihood={r.residualLikelihood} severity={r.residualSeverity} label="After controls" />
+            </span>
+          ) : null
+        }
+        footer={
+          r !== null && i !== null ? (
+            <div className="flex items-center justify-between gap-3">
+              <button
+                type="button"
+                className="btn-quiet text-stop decoration-stop/40"
+                onClick={() => {
+                  setOpenIndex(null);
+                  onChange(items.filter((_, j) => j !== i));
+                }}
+              >
+                <Trash2 aria-hidden size={16} strokeWidth={1.75} />
+                Remove hazard
+              </button>
+              <button type="button" className="btn-primary min-h-10" onClick={() => setOpenIndex(null)}>
+                Done
+              </button>
             </div>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          ) : undefined
+        }
+      >
+        {r !== null && i !== null ? (
+          <div className="space-y-5">
+            <div>
+              <label htmlFor={`hazard-${i}`} className="label">Hazard</label>
+              <input id={`hazard-${i}`} className="field" maxLength={200} value={r.hazard} onChange={(e) => patch(i, { hazard: e.target.value })} />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor={`who-${i}`} className="label">Who could be harmed</label>
                 <input id={`who-${i}`} className="field" maxLength={200} value={r.whoHarmed} onChange={(e) => patch(i, { whoHarmed: e.target.value })} />
@@ -83,30 +157,28 @@ export function RiskSection({ items, onChange }: { items: RiskItem[]; onChange: 
                   ))}
                 </select>
               </div>
-              <div className="sm:col-span-2">
-                <label htmlFor={`controls-${i}`} className="label">Controls</label>
-                <textarea id={`controls-${i}`} className="field min-h-20" maxLength={800} value={r.controls} onChange={(e) => patch(i, { controls: e.target.value })} />
+            </div>
+            <fieldset className="border-t border-line pt-5">
+              <legend className="float-left mb-3 w-full font-semibold">Before controls</legend>
+              <div className="grid clear-both grid-cols-2 gap-4">
+                <ScoreSelect id={`l-${i}`} label="Likelihood" value={r.likelihood} onChange={(n) => patch(i, { likelihood: n })} />
+                <ScoreSelect id={`s-${i}`} label="Severity" value={r.severity} onChange={(n) => patch(i, { severity: n })} />
               </div>
+            </fieldset>
+            <div>
+              <label htmlFor={`controls-${i}`} className="label">Controls</label>
+              <textarea id={`controls-${i}`} className="field min-h-28" maxLength={800} value={r.controls} onChange={(e) => patch(i, { controls: e.target.value })} />
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <ScoreSelect id={`l-${i}`} label="Likelihood before" value={r.likelihood} onChange={(n) => patch(i, { likelihood: n })} />
-              <ScoreSelect id={`s-${i}`} label="Severity before" value={r.severity} onChange={(n) => patch(i, { severity: n })} />
-              <ScoreSelect id={`rl-${i}`} label="Likelihood after" value={r.residualLikelihood} onChange={(n) => patch(i, { residualLikelihood: n })} />
-              <ScoreSelect id={`rs-${i}`} label="Severity after" value={r.residualSeverity} onChange={(n) => patch(i, { residualSeverity: n })} />
-            </div>
-            <div className="no-print mt-3 text-right">
-              <button type="button" className="btn-quiet text-mute decoration-line" onClick={() => onChange(items.filter((_, j) => j !== i))}>
-                Remove<span className="sr-only"> {r.hazard}</span>
-              </button>
-            </div>
-          </li>
-        ))}
-      </ul>
-      {items.length < MAX_RISK_ITEMS ? (
-        <button type="button" className="btn-secondary no-print mt-4" onClick={() => onChange([...items, BLANK])}>
-          Add a hazard
-        </button>
-      ) : null}
+            <fieldset className="border-t border-line pt-5">
+              <legend className="float-left mb-3 w-full font-semibold">After controls</legend>
+              <div className="grid clear-both grid-cols-2 gap-4">
+                <ScoreSelect id={`rl-${i}`} label="Likelihood" value={r.residualLikelihood} onChange={(n) => patch(i, { residualLikelihood: n })} />
+                <ScoreSelect id={`rs-${i}`} label="Severity" value={r.residualSeverity} onChange={(n) => patch(i, { residualSeverity: n })} />
+              </div>
+            </fieldset>
+          </div>
+        ) : null}
+      </Drawer>
     </div>
   );
 }

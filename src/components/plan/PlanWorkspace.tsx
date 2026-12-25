@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Download, Pencil } from "lucide-react";
 import Link from "next/link";
 import { EventRequestsList } from "@/components/processes/EventRequests";
+import { Disclosure } from "@/components/ui/Disclosure";
 import { DeadlineRunway } from "@/components/ui/DeadlineRunway";
 import { ConfidenceBadge, SourceLink, StatusPill } from "@/components/ui/badges";
 import { buildAnnouncement } from "@/domain/announcement";
@@ -68,7 +69,7 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
     if (el && strip) strip.scrollLeft = el.offsetLeft - (strip.clientWidth - el.offsetWidth) / 2;
   }, [tab]);
   /** Inactive panels stay mounted so edits survive, and all of them print. */
-  const panel = (id: string) => (tab === id ? "" : "hidden print:block");
+  const panel = (id: string) => (tab === id ? "reveal" : "hidden print:block");
   const onTabKey = (e: React.KeyboardEvent) => {
     const i = SECTIONS.findIndex(([id]) => id === tab);
     const next = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 + SECTIONS.length : e.key === "Home" ? 0 : e.key === "End" ? SECTIONS.length - 1 : -1;
@@ -192,15 +193,16 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
       ) : null}
 
       {evaluation.notices.length > 0 ? (
-        <ul className="mt-4 space-y-3" aria-label="Things to know">
+        <ul className="mt-4 space-y-2" aria-label="Things to know">
           {evaluation.notices.map((n) => (
-            <li key={n.id} className={n.tone === "warning" ? "state-warn" : "note"}>
-              <p className="font-semibold text-ink">{n.title}</p>
-              <p className="mt-1 max-w-prose leading-relaxed text-ink">{n.body}</p>
-              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-                <ConfidenceBadge confidence={n.confidence} />
-                <SourceLink source={n.source} />
-              </div>
+            <li key={n.id} className={`${n.tone === "warning" ? "state-warn" : "note"} px-4 py-0.5`}>
+              <Disclosure as="p" title={<span className="text-ink">{n.title}</span>}>
+                <p className="max-w-prose leading-relaxed text-ink">{n.body}</p>
+                <div className="mb-3 mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <ConfidenceBadge confidence={n.confidence} />
+                  <SourceLink source={n.source} />
+                </div>
+              </Disclosure>
             </li>
           ))}
         </ul>
@@ -210,7 +212,7 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
         role="tablist"
         aria-label="Plan sections"
         onKeyDown={onTabKey}
-        className="tabs no-print sticky top-0 z-10 -mx-4 mt-8 bg-paper px-4 sm:-mx-6 sm:px-6"
+        className="tabs no-print sticky top-0 z-10 -mx-4 mt-8 bg-paper/80 px-4 backdrop-blur-md sm:-mx-6 sm:px-6"
       >
         {SECTIONS.map(([id, label]) => (
           <button
@@ -242,10 +244,13 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
           <DeadlinesSection content={content} evaluation={evaluation} checklist={checklist} onChecklist={setChecklist} today={today} />
         </div>
         {remote || requests.needed.length + requests.optional.length === 0 ? null : (
-          <div className="no-print mt-8">
-            <h3 className="section-title">Union requests for this event</h3>
-            <div className="mt-3"><EventRequestsList plan={requests} /></div>
-          </div>
+          <Disclosure
+            className="no-print mt-8 max-w-4xl border-y border-line"
+            title="Union requests for this event"
+            meta={<span className="num">{requests.needed.length} needed · {requests.optional.length} to check</span>}
+          >
+            <div className="mb-4 mt-1"><EventRequestsList plan={requests} /></div>
+          </Disclosure>
         )}
       </section>
 
