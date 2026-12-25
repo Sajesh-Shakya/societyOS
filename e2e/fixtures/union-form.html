@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Test union form</title></head>
+  <body>
+    <form id="f">
+      <label for="t">Activity Title* (required)</label><input id="t" />
+      <label>Activity Description <textarea></textarea></label>
+      <table>
+        <tr><td>Number of attendees:</td><td><input type="number" /></td></tr>
+        <tr><td>Start Date</td><td><input type="text" placeholder="dd/mm/yyyy" /></td></tr>
+        <tr><td>End Date</td><td><input type="date" /></td></tr>
+        <tr><td>Building</td><td><select><option value="">Choose</option><option value="1">Sherfield</option><option value="2">Union Building</option></select></td></tr>
+      </table>
+      <fieldset><legend>Booking type</legend>
+        <label><input type="radio" name="bt" value="s" />Single</label>
+        <label><input type="radio" name="bt" value="w" />Repeat weekly</label>
+      </fieldset>
+      <div id="weeks" hidden><label for="w">Repeat for</label><input id="w" /></div>
+      <fieldset><legend>What methods will you use?</legend>
+        <label><input type="checkbox" name="m" />Card payments</label>
+        <label><input type="checkbox" name="m" />Cash</label>
+        <label><input type="checkbox" name="m" />Charity Cash Bucket(s)</label>
+      </fieldset>
+      <label><input type="checkbox" id="agree" />I agree to the terms</label>
+      <label for="n1">Notes</label><input id="n1" />
+      <label for="n2">Notes</label><input id="n2" />
+      <label for="kept">Contact email</label><input id="kept" value="already@here.example" />
+      <label for="short">Short code</label><input id="short" maxlength="4" />
+      <label for="pw">Password</label><input id="pw" type="password" />
+      <label for="up">Budget file</label><input id="up" type="file" />
+      <label for="ro">Club name</label><input id="ro" readonly value="Chess" />
+      <fieldset><legend>Who is it for?</legend>
+        <label><input type="radio" name="who" value="m" checked />Members</label>
+        <label><input type="radio" name="who" value="a" />Anyone</label>
+      </fieldset>
+      <label for="term">Term</label><select id="term"><option value="">Choose</option><option value="a" selected>Autumn</option><option value="s">Spring</option></select>
+      <label for="floor">Floor</label><select id="floor"><option value="0" disabled selected>Choose a floor</option><option value="1">Ground</option><option value="2" disabled>Roof</option></select>
+      <label for="wing">Wing</label><select id="wing"><option value="">Choose a wing</option><option value="n">North</option><option value="s" disabled selected>South</option></select>
+      <fieldset><legend>What do you need?</legend>
+        <label><input type="checkbox" name="need" checked />Tables</label>
+        <label><input type="checkbox" name="need" />Chairs</label>
+      </fieldset>
+      <fieldset disabled><legend>Approved by</legend>
+        <label for="locked">Treasurer</label><input id="locked" />
+        <label><input type="radio" name="ok" value="y" />Approved</label>
+      </fieldset>
+      <button type="submit">Submit</button>
+      <a href="#left" id="link">Save and leave</a>
+    </form>
+    <script>
+      window.submitted = 0; window.clicked = 0; window.changes = 0;
+      document.getElementById("f").addEventListener("submit", (e) => { e.preventDefault(); window.submitted += 1; });
+      document.querySelector("button").addEventListener("click", () => { window.clicked += 1; });
+      document.getElementById("link").addEventListener("click", () => { window.clicked += 1; });
+      document.getElementById("t").addEventListener("input", () => { window.changes += 1; });
+      for (const r of document.querySelectorAll("[name=bt]")) r.addEventListener("change", () => { setTimeout(() => { document.getElementById("weeks").hidden = r.value !== "w"; }, 150); });
+    </script>
+  </body>
+</html>
