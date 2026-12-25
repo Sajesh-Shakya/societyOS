@@ -1,0 +1,62 @@
+name: Union newsletter
+
+# Reads new issues of the Union's Committee Newsletter from its public archive feed and opens a pull
+# request proposing dated updates. A person approves each one; the app reads only approved updates.
+# The feed holds the 10 latest mailings across every Union list, so this runs daily to miss none.
+# Needs repository secrets LLM_API_KEY and LLM_MODEL (and LLM_BASE_URL unless it is OpenAI). Without
+# them it reads nothing. To open the pull request itself, turn on "Allow GitHub Actions to create and
+# approve pull requests" in the repository's Actions settings; otherwise it opens an issue with a link.
+on:
+  schedule:
+    - cron: "41 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: union-newsletter
+  cancel-in-progress: false
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Read new issues
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_MODEL: ${{ secrets.LLM_MODEL }}
+          LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
+        run: node scripts/newsletter.mjs
+      - name: Open a pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -f newsletter-report.md ]; then
+            echo "Nothing new."
+            exit 0
+          fi
+          branch="newsletter/$(date -u +%Y-%m-%d)-${GITHUB_RUN_ID}"
+          title="Union newsletter: updates to review ($(date -u +%Y-%m-%d))"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add docs/union-newsletters.json src/domain/union-updates/imperial.json
+          git commit -m "$title"
+          git push origin "$branch"
+          if ! gh pr create --base "$GITHUB_REF_NAME" --head "$branch" --title "$title" --body-file newsletter-report.md; then
+            {
+              echo "The newsletter job pushed its proposals to the branch \`$branch\` but is not allowed to open a pull request."
+              echo "Open one here: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$GITHUB_REF_NAME...$branch?expand=1"
+              echo
+              cat newsletter-report.md
+            } > issue.md
+            gh issue create --title "$title" --body-file issue.md
+          fi
