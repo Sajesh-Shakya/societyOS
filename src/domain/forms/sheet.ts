@@ -1,4 +1,5 @@
 import { cleanAnswers, visibleFields } from "./check";
+import { wordingOnForm } from "./prefill";
 import { COMMITTEE_ADMIN_FORM_URL } from "../processes/imperial/sources";
 import type { Answers, FormDefinition, FormField } from "./types";
 
@@ -50,7 +51,7 @@ export interface HelperPack {
  */
 export function helperPack(def: FormDefinition, raw: Answers): HelperPack {
   const answers = cleanAnswers(def, raw);
-  const fields = copySheet(def, raw).flatMap((row) => (row.kind === "answer" ? [{ label: row.field.label, kind: row.field.kind, value: answers[row.field.id] }] : []));
+  const fields = copySheet(def, raw).flatMap((row) => (row.kind === "answer" ? [{ label: row.field.label, value: answers[row.field.id], ...wordingOnForm(def, row.field, answers), kind: row.field.kind }] : []));
   // The Committee Admin Form is one form for every request type: the first answer picks this one.
   const picker = def.url === COMMITTEE_ADMIN_FORM_URL ? [{ label: "WHAT DO YOU NEED SUPPORT WITH?", kind: "choice" as const, value: def.title }] : [];
   return { societyOs: 1, title: def.title, fields: [...picker, ...fields] };

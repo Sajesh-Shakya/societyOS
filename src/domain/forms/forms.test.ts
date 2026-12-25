@@ -299,4 +299,14 @@ describe("pack for the browser form helper", () => {
     ]);
     expect(JSON.stringify(pack)).not.toMatch(/Student|07700|hidden/);
   });
+
+  it("uses the Committee Admin Form's own wording for the part of the form the pack lands in", async () => {
+    const { helperPack } = await import("./sheet");
+    const { getForm } = await import("./registry");
+    const def = getForm("imperial.caf.fundraising")!;
+    const methods = (beneficiary: string) =>
+      helperPack(def, { [def.fields[0].id]: beneficiary, methods: ["Cash", "Charity Cash Bucket(s)"] }).fields.find((f) => Array.isArray(f.value))?.value;
+    expect(methods("A UK Registered Charity")).toEqual(["Cash", "Charity Cash Buckets"]);
+    expect(methods("Our Student Group and another UK Registered Charity")).toEqual(["Cash", "Charity Cash Bucket"]);
+  });
 });
