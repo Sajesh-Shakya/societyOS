@@ -90,7 +90,7 @@ export default function LandingPage() {
         note:
           r.confidence === "policy-check"
             ? "Confirm with your union"
-            : r.leadConfidence === "policy-check"
+            : r.dueDate && r.leadConfidence === "policy-check"
               ? "Date is a recommended buffer, not a published rule"
               : null,
       })),
