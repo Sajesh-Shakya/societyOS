@@ -132,8 +132,15 @@ unique key).
 ## 7. Extension seams
 
 - **Third university** — rulebook module + registry line.
-- **WhatsApp / SMS** — `server/channels/` defines `InboundMessage -> answerMemberQuestion(eventId, text)`;
-  a Linq or Twilio webhook only has to verify its signature and map its payload.
+- **WhatsApp** — `server/channels/whatsapp.ts` and `/api/webhooks/whatsapp` answer one-to-one
+  messages through Meta's official Cloud API. A member sends a plan's link and a question; the reply
+  is `answerMemberQuestion` on that stored plan, the same as the web FAQ. The raw body's
+  `X-Hub-Signature-256` is checked before anything is parsed, the payload goes through a Zod schema,
+  each message id is answered once and each sender is rate limited (both through the hashed
+  rate-limit keys, so no phone number is stored). It is off until all four `WHATSAPP_*` values are
+  set. There is no bot in group chats: Meta offers none for existing groups, and an unofficial
+  linked-device bot risks the number being banned. Another channel (SMS, Linq) needs its own
+  signature check and payload mapping, and can reuse `replyTo`.
 - **SU triage** — `societies.university_id` + `body_id` are indexed; a staff role and cross-society
   views can be added without changing the events schema.
 - **Billing** — `societies.plan` (`free` / `pro`) exists and is not enforced.
