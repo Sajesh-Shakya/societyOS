@@ -42,6 +42,7 @@ function NumberField(props: {
           value={Number.isFinite(props.value) ? props.value : ""}
           onChange={(e) => props.onChange(e.target.value === "" ? 0 : Number(e.target.value))}
           aria-describedby={hintId}
+          aria-invalid={props.missing || undefined}
           className={`field ${props.prefix ? "pl-7" : ""} ${props.missing ? "border-warn ring-2 ring-warn/25" : ""}`}
         />
       </div>
@@ -85,6 +86,7 @@ export function FactsForm({
             value={facts.eventDate ?? ""}
             onChange={(e) => set("eventDate", e.target.value || null)}
             aria-describedby={isMissing("eventDate") ? `${idPrefix}-date-hint` : undefined}
+            aria-invalid={isMissing("eventDate") || undefined}
           />
           {isMissing("eventDate") ? (
             <p id={`${idPrefix}-date-hint`} className="mt-1 text-sm font-medium text-warn">{MISSING_HINT.eventDate}</p>
@@ -133,7 +135,7 @@ export function FactsForm({
         <p className="mb-3 text-sm text-mute">These decide which forms you need, so check each one.</p>
         <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
           {FACT_FLAGS.map((flag) => (
-            <label key={flag} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-1 py-1.5 hover:bg-wash">
+            <label key={flag} className="flex min-h-11 cursor-pointer items-center gap-3 rounded px-1 py-1.5 hover:bg-wash">
               <input
                 type="checkbox"
                 className="h-5 w-5 shrink-0 accent-accent"

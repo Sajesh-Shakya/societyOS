@@ -19,29 +19,29 @@ export default function ProcessesPage() {
   const dates = upcomingKeyDates(UNIVERSITY, todayIso(), 6);
   const total = groups.reduce((n, g) => n + g.processes.length, 0);
   return (
-    <div className="page py-6 sm:py-8">
-      <div className="bento lg:grid-cols-3">
-        <div className="tile lg:col-span-2">
+    <div className="page py-8 sm:py-12">
+      <div>
+        <div>
           <p className="eyebrow">Imperial College Union</p>
-          <h1 className="page-title mt-2">Union processes</h1>
-          <p className="mt-4 max-w-prose leading-relaxed text-mute">
+          <h1 className="page-title mt-1">Union processes</h1>
+          <p className="lede">
             The {total} processes a committee runs into over a year, taken from the Union&apos;s knowledge base, the eActivities training and
             the Committee Admin Form. SocOS prepares and tracks them. A committee member always submits in the Union&apos;s own system.
           </p>
         </div>
-        <div className="tile-sky flex flex-col gap-3">
-          <Link href="/year" className="font-semibold underline decoration-ink/30 underline-offset-4 hover:decoration-ink">
+        <div className="mt-5 flex flex-col gap-x-8 gap-y-2 sm:flex-row">
+          <Link href="/year" className="link">
             The whole committee year, date by date
           </Link>
-          <Link href="/email" className="font-semibold underline decoration-ink/30 underline-offset-4 hover:decoration-ink">
+          <Link href="/email" className="link">
             Had a reply from the Union? Read what it means
           </Link>
         </div>
       </div>
 
       {dates.length > 0 ? (
-        <section className="tile mt-3 sm:mt-4">
-          <h2 id="dates-heading" className="tile-title text-2xl">Coming up</h2>
+        <section className="mt-10 max-w-4xl">
+          <h2 id="dates-heading" className="text-xl font-semibold">Coming up</h2>
           <KeyDateList dates={dates} headingId="dates-heading" />
         </section>
       ) : null}

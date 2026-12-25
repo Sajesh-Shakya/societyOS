@@ -58,9 +58,9 @@ export function MoneyHelper({ today }: { today: string }) {
   const chase = isIsoDate(sentOn) && sentOn <= today ? invoiceChase(sentOn, today) : null;
 
   return (
-    <div className="mt-8 grid gap-6 lg:grid-cols-2">
-      <section aria-labelledby="route-heading" className="card p-4 sm:p-5 lg:col-span-2">
-        <h2 id="route-heading" className="font-display text-xl font-medium">How should we pay for it?</h2>
+    <div className="mt-8 max-w-task space-y-10">
+      <section aria-labelledby="route-heading" className="section">
+        <h2 id="route-heading" className="section-title">How should we pay for it?</h2>
         <div className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2">
           <div>
             <label htmlFor="money-amount" className="label">Cost in pounds</label>
@@ -108,7 +108,7 @@ export function MoneyHelper({ today }: { today: string }) {
                   </Link>
                 </p>
               ) : null}
-              <p className="mt-3 text-sm text-mute">
+              <p className="mt-3 max-w-prose text-sm text-mute">
                 Sources:{" "}
                 {route.sources.map((s, i) => (
                   <span key={s.url}>
@@ -119,14 +119,14 @@ export function MoneyHelper({ today }: { today: string }) {
               </p>
             </div>
           ) : (
-            <p className="text-mute">{amountText.trim() ? "Enter an amount in pounds, such as 180 or 249.99." : "Enter the cost to see the route the Union expects."}</p>
+            <p className="max-w-prose text-mute">{amountText.trim() ? "Enter an amount in pounds, such as 180 or 249.99." : "Enter the cost to see the route the Union expects."}</p>
           )}
         </div>
       </section>
 
       {evidence ? (
-        <section aria-labelledby="evidence-heading" className="card p-4 sm:p-5 lg:col-span-2">
-          <h2 id="evidence-heading" className="font-display text-xl font-medium">What the claim needs</h2>
+        <section aria-labelledby="evidence-heading" className="section">
+          <h2 id="evidence-heading" className="section-title">What the claim needs</h2>
           <div className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2">
             <div>
               <label htmlFor="money-receipts" className="label">Number of receipts</label>
@@ -143,19 +143,19 @@ export function MoneyHelper({ today }: { today: string }) {
             </ul>
             {evidence.blockers.map((b) => <p key={b} className="mt-2 font-medium text-stop">{b}</p>)}
           </div>
-          <p className="mt-3 text-sm text-mute">SocOS never asks for bank details or receipts. They go into eActivities only.</p>
+          <p className="mt-3 max-w-prose text-sm text-mute">SocOS never asks for bank details or receipts. They go into eActivities only.</p>
         </section>
       ) : null}
 
-      <section aria-labelledby="payrun-heading" className="card p-4 sm:p-5">
-        <h2 id="payrun-heading" className="font-display text-xl font-medium">When will it be paid?</h2>
+      <section aria-labelledby="payrun-heading" className="section">
+        <h2 id="payrun-heading" className="section-title">When will it be paid?</h2>
         <label htmlFor="money-approved" className="label mt-3">Date the last approval comes through</label>
         <input id="money-approved" type="date" className="field max-w-[14rem]" value={approvedOn} onChange={(e) => setApprovedOn(e.target.value)} />
         <label className="mt-3 flex items-start gap-3">
           <input type="checkbox" className="mt-1 h-5 w-5" checked={afterNoon} onChange={(e) => setAfterNoon(e.target.checked)} />
           <span>After 12:00 midday that day</span>
         </label>
-        <p role="status" className="mt-3 min-h-6 leading-relaxed">
+        <p role="status" className="mt-3 min-h-6 max-w-prose leading-relaxed">
           {run ? (
             <>
               It makes the cut-off at 12:00 on <strong>{formatLongDate(run.cutoff)}</strong>, is paid on {formatLongDate(run.paid)} and should reach the account by{" "}
@@ -166,19 +166,19 @@ export function MoneyHelper({ today }: { today: string }) {
             <span className="text-mute">Choose a date.</span>
           )}
         </p>
-        <p className="mt-2 text-sm text-mute">Payments approved by Wednesday midday are paid on Thursday. Bank holidays can move a run: the Union announces those.</p>
+        <p className="mt-2 max-w-prose text-sm text-mute">Payments approved by Wednesday midday are paid on Thursday. Bank holidays can move a run: the Union announces those.</p>
       </section>
 
-      <section aria-labelledby="vat-heading" className="card p-4 sm:p-5">
-        <h2 id="vat-heading" className="font-display text-xl font-medium">What does the invoice come to?</h2>
+      <section aria-labelledby="vat-heading" className="section">
+        <h2 id="vat-heading" className="section-title">What does the invoice come to?</h2>
         <label htmlFor="money-net" className="label mt-3">Amount before VAT, in pounds</label>
         <input id="money-net" inputMode="decimal" autoComplete="off" className="field max-w-[14rem]" value={netText} onChange={(e) => setNetText(e.target.value)} />
         <label htmlFor="money-vat" className="label mt-3">VAT code</label>
         <select id="money-vat" className="field" value={vatCode} onChange={(e) => setVatCode(e.target.value as VatCode)}>
           {VAT_CODE_IDS.map((id) => <option key={id} value={id}>{VAT_CODES[id].label}</option>)}
         </select>
-        <p className="mt-1 text-sm text-mute">{VAT_CODES[vatCode].use}</p>
-        <p role="status" className="mt-3 min-h-6 leading-relaxed">
+        <p className="mt-1 max-w-prose text-sm text-mute">{VAT_CODES[vatCode].use}</p>
+        <p role="status" className="mt-3 min-h-6 max-w-prose leading-relaxed">
           {invoice ? (
             <>
               VAT {formatGbp(invoice.vat)}. The customer pays <strong>{formatGbp(invoice.total)}</strong>.
@@ -189,8 +189,8 @@ export function MoneyHelper({ today }: { today: string }) {
         </p>
       </section>
 
-      <section aria-labelledby="chase-heading" className="card p-4 sm:p-5 lg:col-span-2">
-        <h2 id="chase-heading" className="font-display text-xl font-medium">Has a customer not paid an invoice?</h2>
+      <section aria-labelledby="chase-heading" className="section">
+        <h2 id="chase-heading" className="section-title">Has a customer not paid an invoice?</h2>
         <label htmlFor="money-sent" className="label mt-3">Date the invoice was sent</label>
         <input id="money-sent" type="date" className="field max-w-[14rem]" value={sentOn} max={today} onChange={(e) => setSentOn(e.target.value)} />
         <p role="status" className="mt-3 min-h-6 max-w-prose leading-relaxed">

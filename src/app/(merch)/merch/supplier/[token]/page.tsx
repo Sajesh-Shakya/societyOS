@@ -42,7 +42,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ token
   return (
     <div className="mx-auto max-w-[820px] px-4 py-6">
       <p className="text-xs font-semibold uppercase tracking-wide text-mute">Supplier portal · {link.label} · no login needed</p>
-      <h1 className="mt-1 text-2xl font-display font-medium tracking-tight">{campaign.title}</h1>
+      <h1 className="mt-1 page-title">{campaign.title}</h1>
       <p className="mt-1 text-sm">{style?.name} · <strong>{units} pcs paid so far</strong> (minimum {campaign.moq}){campaign.po_reference ? <> · PO <strong className="font-mono">{campaign.po_reference}</strong></> : null}</p>
 
       <ol className="mt-4 flex flex-wrap gap-1.5" aria-label="Order progress">
@@ -56,7 +56,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ token
         <section className={`${card} mt-4`}>
           <h2 className="text-base font-semibold">Specification (tech pack v{loaded.version.version})</h2>
           <div className="mt-2 grid grid-cols-2 gap-2">
-            {(["front", "back"] as const).map((v) => <FlatSvg key={v} config={loaded.config} view={v} artwork={Object.fromEntries(loaded.config.decorations.flatMap((d) => (d.artworkId ? [[d.artworkId, `/api/merch/artwork/${d.artworkId}`]] : [])))} className="h-44 w-full rounded-lg border border-line sm:h-64" />)}
+            {(["front", "back"] as const).map((v) => <FlatSvg key={v} config={loaded.config} view={v} artwork={Object.fromEntries(loaded.config.decorations.flatMap((d) => (d.artworkId ? [[d.artworkId, `/api/merch/artwork/${d.artworkId}`]] : [])))} className="h-44 w-full rounded border border-line sm:h-64" />)}
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             <a className={btnPrimary} href={`/api/merch/designs/${loaded.design.slug}/techpack?v=${loaded.version.version}&download=1`}>Tech pack PDF</a>

@@ -18,12 +18,12 @@ export default function MerchHome() {
       <section className="bento lg:grid-cols-12">
         <div className="tile flex flex-col justify-between lg:col-span-7 lg:p-10">
           <div>
-            <h1 className="font-display text-[2.25rem] font-semibold leading-[1.04] tracking-tight sm:text-5xl">Society merch, designed in 3D and made in small batches.</h1>
+            <h1 className="text-[2.25rem] font-semibold leading-[1.04] tracking-tight sm:text-5xl">Society merch, designed in 3D and made in small batches.</h1>
             <p className="mt-4 max-w-xl text-lg text-mute">{BRAND.tagline} Batches start at 20 pieces. Nobody pays for stock that never sells.</p>
           </div>
           <Link href="/merch/studio" className={`${btnPrimary} mt-8 self-start px-6`}>Open the studio</Link>
         </div>
-        <Link href={`/merch/studio?style=${hero.id}`} className="tile-lilac flex flex-col lg:col-span-5" aria-label={`Start with the ${hero.name}`}>
+        <Link href={`/merch/studio?style=${hero.id}`} className="tile flex flex-col lg:col-span-5" aria-label={`Start with the ${hero.name}`}>
           <FlatSvg config={defaultDesignConfig(hero.id)} view="front" className="h-56 w-full flex-1 sm:h-72" />
           <span className="tile-title mt-3 block">{hero.name}</span>
           <span className="block text-sm">from {formatGbp(hero.priceTiers[hero.priceTiers.length - 1].retailPence)} · MOQ {hero.moq.min}</span>
@@ -32,7 +32,7 @@ export default function MerchHome() {
 
       <ol className="bento mt-3 sm:mt-4 sm:grid-cols-3">
         {steps.map(([t, d], i) => (
-          <li key={t} className={["tile-sky", "tile-peach", "tile-lime"][i]}>
+          <li key={t} className={"tile"}>
             <span className="figure block" aria-hidden>{i + 1}</span>
             <strong className="mt-3 block text-lg">{t}</strong>
             <span className="mt-1 block text-[15px] leading-relaxed">{d}</span>
@@ -40,7 +40,7 @@ export default function MerchHome() {
         ))}
       </ol>
 
-      <h2 className="tile-title mt-8 px-1 text-2xl">Pick a style</h2>
+      <h2 className="mt-10 text-xl font-semibold">Pick a style</h2>
       <ul className="bento mt-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
         {STYLES.map((s) => (
           <li key={s.id}>

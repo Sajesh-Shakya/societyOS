@@ -84,7 +84,7 @@ export function RequestForm({
         ) : null}
         <div>
           <label htmlFor="request-title" className="label">What is it for?</label>
-          <input id="request-title" name="title" className="field" required maxLength={120} defaultValue={values.title} aria-describedby="request-title-hint" autoComplete="off" />
+          <input id="request-title" name="title" className="field" required maxLength={120} defaultValue={values.title} aria-invalid={state.error ? true : undefined} aria-describedby={state.error ? "request-title-hint request-error" : "request-title-hint"} autoComplete="off" />
           <p id="request-title-hint" className="mt-1 text-sm text-mute">A short name the committee will recognise, such as &quot;Room for the spring grading&quot;.</p>
         </div>
         {cases.length > 0 ? (
@@ -131,7 +131,7 @@ export function RequestForm({
           <p id="request-notes-hint" className="mt-1 text-sm text-mute">Do not put student numbers, phone numbers or bank details here.</p>
         </div>
       </fieldset>
-      <FormMessage state={state} />
+      <FormMessage state={state} id="request-error" />
       {readOnly ? null : (
         <button type="submit" className="btn-primary" disabled={pending}>
           {pending ? "Saving…" : creating ? "Track this request" : "Save changes"}

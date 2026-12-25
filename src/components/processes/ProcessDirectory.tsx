@@ -33,15 +33,15 @@ export function ProcessDirectory({ groups }: { groups: Group[] }) {
   const count = shown.reduce((n, g) => n + g.processes.length, 0);
 
   return (
-    <div className="mt-3 sm:mt-4">
-      <div className="tile flex flex-col gap-4 lg:flex-row lg:items-center">
+    <div className="mt-10">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
         <div className="lg:w-80">
           <label htmlFor="process-search" className="sr-only">Search processes</label>
           <input
             id="process-search"
             type="search"
             className="field"
-            placeholder="Search, e.g. room booking"
+            placeholder="Search processes, e.g. room booking…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -62,35 +62,37 @@ export function ProcessDirectory({ groups }: { groups: Group[] }) {
       </div>
 
       {shown.length === 0 ? (
-        <p className="tile mt-3 break-words [overflow-wrap:anywhere] sm:mt-4">
+        <p className="note mt-6 break-words [overflow-wrap:anywhere]">
           No process matches &ldquo;{query}&rdquo;.{" "}
-          <button type="button" className="font-semibold text-accent underline underline-offset-4" onClick={() => { setQuery(""); setArea(null); }}>
+          <button type="button" className="link font-semibold" onClick={() => { setQuery(""); setArea(null); }}>
             Show all processes
           </button>
         </p>
       ) : null}
 
       {shown.map(({ area: id, label, processes }) => (
-        <section key={id} aria-labelledby={`area-${id}`} className="mt-8">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-1">
-            <h2 id={`area-${id}`} className="tile-title text-2xl">{label}</h2>
+        <section key={id} aria-labelledby={`area-${id}`} className="mt-10">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+            <h2 id={`area-${id}`} className="text-xl font-semibold">{label}</h2>
             {id === "money" ? (
-              <Link href="/money" className="text-accent underline decoration-accent/40 underline-offset-4 hover:decoration-accent">
+              <Link href="/money" className="link text-[15px]">
                 Money helper: how to pay, who approves, when it is paid
               </Link>
             ) : null}
           </div>
-          <ul className="bento mt-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-3 border-t border-line">
             {processes.map((p) => (
-              <li key={p.id} className="tile flex flex-col">
-                <Link href={`/processes/${p.id}`} className="tile-title underline decoration-ink/25 underline-offset-4 hover:decoration-ink">
+              <li key={p.id} className="grid gap-x-8 gap-y-1 border-b border-line py-4 md:grid-cols-[1fr_20rem]">
+                <div>
+                <Link href={`/processes/${p.id}`} className="font-semibold underline decoration-line underline-offset-4 hover:decoration-ink">
                   {p.title}
                 </Link>
-                <p className="mt-2 text-[15px] leading-relaxed">{p.summary}</p>
-                <p className="mt-auto pt-4 text-sm text-mute">
+                <p className="mt-1 max-w-prose text-[15px] leading-relaxed text-mute">{p.summary}</p>
+                {p.confidence === "policy-check" ? <p className="mt-2"><ConfidenceBadge confidence="policy-check" /></p> : null}
+                </div>
+                <p className="text-sm leading-relaxed text-mute">
                   <span className="font-semibold text-ink">{p.system}</span> · {p.timing}
                 </p>
-                {p.confidence === "policy-check" ? <p className="mt-2"><ConfidenceBadge confidence="policy-check" /></p> : null}
               </li>
             ))}
           </ul>
