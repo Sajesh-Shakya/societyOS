@@ -82,9 +82,6 @@ test("leaves an answer for the member rather than guessing", async ({ page }) =>
     { label: "Number of attendees", kind: "number", value: "about forty" },
     { label: "I agree to the terms", kind: "confirm", value: "No" },
     { label: "Activity", kind: "text", value: "Only part of a name" },
-    { label: "Who is it for?", kind: "choice", value: "Anyone" },
-    { label: "Term", kind: "choice", value: "Spring" },
-    { label: "What do you need?", kind: "multi", value: ["Chairs"] },
     { label: "Treasurer", kind: "text", value: "Sam" },
     { label: "Approved by", kind: "choice", value: "Approved" },
   ]);
@@ -92,9 +89,6 @@ test("leaves an answer for the member rather than guessing", async ({ page }) =>
   expect(Object.fromEntries(report.left.map((l) => [l.label, l.why]))).toEqual({
     Notes: "2 boxes on this page have this name",
     "Contact email": "the form already has a different answer here",
-    "Who is it for?": "the form already has a different answer here",
-    Term: "the form already has a different answer here",
-    "What do you need?": "the form already has a different answer here",
     Treasurer: "not on this page",
     "Approved by": "not on this page",
     "Short code": "the form allows 4 characters here",
@@ -107,11 +101,31 @@ test("leaves an answer for the member rather than guessing", async ({ page }) =>
   await expect(page.locator("#n1")).toHaveValue("");
   await expect(page.locator("#kept")).toHaveValue("already@here.example");
   await expect(page.locator("#agree")).not.toBeChecked();
+  await expect(page.locator("#locked")).toHaveValue("");
+  await expect(page.locator("[data-society-os-filled]")).toHaveCount(0);
+});
+
+test("keeps a choice already made on the form, and types nothing after it", async ({ page }) => {
+  const taken = "the form already has a different answer here";
+  for (const item of [
+    { label: "Who is it for?", kind: "choice", value: "Anyone" },
+    { label: "Term", kind: "choice", value: "Spring" },
+    { label: "What do you need?", kind: "multi", value: ["Chairs"] },
+  ]) {
+    const report = await fill(page, [
+      { label: "Floor", kind: "choice", value: "Ground" },
+      item,
+      { label: "Activity Title", kind: "text", value: "Winter social" },
+    ]);
+    expect(report.filled).toEqual(["Floor"]);
+    expect(report.left.map((l) => l.why).slice(-2)).toEqual([taken, "left because an earlier choice on the form is different"]);
+  }
+  // A greyed-out "Choose…" line is not an answer.
+  await expect(page.locator("#floor")).toHaveValue("1");
   await expect(page.locator("[name=who][value=m]")).toBeChecked();
   await expect(page.locator("#term")).toHaveValue("a");
   await expect(page.locator("[name=need]").nth(1)).not.toBeChecked();
-  await expect(page.locator("#locked")).toHaveValue("");
-  await expect(page.locator("[data-society-os-filled]")).toHaveCount(0);
+  await expect(page.locator("#t")).toHaveValue("");
 });
 
 test("refuses pasted text that is not a pack", async ({ page }) => {

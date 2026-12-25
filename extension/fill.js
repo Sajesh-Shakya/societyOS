@@ -97,6 +97,8 @@
   };
 
   const TAKEN = "the form already has a different answer here";
+  const DIVERGED = "left because an earlier choice on the form is different";
+  const PICKS = new Set(["choice", "multi", "confirm"]);
   const REFUSED = "the form would not take this answer";
   const YES = new Set(["yes", "agree", "true", "i agree", "confirm", "confirmed"]);
   const ukDate = (iso) => iso.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1");
@@ -163,6 +165,7 @@
     const filled = [];
     const left = [];
     let waiting = Array.isArray(pack?.fields) ? pack.fields.slice(0, 300) : [];
+    let diverged = false;
     // Again while it helps: an answer can open questions that were not on the page before it.
     for (let pass = 0; pass < 6 && waiting.length > 0; pass += 1) {
       const found = targets(root);
@@ -174,12 +177,17 @@
         // The nearest name wins: a box's own label before the heading of the group or row around it.
         let matches = [];
         for (let depth = 0; depth < 4 && matches.length === 0; depth += 1) matches = found.filter((t) => !used.has(t) && t.questions[depth] === wanted);
-        const why = !wanted ? "no question in the pack" : matches.length === 0 ? "not on this page" : matches.length > 1 ? `${matches.length} boxes on this page have this name` : put(matches[0], item);
+        const why = diverged ? DIVERGED : !wanted ? "no question in the pack" : matches.length === 0 ? "not on this page" : matches.length > 1 ? `${matches.length} boxes on this page have this name` : put(matches[0], item);
         if (why === "") {
           used.add(matches[0]);
           filled.push(text(item.label));
           typed += 1;
-        } else if (why === "not on this page") absent.push(item);
+          continue;
+        }
+        // A different choice on the form can open a different set of questions under the same names,
+        // so nothing after it is typed.
+        if (why === TAKEN && PICKS.has(item.kind)) diverged = true;
+        if (why === "not on this page") absent.push(item);
         else left.push({ label: text(item.label), why });
       }
       waiting = typed > 0 ? absent : [];
