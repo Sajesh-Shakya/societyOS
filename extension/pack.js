@@ -18,7 +18,8 @@
     const fields = [];
     for (const f of raw.fields) {
       const value = Array.isArray(f?.value) ? f.value : [f?.value];
-      if (!f || !short(f.label, 500) || !KINDS.has(f.kind) || value.length > 60 || !value.every((v) => short(v, 20000))) return { error: "This pack is damaged. Copy it again from Society OS." };
+      // Only a question that takes several options may carry a list.
+      if (!f || (Array.isArray(f.value) && f.kind !== "multi") || !short(f.label, 500) || !KINDS.has(f.kind) || value.length > 60 || !value.every((v) => short(v, 20000))) return { error: "This pack is damaged. Copy it again from Society OS." };
       fields.push({ label: f.label, kind: f.kind, value: Array.isArray(f.value) ? value : value[0] });
     }
     return { pack: { societyOs: 1, title: short(raw.title, 300) ? raw.title : "", fields } };
