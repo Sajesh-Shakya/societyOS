@@ -35,13 +35,16 @@ function dueLabel(due: string, today: string): { text: string; tone: string } {
   return { text: `${days} days left`, tone: "text-mute" };
 }
 
+// aria-disabled, not disabled, so focus stays on the button at either end of the list.
+const STEP_BTN = "btn-secondary min-h-10 px-3 aria-disabled:cursor-not-allowed aria-disabled:opacity-55";
+
 function why(req: Requirement): string {
   const lead = req.leadCalendar
     ? `. Needs ${req.leadCalendar.count} ${req.leadCalendar.count === 1 ? req.leadCalendar.unit.slice(0, -1) : req.leadCalendar.unit}`
     : req.leadWorkingDays
       ? `. Needs ${req.leadWorkingDays} working days`
       : "";
-  return `${req.because.join("; ")}${lead}${req.dueDate && req.leadConfidence === "policy-check" ? " (recommended buffer, not a published rule)" : ""}.`;
+  return `${req.because.join("; ")}${lead}${lead && req.leadConfidence === "policy-check" ? " (recommended buffer, not a published rule)" : ""}.`;
 }
 
 function StatusIcon({ status }: { status: ChecklistStatus }) {
@@ -187,12 +190,12 @@ export function DeadlinesSection({
         footer={
           reqs.length > 1 ? (
             <div className="flex items-center justify-between gap-3">
-              <button type="button" className="btn-secondary min-h-10 px-3" disabled={openIndex <= 0} onClick={() => setOpenId(reqs[openIndex - 1].id)}>
+              <button type="button" className={STEP_BTN} aria-disabled={openIndex <= 0} onClick={() => openIndex > 0 && setOpenId(reqs[openIndex - 1].id)}>
                 <ChevronLeft aria-hidden size={18} strokeWidth={1.75} />
                 Previous
               </button>
               <span className="num text-sm text-mute">{openIndex + 1} of {reqs.length}</span>
-              <button type="button" className="btn-secondary min-h-10 px-3" disabled={openIndex >= reqs.length - 1} onClick={() => setOpenId(reqs[openIndex + 1].id)}>
+              <button type="button" className={STEP_BTN} aria-disabled={openIndex >= reqs.length - 1} onClick={() => openIndex < reqs.length - 1 && setOpenId(reqs[openIndex + 1].id)}>
                 Next
                 <ChevronRight aria-hidden size={18} strokeWidth={1.75} />
               </button>
