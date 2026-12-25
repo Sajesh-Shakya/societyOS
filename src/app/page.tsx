@@ -72,9 +72,8 @@ export default function LandingPage() {
     ],
   };
   const examples: RuleExample[] = RULEBOOKS.map((book) => {
-    const preset = book.presets[0];
-    const text = renderPreset(preset, today);
-    const { content } = toDraftPlan(heuristicExtract(text, "describe", today), book.id, preset.bodyId, text);
+    const text = renderPreset(RULEBOOKS[0].presets[0], today);
+    const { content } = toDraftPlan(heuristicExtract(text, "describe", today), book.id, book.bodies[0].id, text);
     const result = evaluate(content.facts, { today });
     return {
       id: book.id,
@@ -88,6 +87,12 @@ export default function LandingPage() {
         title: r.title,
         system: r.system,
         due: r.dueDate ? `Submit by ${formatLongDate(r.dueDate)}` : "No fixed deadline",
+        note:
+          r.confidence === "policy-check"
+            ? "Confirm with your union"
+            : r.leadConfidence === "policy-check"
+              ? "Date is a recommended buffer, not a published rule"
+              : null,
       })),
       rules: rules[book.id] ?? [],
     };

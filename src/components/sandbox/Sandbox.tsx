@@ -327,7 +327,6 @@ export function Sandbox({ today, society, saveEvent }: Props) {
             </p>
             <textarea
               id="event-text"
-              name="event-text"
               autoComplete="off"
               className="field min-h-44 leading-relaxed"
               maxLength={MAX_INPUT_CHARS}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 
 export interface RuleExample {
   id: string;
@@ -9,7 +9,7 @@ export interface RuleExample {
   status: string;
   spend: string;
   payment: string;
-  deadlines: { id: string; title: string; system: string; due: string }[];
+  deadlines: { id: string; title: string; system: string; due: string; note: string | null }[];
   rules: string[];
 }
 
@@ -17,11 +17,19 @@ export interface RuleExample {
 export function RulePreview({ examples }: { examples: RuleExample[] }) {
   const [id, setId] = useState(examples[0].id);
   const ex = examples.find((e) => e.id === id) ?? examples[0];
+  const onKey = (ev: KeyboardEvent<HTMLButtonElement>, i: number) => {
+    const step = ev.key === "ArrowRight" ? 1 : ev.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    ev.preventDefault();
+    const next = examples[(i + step + examples.length) % examples.length];
+    setId(next.id);
+    document.getElementById(`rule-tab-${next.id}`)?.focus();
+  };
   return (
     <div data-union={ex.id} className="rounded-sheet border border-line bg-card">
       <div role="tablist" aria-label="Union" className="tabs px-5 sm:px-6">
-        {examples.map((e) => (
-          <button key={e.id} type="button" role="tab" id={`rule-tab-${e.id}`} aria-selected={e.id === id} aria-controls="rule-panel" onClick={() => setId(e.id)} className="tab">
+        {examples.map((e, i) => (
+          <button key={e.id} type="button" role="tab" id={`rule-tab-${e.id}`} aria-selected={e.id === id} aria-controls="rule-panel" tabIndex={e.id === id ? 0 : -1} onClick={() => setId(e.id)} onKeyDown={(ev) => onKey(ev, i)} className="tab">
             {e.name}
           </button>
         ))}
@@ -47,6 +55,7 @@ export function RulePreview({ examples }: { examples: RuleExample[] }) {
               <li key={d.id} className="border-b border-line py-3">
                 <p className="num text-[15px] font-medium text-accent">{d.due}</p>
                 <p className="mt-0.5 text-sm text-mute">{d.title} · {d.system}</p>
+                {d.note ? <p className="mt-1.5"><span className="pill state-warn">{d.note}</span></p> : null}
               </li>
             ))}
           </ul>

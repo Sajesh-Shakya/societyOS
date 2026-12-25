@@ -80,6 +80,7 @@
   .tabs { @apply flex gap-6 overflow-x-auto border-b border-line; scrollbar-width: none; }
   .tab { @apply -mb-px inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 border-transparent text-[15px] font-medium text-mute transition-colors hover:text-ink; }
   .tab[aria-selected="true"], .tab[aria-current="page"] { @apply border-accent font-semibold text-ink; }
+  .tab:focus-visible { outline-offset: -2px; }
 
   /* Airy tables: horizontal hairlines only. */
   .table { @apply w-full border-collapse text-left text-[15px]; }
