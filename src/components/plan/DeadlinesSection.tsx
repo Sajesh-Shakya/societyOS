@@ -41,7 +41,7 @@ function why(req: Requirement): string {
     : req.leadWorkingDays
       ? `. Needs ${req.leadWorkingDays} working days`
       : "";
-  return `${req.because.join("; ")}${lead}${req.leadConfidence === "policy-check" ? " (recommended buffer, not a published rule)" : ""}.`;
+  return `${req.because.join("; ")}${lead}${req.dueDate && req.leadConfidence === "policy-check" ? " (recommended buffer, not a published rule)" : ""}.`;
 }
 
 function StatusIcon({ status }: { status: ChecklistStatus }) {
@@ -157,7 +157,7 @@ export function DeadlinesSection({
                 </span>
                 <ChevronRight aria-hidden size={18} strokeWidth={1.75} className="no-print shrink-0 text-faint" />
               </button>
-              <div className="hidden pb-4 pl-8 print:block">
+              <div className="hidden pb-4 pl-8 [overflow-wrap:anywhere] print:block">
                 <p className="num text-sm">{req.dueDate ? `By ${formatLongDate(req.dueDate)}` : "No fixed deadline"}</p>
                 <p className="mt-1 max-w-prose">{req.action}</p>
                 <p className="mt-1 max-w-prose text-sm text-mute">Why: {why(req)}</p>

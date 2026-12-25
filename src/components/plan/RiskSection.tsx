@@ -84,7 +84,7 @@ export function RiskSection({ items, onChange }: { items: RiskItem[]; onChange: 
                 <ChevronRight aria-hidden size={18} strokeWidth={1.75} className="no-print text-faint" />
               </span>
             </button>
-            <p className="hidden max-w-prose pb-4 text-sm print:block">
+            <p className="hidden max-w-prose pb-4 text-sm [overflow-wrap:anywhere] print:block">
               Controls: {x.controls || "None listed."} (Likelihood × severity: {x.likelihood} × {x.severity} before, {x.residualLikelihood} × {x.residualSeverity} after.)
             </p>
           </li>
