@@ -94,7 +94,7 @@ const MONTH_DAY = new RegExp(`\\b(?:${WEEKDAY})?${MONTH}\\s+(\\d{1,2})(?:st|nd|r
 // "11 - 26 March", "7th and 8th of May": the first day borrows the month of the second.
 const DAY_RANGE = new RegExp(`\\b(\\d{1,2})\\s?(?:st|nd|rd|th)?\\s*(?:-|to|and|&|until)\\s*(?:the\\s+)?\\d{1,2}\\s?(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH}\\b\\.?,?(?:\\s+(\\d{4})\\b)?`, "gi");
 // "18/12/2026", "04/01/27", "7.12.2026": day first, as the Union writes them. Never read without a year.
-const NUMERIC = /(?<![\d/.])(\d{1,2})([/.])(\d{1,2})\2(\d{4}|\d{2})(?![\d/.])/g;
+const NUMERIC = /(?<![\d/.])(\d{1,2})([/.])(\d{1,2})\2(\d{4}|\d{2})(?![\d/]|\.\d)/g;
 const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
 const pad = (n) => String(n).padStart(2, "0");

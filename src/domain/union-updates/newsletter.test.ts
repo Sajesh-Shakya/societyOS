@@ -71,6 +71,7 @@ describe("dates a passage names", () => {
   it("reads numeric dates day first, and a range that shares one month", () => {
     expect(named("in January (18/12/2026 - 31/01/2027), proposals")).toEqual(["2026-12-18", "2027-01-31"]);
     expect(named("respond to submissions w/b 04/01/27")).toEqual(["2027-01-04"]);
+    expect(named("Proposals are due by 31/01/2027. Late ones wait.")).toEqual(["2027-01-31"]);
     expect(named("bookings for 11 - 26 March, or the 7th and 8th of May")).toEqual(["2027-03-11", "2027-03-26", "2027-05-07", "2027-05-08"]);
     expect(named("Term 2/3 coaches, version 1.2.3, 31/02/2027")).toEqual([]);
   });
