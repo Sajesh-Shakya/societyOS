@@ -51,3 +51,4 @@ Set `data-union={universityId}` on the root of any view that belongs to one unio
 - **Toggle chips** replace the long checkbox list for what an event involves. They are real checkboxes.
 - **Motion** is short (220 to 320ms, ease-out) and only marks a layer arriving. It is off under `prefers-reduced-motion`.
 - Depth is reserved for layers that float or move. Lists, forms and tables stay flat with hairlines.
+- **Budget lines** are rows (item, how it is charged, line total); the three fields open in the drawer. **Member FAQ** answers and "Try a member question" fold behind their titles.

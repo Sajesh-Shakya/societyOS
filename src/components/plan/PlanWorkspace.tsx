@@ -292,13 +292,12 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
           />
         </div>
         {remote ? null : (
-        <div className="no-print mt-8 max-w-prose">
-          <h3 className="section-title">Try a member question</h3>
-          <p className="mt-1 text-sm text-mute">
+        <Disclosure className="no-print mt-8 max-w-prose border-y border-line" title="Try a member question">
+          <p className="text-sm text-mute">
             Answers come only from the plan as it was shared. Anything it does not cover is passed to the committee.
           </p>
-          <div className="mt-3"><MemberFaq planId={planId} /></div>
-        </div>
+          <div className="mb-4 mt-3"><MemberFaq planId={planId} /></div>
+        </Disclosure>
         )}
       </section>
 
