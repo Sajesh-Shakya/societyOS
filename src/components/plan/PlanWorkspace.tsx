@@ -1,8 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Download, Pencil } from "lucide-react";
 import Link from "next/link";
 import { EventRequestsList } from "@/components/processes/EventRequests";
+import { Disclosure } from "@/components/ui/Disclosure";
+import { DeadlineRunway } from "@/components/ui/DeadlineRunway";
 import { ConfidenceBadge, SourceLink, StatusPill } from "@/components/ui/badges";
 import { buildAnnouncement } from "@/domain/announcement";
 import { summariseBudget } from "@/domain/budget";
@@ -45,6 +48,37 @@ interface Props {
 export function PlanWorkspace({ planId, initial, today, origin, remote, homePath = "/sandbox" }: Props) {
   const { content, checklist, setContent, setChecklist, hasLocalEdits, reset, saveState, saveError } = usePlanState(planId, initial, remote);
   const [editing, setEditing] = useState(false);
+  const [tab, setTab] = useState<(typeof SECTIONS)[number][0]>("deadlines");
+  /** A link to a section (#budget) opens that tab. */
+  useEffect(() => {
+    const fromHash = () => {
+      const id = window.location.hash.slice(1);
+      if (!SECTIONS.some(([s]) => s === id)) return;
+      setTab(id as (typeof SECTIONS)[number][0]);
+      // The panel was hidden when the browser tried to scroll to it.
+      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView());
+    };
+    fromHash();
+    window.addEventListener("hashchange", fromHash);
+    return () => window.removeEventListener("hashchange", fromHash);
+  }, []);
+  /** Keep the selected tab visible in the scrolling tab strip on narrow screens. */
+  useEffect(() => {
+    const el = document.getElementById(`tab-${tab}`);
+    const strip = el?.parentElement;
+    if (el && strip) strip.scrollLeft = el.offsetLeft - (strip.clientWidth - el.offsetWidth) / 2;
+  }, [tab]);
+  /** Inactive panels stay mounted so edits survive, and all of them print. */
+  const panel = (id: string) => (tab === id ? "reveal" : "hidden print:block");
+  const onTabKey = (e: React.KeyboardEvent) => {
+    const i = SECTIONS.findIndex(([id]) => id === tab);
+    const next = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 + SECTIONS.length : e.key === "Home" ? 0 : e.key === "End" ? SECTIONS.length - 1 : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    const id = SECTIONS[next % SECTIONS.length][0];
+    setTab(id);
+    document.getElementById(`tab-${id}`)?.focus();
+  };
   const { facts } = content;
 
   const budget = useMemo(() => summariseBudget(content.budgetItems, facts.headcount), [content.budgetItems, facts.headcount]);
@@ -63,7 +97,7 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
   if (!evaluation || !rulebook) {
     return (
       <div className="mx-auto max-w-page px-4 py-12 sm:px-6">
-        <h1 className="font-serif text-3xl font-medium">This plan could not be checked</h1>
+        <h1 className="page-title">This plan could not be checked</h1>
         <p className="mt-3 max-w-prose text-mute">Its details are incomplete. Start again to rebuild it.</p>
         <div className="mt-6 flex flex-wrap gap-3">
           {hasLocalEdits ? <button type="button" className="btn-secondary" onClick={reset}>Discard my edits</button> : null}
@@ -76,115 +110,159 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
   const outstanding = evaluation.requirements.filter((r) => isOutstanding(checklist, r.id)).length;
   const thresholdNote = `Thresholds are tested against ${formatGbp(evaluation.spendGbp)} of spend. ${evaluation.payment.label}: ${evaluation.payment.rationale}`;
 
+  const saveNote = remote
+    ? !remote.save
+      ? "You have view access. Changes you make here are not saved."
+      : saveState === "error"
+        ? saveError
+        : saveState === "saving" || saveState === "pending"
+          ? "Saving…"
+          : saveState === "saved"
+            ? "All changes saved."
+            : "Changes save automatically for the whole committee."
+    : null;
+
   return (
-    <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12">
+    <div data-union={rulebook.id} className="page py-8 sm:py-10">
       <header>
         <p className="eyebrow">
           {rulebook.name}
           {body && rulebook.bodies.length > 1 ? ` · ${body.name}` : ""} · rulebook {evaluation.rulebookVersion}
         </p>
-        <h1 className="mt-3 break-words font-serif text-3xl font-medium tracking-tight sm:text-4xl">{facts.title}</h1>
-        <p className="mt-2 text-mute">
-          {facts.eventDate ? formatLongDate(facts.eventDate) : "Date to be confirmed"}
-          {facts.location ? ` · ${facts.location}` : ""} · {facts.headcount} attending · {formatGbp(evaluation.spendGbp)} spend
-        </p>
-        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2" aria-live="polite">
-          <StatusPill status={evaluation.status} />
-          <p className="text-sm text-mute">
-            {evaluation.requirements.length === 0
-              ? "Nothing to submit."
-              : outstanding === 0
-                ? "Everything is submitted."
-                : `${outstanding} of ${evaluation.requirements.length} submissions outstanding` +
-                  (evaluation.nextDueDate ? `, next due ${formatLongDate(evaluation.nextDueDate)}.` : ".")}
-          </p>
+        <div className="mt-1 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0">
+            <h1 className="page-title break-words">{facts.title}</h1>
+            <p className="mt-1.5 text-mute">
+              <span className="num">{facts.eventDate ? formatLongDate(facts.eventDate) : "Date to be confirmed"}</span>
+              {facts.location ? ` · ${facts.location}` : ""} · <span className="num">{facts.headcount}</span> attending
+            </p>
+          </div>
+          <div className="no-print flex flex-wrap items-center gap-2">
+            {hasLocalEdits ? <button type="button" className="btn-quiet" onClick={reset}>Discard my edits</button> : null}
+            <button type="button" className="btn-secondary" aria-expanded={editing} aria-controls="plan-facts" onClick={() => setEditing((e) => !e)}>
+              <Pencil aria-hidden size={16} strokeWidth={1.75} />
+              {editing ? "Done editing" : "Edit event details"}
+            </button>
+          </div>
         </div>
-        <div className="no-print mt-5 flex flex-wrap gap-3">
-          <button type="button" className="btn-secondary" aria-expanded={editing} aria-controls="plan-facts" onClick={() => setEditing((e) => !e)}>
-            {editing ? "Done editing" : "Edit event details"}
-          </button>
-          {hasLocalEdits ? (
-            <button type="button" className="btn-quiet" onClick={reset}>Discard my edits</button>
-          ) : null}
-        </div>
-        {remote ? (
-          <p className="no-print mt-3 text-sm text-mute" role="status">
-            {!remote.save
-              ? "You have view access. Changes you make here are not saved."
-              : saveState === "error"
-                ? saveError
-                : saveState === "saving" || saveState === "pending"
-                  ? "Saving…"
-                  : saveState === "saved"
-                    ? "All changes saved."
-                    : "Changes save automatically for the whole committee."}
-          </p>
-        ) : null}
+        {saveNote ? <p className="no-print mt-2 text-sm text-mute" role="status">{saveNote}</p> : null}
         {hasLocalEdits ? (
-          <p className="no-print mt-3 text-sm text-mute">
+          <p className="no-print mt-2 text-sm text-mute">
             Your edits and checklist are saved in this browser only. The shared link shows the original plan.
           </p>
         ) : null}
+
+        <div className="mt-6 grid gap-x-8 gap-y-5 rounded-sheet border border-line bg-card p-5 lg:grid-cols-[1fr_auto] lg:items-center">
+        <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-[auto_1fr_1fr] lg:items-center" aria-live="polite">
+          <div>
+            <dt className="eyebrow">Status</dt>
+            <dd className="mt-1.5"><StatusPill status={evaluation.status} /></dd>
+          </div>
+          <div>
+            <dt className="eyebrow">Next blocking deadline</dt>
+            <dd className="figure mt-1">
+              {evaluation.nextDueDate && outstanding > 0 ? formatLongDate(evaluation.nextDueDate) : outstanding === 0 ? "All clear" : "No fixed date"}
+            </dd>
+            <dd className="mt-0.5 text-sm text-mute">
+              {evaluation.requirements.length === 0
+                ? "Nothing to submit."
+                : outstanding === 0
+                  ? "Everything is submitted."
+                  : `${outstanding} of ${evaluation.requirements.length} submissions outstanding`}
+            </dd>
+          </div>
+          <div>
+            <dt className="eyebrow">Spend tested against the rules</dt>
+            <dd className="figure mt-1">{formatGbp(evaluation.spendGbp)}</dd>
+            <dd className="mt-0.5 text-sm text-mute">Pay by: {evaluation.payment.label}</dd>
+          </div>
+        </dl>
+          <div className="no-print">
+            <button type="button" className="btn-primary w-full lg:w-auto" onClick={() => setTab("exports")}>
+              <Download aria-hidden size={18} strokeWidth={1.75} />
+              Export
+            </button>
+          </div>
+        </div>
       </header>
 
       {editing ? (
-        <section id="plan-facts" aria-label="Event details" className="card no-print mt-6 p-4 sm:p-6">
+        <section id="plan-facts" aria-label="Event details" className="sheet no-print mt-4">
           <FactsForm facts={facts} idPrefix="plan-facts" onChange={(next) => setContent(applyFacts(content, next))} />
         </section>
       ) : null}
 
       {evaluation.notices.length > 0 ? (
-        <ul className="mt-6 space-y-3" aria-label="Things to know">
+        <ul className="mt-4 space-y-2" aria-label="Things to know">
           {evaluation.notices.map((n) => (
-            <li
-              key={n.id}
-              className={`rounded-[4px] border p-4 ${n.tone === "warning" ? "border-warn/40 bg-warn-soft" : "border-line bg-wash"}`}
-            >
-              <p className="font-semibold">{n.title}</p>
-              <p className="mt-1 leading-relaxed">{n.body}</p>
-              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-                <ConfidenceBadge confidence={n.confidence} />
-                <SourceLink source={n.source} />
-              </div>
+            <li key={n.id} className={`${n.tone === "warning" ? "state-warn" : "note"} px-4 py-0.5`}>
+              <Disclosure as="p" title={<span className="text-ink">{n.title}</span>}>
+                <p className="max-w-prose leading-relaxed text-ink">{n.body}</p>
+                <div className="mb-3 mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <ConfidenceBadge confidence={n.confidence} />
+                  <SourceLink source={n.source} />
+                </div>
+              </Disclosure>
             </li>
           ))}
         </ul>
       ) : null}
 
-      <nav aria-label="Plan sections" className="no-print sticky top-0 z-10 -mx-4 mt-8 overflow-x-auto border-y border-line bg-paper px-4 sm:-mx-6 sm:px-6">
-        <ul className="flex gap-1 whitespace-nowrap">
-          {SECTIONS.map(([id, label]) => (
-            <li key={id}>
-              <a href={`#${id}`} className="inline-flex min-h-11 items-center rounded-[3px] px-2.5 text-sm font-medium text-ink hover:underline">
-                {label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <div
+        role="tablist"
+        aria-label="Plan sections"
+        onKeyDown={onTabKey}
+        className="tabs no-print sticky top-0 z-10 -mx-4 mt-8 bg-paper/80 px-4 backdrop-blur-md sm:-mx-6 sm:px-6"
+      >
+        {SECTIONS.map(([id, label]) => (
+          <button
+            key={id}
+            id={`tab-${id}`}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            aria-controls={id}
+            tabIndex={tab === id ? 0 : -1}
+            onClick={() => setTab(id)}
+            className="tab"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
-      <section id="deadlines" aria-labelledby="deadlines-h" className="scroll-mt-16 pt-10">
-        <h2 id="deadlines-h" className="font-serif text-2xl font-medium">Deadlines and submissions</h2>
-        <div className="mt-4">
+      <section id="deadlines" role="tabpanel" aria-labelledby="deadlines-h" className={`pt-6 ${panel("deadlines")}`}>
+        <h2 id="deadlines-h" className="text-xl font-semibold">Deadlines and submissions</h2>
+        <div className="mt-4 max-w-task">
+          <DeadlineRunway
+            today={today}
+            eventDate={facts.eventDate}
+            marks={evaluation.requirements.map((r) => ({ id: r.id, title: r.title, dueDate: r.dueDate, done: !isOutstanding(checklist, r.id) }))}
+          />
+        </div>
+        <div className="mt-6">
           <DeadlinesSection content={content} evaluation={evaluation} checklist={checklist} onChecklist={setChecklist} today={today} />
         </div>
         {remote || requests.needed.length + requests.optional.length === 0 ? null : (
-          <div className="no-print mt-8">
-            <h3 className="font-serif text-xl font-medium">Union requests for this event</h3>
-            <div className="mt-3"><EventRequestsList plan={requests} /></div>
-          </div>
+          <Disclosure
+            className="no-print mt-8 max-w-4xl border-y border-line"
+            title="Union requests for this event"
+            meta={<span className="num">{requests.needed.length} needed · {requests.optional.length} to check</span>}
+          >
+            <div className="mb-4 mt-1"><EventRequestsList plan={requests} /></div>
+          </Disclosure>
         )}
       </section>
 
-      <section id="risk" aria-labelledby="risk-h" className="scroll-mt-16 pt-12">
-        <h2 id="risk-h" className="font-serif text-2xl font-medium">Risk assessment</h2>
+      <section id="risk" role="tabpanel" aria-labelledby="risk-h" className={`pt-6 ${panel("risk")}`}>
+        <h2 id="risk-h" className="text-xl font-semibold">Risk assessment</h2>
         <div className="mt-4">
           <RiskSection items={content.riskItems} onChange={(riskItems) => update({ ...content, riskItems })} />
         </div>
       </section>
 
-      <section id="budget" aria-labelledby="budget-h" className="scroll-mt-16 pt-12">
-        <h2 id="budget-h" className="font-serif text-2xl font-medium">Budget</h2>
+      <section id="budget" role="tabpanel" aria-labelledby="budget-h" className={`pt-6 ${panel("budget")}`}>
+        <h2 id="budget-h" className="text-xl font-semibold">Budget</h2>
         <div className="mt-4">
           <BudgetSection
             items={content.budgetItems}
@@ -202,8 +280,8 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
         </div>
       </section>
 
-      <section id="share" aria-labelledby="share-h" className="scroll-mt-16 pt-12">
-        <h2 id="share-h" className="font-serif text-2xl font-medium">Announcement and member FAQ</h2>
+      <section id="share" role="tabpanel" aria-labelledby="share-h" className={`pt-6 ${panel("share")}`}>
+        <h2 id="share-h" className="text-xl font-semibold">Announcement and member FAQ</h2>
         <div className="mt-4">
           <ShareSection
             announcement={buildAnnouncement(content, faqUrl ?? undefined)}
@@ -214,25 +292,24 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
           />
         </div>
         {remote ? null : (
-        <div className="no-print mt-8 max-w-prose">
-          <h3 className="font-serif text-xl font-medium">Try a member question</h3>
-          <p className="mt-1 text-sm text-mute">
+        <Disclosure className="no-print mt-8 max-w-prose border-y border-line" title="Try a member question">
+          <p className="text-sm text-mute">
             Answers come only from the plan as it was shared. Anything it does not cover is passed to the committee.
           </p>
-          <div className="mt-3"><MemberFaq planId={planId} /></div>
-        </div>
+          <div className="mb-4 mt-3"><MemberFaq planId={planId} /></div>
+        </Disclosure>
         )}
       </section>
 
-      <section id="exports" aria-labelledby="exports-h" className="no-print scroll-mt-16 pt-12">
-        <h2 id="exports-h" className="font-serif text-2xl font-medium">Exports</h2>
+      <section id="exports" role="tabpanel" aria-labelledby="exports-h" className={`no-print pt-6 ${panel("exports")}`}>
+        <h2 id="exports-h" className="text-xl font-semibold">Exports</h2>
         <div className="mt-4">
           <ExportsSection planId={planId} content={content} evaluation={evaluation} checklist={checklist} />
         </div>
       </section>
 
-      <p className="mt-12 max-w-prose border-t border-line pt-5 text-sm text-mute">
-        Society OS prepares your submissions; it does not file them. Your union decides, and its own systems remain the
+      <p className="mt-10 max-w-prose border-t border-line pt-5 text-sm text-mute">
+        SocOS prepares your submissions; it does not file them. Your union decides, and its own systems remain the
         record. Rules labelled &ldquo;Confirm with your union&rdquo; are our best reading, not published policy.
       </p>
     </div>

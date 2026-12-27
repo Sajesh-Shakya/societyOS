@@ -13,7 +13,7 @@ export const PROCESS_AREA_LABEL: Record<ProcessArea, string> = {
 export type ProcessLead = { workingDays: number } | { calendar: CalendarLead };
 
 /**
- * One union process a committee has to follow. Society OS prepares and tracks it; a committee member
+ * One union process a committee has to follow. SocOS prepares and tracks it; a committee member
  * always submits it themselves in the union's own system.
  */
 export interface ProcessCutoff {

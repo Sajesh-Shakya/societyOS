@@ -25,7 +25,8 @@ test("an Imperial plan lists the union requests it needs and links each to its g
   await page.goto("/sandbox");
   await buildPlan(page, /Needs approvals/);
 
-  await expect(page.getByRole("heading", { name: "Union requests for this event" })).toBeVisible();
+  // The list stays folded until asked for, so the deadlines keep the page.
+  await page.getByRole("button", { name: /Union requests for this event/ }).click();
   const needed = page.getByRole("list", { name: "This event needs" });
   const proposal = needed.getByRole("link", { name: "Activity proposal and risk assessment" });
   await expect(proposal).toHaveAttribute("href", "/processes/imperial.activity-proposal");
@@ -37,7 +38,7 @@ test("an Imperial plan lists the union requests it needs and links each to its g
   await expect(optional.getByText("Travelling by Union minibus?")).toBeVisible();
   // A public plan cannot track anything: that needs a society.
   await expect(page.getByRole("button", { name: /^Track / })).toHaveCount(0);
-  await expect(page.getByText("Society OS does not submit any of these.")).toBeVisible();
+  await expect(page.getByText("SocOS does not submit any of these.")).toBeVisible();
   await expectAccessible(page);
   await expectNoSidewaysScroll(page);
   await page.screenshot({ path: `e2e/.screenshots/${test.info().project.name}-plan-requests.png`, fullPage: true });
@@ -51,5 +52,5 @@ test("an Exeter plan shows no Imperial requests", async ({ page }) => {
   await page.getByRole("radio", { name: /Exeter/ }).check();
   await buildPlan(page, /Needs approvals/);
   await expect(page.getByRole("heading", { name: "Deadlines and submissions" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Union requests for this event" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Union requests for this event/ })).toHaveCount(0);
 });

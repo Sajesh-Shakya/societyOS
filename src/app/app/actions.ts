@@ -151,9 +151,9 @@ export async function inviteAction(societyId: string, _prev: FormState, form: Fo
     await sendEmail({
       to: parsed.data.email,
       kind: "invite",
-      subject: `Join ${society.name} on Society OS`,
+      subject: `Join ${society.name} on SocOS`,
       text: [
-        `${session.user.email} invited you to ${society.name} on Society OS as ${parsed.data.role}.`,
+        `${session.user.email} invited you to ${society.name} on SocOS as ${parsed.data.role}.`,
         "",
         `Accept the invite: ${siteUrl()}/invite/${token}`,
         "",

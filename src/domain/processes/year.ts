@@ -57,7 +57,7 @@ export interface YearPlan {
   items: YearItem[];
   /** Yearly jobs the Union sets no single date for. */
   anyTime: Array<{ process: ProcessDefinition; why: string; requestId: string | null; done: boolean }>;
-  /** True when the Union's dates for this committee year are not in Society OS yet. */
+  /** True when the Union's dates for this committee year are not in SocOS yet. */
   datesMissing: boolean;
   /** Requests with no needed-by date for a process with several deadlines this year: the committee has to say which. */
   needDeadline: Array<{ requestId: string; process: ProcessDefinition }>;
