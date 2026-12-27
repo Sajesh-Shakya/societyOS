@@ -53,6 +53,7 @@ CI runs both on every pull request.
    | `CRON_SECRET` | Authorises the daily reminder job. Vercel Cron sends it automatically. |
    | `RESEND_API_KEY`, `EMAIL_FROM` | Invite and reminder email. Without them messages are queued in `email_outbox` and not sent. |
    | `LLM_*` | Optional. Without a model (or with `MOCK_AI=1`) extraction uses the built-in parser. |
+   | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET` | Optional. One-to-one WhatsApp answers about a plan. In Meta for Developers set the webhook to `https://<your-domain>/api/webhooks/whatsapp` with the same verify token and subscribe to `messages`. |
 
 5. **Resend.** Verify the sending domain (SPF and DKIM) and use an address on it for `EMAIL_FROM`.
 6. **Cron.** [`vercel.json`](./vercel.json) schedules `/api/cron/reminders` daily at 07:00 UTC. Check
