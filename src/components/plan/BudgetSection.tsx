@@ -32,6 +32,11 @@ function Lines({
   const title = kind === "expense" ? "Costs" : "Income";
   const i = openIndex;
   const open = i !== null && items[i]?.kind === kind ? items[i] : null;
+  // An unnamed line fails the saved-plan schema and would hold back every later save.
+  const close = () => {
+    if (i !== null && open && !open.label.trim()) patch(i, { label: BLANK(kind).label });
+    setOpenIndex(null);
+  };
 
   return (
     <section aria-labelledby={`budget-${kind}`}>
@@ -72,7 +77,7 @@ function Lines({
 
       <Drawer
         open={open !== null}
-        onClose={() => setOpenIndex(null)}
+        onClose={close}
         title={open?.label || (kind === "expense" ? "Cost" : "Income")}
         meta={open ? <span className="num">Line total {formatGbp(lineTotal(open, headcount))}</span> : null}
         footer={
@@ -88,7 +93,7 @@ function Lines({
               <Trash2 aria-hidden size={16} strokeWidth={1.75} />
               Remove<span className="sr-only"> {open?.label}</span>
             </button>
-            <button type="button" className="btn-primary min-h-10" onClick={() => setOpenIndex(null)}>Done</button>
+            <button type="button" className="btn-primary min-h-10" onClick={close}>Done</button>
           </div>
         }
       >

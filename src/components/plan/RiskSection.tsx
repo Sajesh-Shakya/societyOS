@@ -53,6 +53,11 @@ export function RiskSection({ items, onChange }: { items: RiskItem[]; onChange: 
   const patch = (i: number, p: Partial<RiskItem>) => onChange(items.map((r, j) => (j === i ? { ...r, ...p } : r)));
   const i = openIndex !== null && openIndex < items.length ? openIndex : null;
   const r = i !== null ? items[i] : null;
+  // An unnamed hazard fails the saved-plan schema and would hold back every later save.
+  const close = () => {
+    if (i !== null && r && !r.hazard.trim()) patch(i, { hazard: BLANK.hazard });
+    setOpenIndex(null);
+  };
   const worst = items.reduce((m, x) => Math.max(m, riskScore(x.residualLikelihood, x.residualSeverity)), 0);
 
   return (
@@ -106,7 +111,7 @@ export function RiskSection({ items, onChange }: { items: RiskItem[]; onChange: 
 
       <Drawer
         open={r !== null}
-        onClose={() => setOpenIndex(null)}
+        onClose={close}
         title={r?.hazard || "Hazard"}
         meta={
           r ? (
@@ -131,7 +136,7 @@ export function RiskSection({ items, onChange }: { items: RiskItem[]; onChange: 
                 <Trash2 aria-hidden size={16} strokeWidth={1.75} />
                 Remove hazard
               </button>
-              <button type="button" className="btn-primary min-h-10" onClick={() => setOpenIndex(null)}>
+              <button type="button" className="btn-primary min-h-10" onClick={close}>
                 Done
               </button>
             </div>
