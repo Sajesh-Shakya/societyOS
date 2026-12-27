@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { FaqItem } from "@/domain/event";
+import { Disclosure } from "@/components/ui/Disclosure";
 import { CopyButton } from "./CopyButton";
 
 export function ShareSection({
@@ -34,14 +35,15 @@ export function ShareSection({
             ? "Members can read these and ask questions on a page you share. Anything not covered here gets “the committee hasn’t confirmed that yet”, never a guess."
             : "Answers written from the details you confirmed. Paste them into your group chat or pin them."}
         </p>
-        <dl className="mt-3 divide-y divide-line border-y border-line">
+        <ul className="mt-3 divide-y divide-line border-y border-line" aria-label="Member questions">
           {faqItems.map((f) => (
-            <div key={f.question} className="py-3">
-              <dt className="font-semibold">{f.question}</dt>
-              <dd className="mt-0.5 text-mute">{f.answer}</dd>
-            </div>
+            <li key={f.question}>
+              <Disclosure as="p" title={f.question}>
+                <p className="mb-3 max-w-prose text-mute">{f.answer}</p>
+              </Disclosure>
+            </li>
           ))}
-        </dl>
+        </ul>
         <div className="no-print mt-3 flex flex-wrap items-center gap-3">
           {faqUrl ? (
             <>

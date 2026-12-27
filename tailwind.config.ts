@@ -28,7 +28,12 @@ const config: Config = {
         stop: { DEFAULT: "#991B1B", soft: "#FEF2F2", line: "#FECACA" },
       },
       borderRadius: { DEFAULT: "8px", sheet: "10px" },
-      boxShadow: { xs: "0 1px 2px 0 rgb(17 24 39 / 0.06)" },
+      boxShadow: {
+        xs: "0 1px 2px 0 rgb(17 24 39 / 0.06)",
+        // Raised layers only: the next-action card and panels that slide over the page.
+        lift: "0 1px 2px rgb(17 24 39 / 0.05), 0 8px 24px -6px rgb(17 24 39 / 0.10)",
+        float: "0 12px 48px -8px rgb(17 24 39 / 0.28)",
+      },
       maxWidth: { page: "72rem", task: "46rem", prose: "34rem" },
       letterSpacing: { heading: "-0.02em" },
     },

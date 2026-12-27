@@ -25,7 +25,8 @@ test("an Imperial plan lists the union requests it needs and links each to its g
   await page.goto("/sandbox");
   await buildPlan(page, /Needs approvals/);
 
-  await expect(page.getByRole("heading", { name: "Union requests for this event" })).toBeVisible();
+  // The list stays folded until asked for, so the deadlines keep the page.
+  await page.getByRole("button", { name: /Union requests for this event/ }).click();
   const needed = page.getByRole("list", { name: "This event needs" });
   const proposal = needed.getByRole("link", { name: "Activity proposal and risk assessment" });
   await expect(proposal).toHaveAttribute("href", "/processes/imperial.activity-proposal");
@@ -51,5 +52,5 @@ test("an Exeter plan shows no Imperial requests", async ({ page }) => {
   await page.getByRole("radio", { name: /Exeter/ }).check();
   await buildPlan(page, /Needs approvals/);
   await expect(page.getByRole("heading", { name: "Deadlines and submissions" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Union requests for this event" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Union requests for this event/ })).toHaveCount(0);
 });

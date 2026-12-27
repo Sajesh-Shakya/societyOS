@@ -1,5 +1,6 @@
 "use client";
 
+import { Check, Plus } from "lucide-react";
 import { setFlag } from "@/domain/plan-edit";
 import { FACT_FLAGS, FACT_FLAG_LABEL, type EventFacts } from "@/domain/event";
 import type { CriticalField } from "@/domain/extraction";
@@ -132,17 +133,23 @@ export function FactsForm({
 
       <fieldset>
         <legend className="label">What does the event involve?</legend>
-        <p className="mb-3 text-sm text-mute">These decide which forms you need, so check each one.</p>
-        <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+        <p className="mb-3 text-sm text-mute">These decide which forms you need. Select every one that applies.</p>
+        <div className="flex flex-wrap gap-2">
           {FACT_FLAGS.map((flag) => (
-            <label key={flag} className="flex min-h-11 cursor-pointer items-center gap-3 rounded px-1 py-1.5 hover:bg-wash">
+            <label
+              key={flag}
+              className={`relative inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded border px-3 text-[15px] transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${
+                facts[flag] ? "border-accent bg-accent-soft font-semibold text-ink" : "border-[#9CA3AF] bg-card text-mute hover:border-faint hover:text-ink"
+              }`}
+            >
               <input
                 type="checkbox"
-                className="h-5 w-5 shrink-0 accent-accent"
+                className="absolute inset-0 cursor-pointer opacity-0"
                 checked={facts[flag]}
                 onChange={(e) => onChange(setFlag(facts, flag, e.target.checked))}
               />
-              <span className="text-[15px]">{FACT_FLAG_LABEL[flag]}</span>
+              {facts[flag] ? <Check aria-hidden size={16} strokeWidth={2} className="text-accent" /> : <Plus aria-hidden size={16} strokeWidth={1.75} className="text-faint" />}
+              {FACT_FLAG_LABEL[flag]}
             </label>
           ))}
         </div>
