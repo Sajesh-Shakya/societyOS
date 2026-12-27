@@ -1,0 +1,96 @@
+name: Union newsletter
+
+# Reads new issues of the Union's Committee Newsletter from its public archive feed and opens a pull
+# request proposing dated updates. A person approves each one; the app reads only approved updates.
+# The feed holds the 10 latest mailings across every Union list, so this runs daily to miss none.
+# Needs repository secrets LLM_API_KEY and LLM_MODEL (and LLM_BASE_URL unless it is OpenAI). Without
+# them it reads nothing. To open the pull request itself, turn on "Allow GitHub Actions to create and
+# approve pull requests" in the repository's Actions settings; otherwise it opens an issue with a link.
+on:
+  schedule:
+    - cron: "41 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: union-newsletter
+  cancel-in-progress: false
+
+jobs:
+  read:
+    # Only ever from the default branch, so a manual run elsewhere cannot add its commits to the review.
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      REVIEW_BRANCH: newsletter/review
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # One review branch holds everything not yet merged: the issues already read and what they
+      # proposed. A run before the last review is merged carries on from it, so nothing is proposed
+      # twice and no issue is missed while a review waits.
+      # A review that was merged or closed is finished: its branch is left behind and replaced.
+      - name: Carry on from the open review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # The branch as it stands now. The push later refuses to replace anything newer than this.
+          tip=$(git ls-remote origin "refs/heads/$REVIEW_BRANCH" | cut -f1)
+          echo "REVIEW_TIP=$tip" >> "$GITHUB_ENV"
+          # Finished means the branch still ends where a merged or closed pull request ended.
+          done_at=$(gh pr list --state all --head "$REVIEW_BRANCH" --json number,state,headRefOid,isCrossRepository --jq 'map(select(.isCrossRepository | not)) | sort_by(.number) | last | select(.state != "OPEN") | .headRefOid // empty')
+          if [ -n "$tip" ] && [ "$tip" != "$done_at" ]; then
+            git fetch origin "$REVIEW_BRANCH"
+            git checkout -B "$REVIEW_BRANCH" FETCH_HEAD
+            if ! git merge --no-edit "origin/$GITHUB_REF_NAME"; then
+              git merge --abort
+              echo "::error::The branch $REVIEW_BRANCH conflicts with $GITHUB_REF_NAME. Merge or delete it, then run this again."
+              exit 1
+            fi
+          else
+            git checkout -b "$REVIEW_BRANCH"
+          fi
+      - name: Read new issues
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_MODEL: ${{ secrets.LLM_MODEL }}
+          LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
+        run: node scripts/newsletter.mjs
+      - name: Open a pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -f newsletter-report.md ]; then
+            echo "Nothing new."
+            exit 0
+          fi
+          title="Union newsletter: updates to review"
+          git add docs/union-newsletters.json src/domain/union-updates/imperial.json
+          git commit -m "Union newsletter: updates read on $(date -u +%Y-%m-%d)"
+          # A commit someone added to the review since this run started is never overwritten: the push
+          # fails, the issues stay unread, and the next run picks both up.
+          git push --force-with-lease="$REVIEW_BRANCH:$REVIEW_TIP" origin "$REVIEW_BRANCH"
+          # Only a pull request from this repository's own branch counts, never one from a fork.
+          open=$(gh pr list --state open --head "$REVIEW_BRANCH" --json number,isCrossRepository --jq 'map(select(.isCrossRepository | not))[0].number // empty')
+          if [ -n "$open" ]; then
+            gh pr comment "$open" --body-file newsletter-report.md
+          elif ! gh pr create --base "$GITHUB_REF_NAME" --head "$REVIEW_BRANCH" --title "$title" --body-file newsletter-report.md; then
+            {
+              echo "The newsletter job pushed its proposals to the branch \`$REVIEW_BRANCH\` but is not allowed to open a pull request."
+              echo "Open one here: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$GITHUB_REF_NAME...$REVIEW_BRANCH?expand=1"
+              echo
+              cat newsletter-report.md
+            } > issue.md
+            gh issue create --title "$title ($(date -u +%Y-%m-%d))" --body-file issue.md
+          fi
