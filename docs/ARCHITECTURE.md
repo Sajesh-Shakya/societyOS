@@ -181,6 +181,19 @@ check reports the form changed and when the Union publishes each year's form. Th
 lookup the link cannot set, and answers too long for a link are listed to copy by hand. The member
 still reviews and presses Submit: nothing is sent by Society OS.
 
+**Form helper.** eActivities and SUMS sit behind the College sign-in and offer no usable API, so
+`extension/` is a browser add-on (Manifest V3, no build step) that types a pack into the form open in
+the member's own signed-in tab. `helperPack(def, answers)` is the pack: the form's wording with the
+stored answers, copied from the pack page as JSON. The add-on has no standing access to any site
+(`activeTab` and `scripting` only), and Society OS never holds a College password, sign-in code or
+session. `extension/fill.js` matches a question to a box by the words printed beside it (label,
+group legend, table row, definition list) and types only when exactly one box matches. It never
+presses a button, follows a link, submits, types a password, attaches a file or overwrites a
+different value, and it reports what it left and why. A pasted pack is untrusted: `extension/pack.js`
+accepts only the exact pack shape. `e2e/form-helper.spec.ts` runs it against a page in this
+repository. It is checked against the live Committee Admin Form; eActivities and SUMS pages are not
+yet checked.
+
 The same `PackBuilder` component runs on the public `/forms/[id]` pages, where nothing leaves the
 browser, and in the workspace, where a server action saves the cleaned answers. Neither submits.
 

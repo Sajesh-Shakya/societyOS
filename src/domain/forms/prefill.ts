@@ -112,6 +112,21 @@ function put(entry: Record<string, unknown>, path: readonly string[], value: unk
   at[path[path.length - 1]] = value;
 }
 
+/**
+ * A question and its answer as the Committee Admin Form words them where this pack lands: the form
+ * repeats questions across its parts with small changes of wording and spelling. Undefined for any
+ * other form, or a question the form does not ask there.
+ */
+export function wordingOnForm(def: FormDefinition, field: FormField, answers: Answers): { label: string; value: string | string[] } | undefined {
+  const answer = answers[field.id];
+  if (def.url !== COMMITTEE_ADMIN_FORM_URL || !SECTION[def.id] || answer === undefined) return undefined;
+  const found = locate(def, field, answers);
+  if (!found) return undefined;
+  const spelt = (a: string) => optionOn(found.field, a) ?? a;
+  const picks = field.kind === "choice" || field.kind === "multi";
+  return { label: found.field.label, value: !picks ? answer : Array.isArray(answer) ? answer.map(spelt) : spelt(answer) };
+}
+
 export interface Prefill {
   /** The union's form, opened with the answers in place. */
   url: string;

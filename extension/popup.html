@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Society OS form helper</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <h1>Fill this form</h1>
+    <p>In Society OS, press <b>Copy for the form helper</b> on a pack. Open the union's form in this tab, paste the pack below, then fill.</p>
+    <label for="pack">Pack</label>
+    <textarea id="pack" rows="5" spellcheck="false" placeholder="Paste the pack here"></textarea>
+    <button id="fill" type="button">Fill the form in this tab</button>
+    <p id="status" role="status"></p>
+    <div id="result" hidden>
+      <h2 id="filled-title"></h2>
+      <ul id="filled"></ul>
+      <h2 id="left-title"></h2>
+      <ul id="left"></ul>
+    </div>
+    <p class="note">The helper never presses Submit, never types a password and sends nothing anywhere. Check every answer, add your personal details and files, and submit the form yourself.</p>
+    <script src="pack.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>
