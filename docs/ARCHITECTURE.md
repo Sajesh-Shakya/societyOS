@@ -169,6 +169,18 @@ hidden questions, options the form does not offer, uploads, and any field marked
 (a CID, a phone number, a named person). Those are never stored: `requests.answers` holds only what
 survives. A request's `form_id` is trusted only while that form still belongs to its process.
 
+**Prefilled link.** The Committee Admin Form is a Cognito Form, which fills itself in from an `entry`
+value in its address. `src/domain/forms/prefill.ts` builds that address from a pack, so the member
+opens the union's form with the answers typed in rather than copying each one. It carries only
+answers Society OS keeps: never a personal-data field, a file, or an answer to a hidden question.
+The form's own field names live in `src/domain/forms/imperial/caf-fields.json`, written by
+`node scripts/caf-fields.mjs` from the public form definition (read as text, never run). Questions
+are matched to those names by label inside the request type's section, and a test walks every path
+through all 12 forms to prove each stored answer has a name. Re-run the script when the weekly source
+check reports the form changed and when the Union publishes each year's form. The room picker is a
+lookup the link cannot set, and answers too long for a link are listed to copy by hand. The member
+still reviews and presses Submit: nothing is sent by Society OS.
+
 The same `PackBuilder` component runs on the public `/forms/[id]` pages, where nothing leaves the
 browser, and in the workspace, where a server action saves the cleaned answers. Neither submits.
 
