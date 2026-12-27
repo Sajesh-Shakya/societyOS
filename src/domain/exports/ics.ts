@@ -37,7 +37,7 @@ const compact = (iso: string) => iso.replace(/-/g, "");
 export function buildIcs(planId: string, content: PlanContent, evaluation: Evaluation, now: Date): string {
   const { facts } = content;
   const stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Society OS//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"];
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SocOS//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"];
 
   for (const r of evaluation.requirements) {
     if (!r.dueDate) continue;
