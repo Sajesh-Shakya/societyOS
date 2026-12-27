@@ -3,17 +3,17 @@ import { Prose } from "@/components/site/Prose";
 
 export const metadata: Metadata = {
   title: "Terms of use",
-  description: "Society OS prepares paperwork. Your union's published rules and decisions always take precedence.",
+  description: "SocOS prepares paperwork. Your union's published rules and decisions always take precedence.",
 };
 
 export default function TermsPage() {
   return (
     <Prose title="Terms of use" updated="23 December 2026">
-      <p>By using Society OS you agree to these terms.</p>
+      <p>By using SocOS you agree to these terms.</p>
 
       <h2>Guidance, not approval</h2>
       <p>
-        Society OS prepares deadlines, drafts and checklists from published union guidance. It is not affiliated with
+        SocOS prepares deadlines, drafts and checklists from published union guidance. It is not affiliated with
         Imperial College Union, the University of Exeter Students&rsquo; Guild or the Athletic Union, and it cannot
         approve an event. Your union&rsquo;s own rules and staff decisions always take precedence.
       </p>

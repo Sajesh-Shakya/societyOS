@@ -8,7 +8,7 @@ import type { Evaluation, Requirement } from "./rules/types";
 import { riskScore } from "./risk-library";
 
 /**
- * Plain-text draft to paste into the union's own form. Society OS never submits anything itself:
+ * Plain-text draft to paste into the union's own form. SocOS never submits anything itself:
  * the union system stays the system of record.
  */
 export function buildSubmissionDraft(content: PlanContent, evaluation: Evaluation, requirement: Requirement): string {
@@ -44,6 +44,6 @@ export function buildSubmissionDraft(content: PlanContent, evaluation: Evaluatio
       );
     }
   }
-  lines.push("", "Draft prepared with Society OS. Check every detail before submitting.");
+  lines.push("", "Draft prepared with SocOS. Check every detail before submitting.");
   return lines.join("\n");
 }

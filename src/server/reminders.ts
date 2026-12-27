@@ -141,7 +141,7 @@ export function requestReminderEmail(
       "",
       `Open the request: ${link}`,
       "",
-      "Society OS does not submit anything for you. Update the request's status to stop reminders for it.",
+      "SocOS does not submit anything for you. Update the request's status to stop reminders for it.",
     ].join("\n"),
   };
 }
