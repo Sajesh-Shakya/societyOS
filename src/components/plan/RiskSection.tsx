@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowRight, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { Drawer } from "@/components/ui/Drawer";
 import { MAX_RISK_ITEMS, OWNER_ROLES, OWNER_ROLE_LABEL, type RiskItem } from "@/domain/event";
@@ -50,12 +50,18 @@ const BLANK: RiskItem = {
 
 export function RiskSection({ items, onChange }: { items: RiskItem[]; onChange: (items: RiskItem[]) => void }) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const nameAtOpen = useRef("");
+  const openAt = (index: number, name: string) => {
+    nameAtOpen.current = name;
+    setOpenIndex(index);
+  };
   const patch = (i: number, p: Partial<RiskItem>) => onChange(items.map((r, j) => (j === i ? { ...r, ...p } : r)));
   const i = openIndex !== null && openIndex < items.length ? openIndex : null;
   const r = i !== null ? items[i] : null;
-  // An unnamed hazard fails the saved-plan schema and would hold back every later save.
+  // An unnamed hazard fails the saved-plan schema and would hold back every later save, so an abandoned
+  // rename goes back to the name it had when opened.
   const close = () => {
-    if (i !== null && r && !r.hazard.trim()) patch(i, { hazard: BLANK.hazard });
+    if (i !== null && r && !r.hazard.trim()) patch(i, { hazard: nameAtOpen.current.trim() || BLANK.hazard });
     setOpenIndex(null);
   };
   const worst = items.reduce((m, x) => Math.max(m, riskScore(x.residualLikelihood, x.residualSeverity)), 0);
@@ -77,7 +83,7 @@ export function RiskSection({ items, onChange }: { items: RiskItem[]; onChange: 
       <ul className="mt-1 divide-y divide-line border-b border-line" aria-label="Hazards">
         {items.map((x, j) => (
           <li key={j}>
-            <button type="button" className="row flex-wrap" aria-haspopup="dialog" onClick={() => setOpenIndex(j)}>
+            <button type="button" className="row flex-wrap" aria-haspopup="dialog" onClick={() => openAt(j, x.hazard)}>
               <span className="min-w-0 flex-1 basis-48">
                 <span className="block font-semibold">{x.hazard}</span>
                 <span className="block text-sm text-mute">{OWNER_ROLE_LABEL[x.ownerRole]} · {x.whoHarmed}</span>
@@ -101,7 +107,7 @@ export function RiskSection({ items, onChange }: { items: RiskItem[]; onChange: 
           className="btn-secondary no-print mt-5"
           onClick={() => {
             onChange([...items, BLANK]);
-            setOpenIndex(items.length);
+            openAt(items.length, BLANK.hazard);
           }}
         >
           <Plus aria-hidden size={18} strokeWidth={1.75} />

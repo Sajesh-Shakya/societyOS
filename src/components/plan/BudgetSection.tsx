@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronRight, Plus, Trash2 } from "lucide-react";
 import { Drawer } from "@/components/ui/Drawer";
 import { MAX_BUDGET_ITEMS, type BudgetItem } from "@/domain/event";
@@ -27,14 +27,20 @@ function Lines({
   onChange: (items: BudgetItem[]) => void;
 }) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const nameAtOpen = useRef("");
+  const openAt = (index: number, name: string) => {
+    nameAtOpen.current = name;
+    setOpenIndex(index);
+  };
   const rows = items.map((item, index) => ({ item, index })).filter((r) => r.item.kind === kind);
   const patch = (index: number, p: Partial<BudgetItem>) => onChange(items.map((b, j) => (j === index ? { ...b, ...p } : b)));
   const title = kind === "expense" ? "Costs" : "Income";
   const i = openIndex;
   const open = i !== null && items[i]?.kind === kind ? items[i] : null;
-  // An unnamed line fails the saved-plan schema and would hold back every later save.
+  // An unnamed line fails the saved-plan schema and would hold back every later save, so an abandoned
+  // rename goes back to the name it had when opened.
   const close = () => {
-    if (i !== null && open && !open.label.trim()) patch(i, { label: BLANK(kind).label });
+    if (i !== null && open && !open.label.trim()) patch(i, { label: nameAtOpen.current.trim() || BLANK(kind).label });
     setOpenIndex(null);
   };
 
@@ -45,7 +51,7 @@ function Lines({
       <ul className="mt-1 divide-y divide-line border-b border-line">
         {rows.map(({ item, index }) => (
           <li key={index}>
-            <button type="button" className="row" aria-haspopup="dialog" onClick={() => setOpenIndex(index)}>
+            <button type="button" className="row" aria-haspopup="dialog" onClick={() => openAt(index, item.label)}>
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">{item.label || "Untitled line"}</span>
                 <span className="num block text-sm text-mute">
@@ -67,7 +73,7 @@ function Lines({
           className="btn-secondary no-print mt-4 min-h-10"
           onClick={() => {
             onChange([...items, BLANK(kind)]);
-            setOpenIndex(items.length);
+            openAt(items.length, BLANK(kind).label);
           }}
         >
           <Plus aria-hidden size={18} strokeWidth={1.75} />
