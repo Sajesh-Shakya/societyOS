@@ -233,8 +233,9 @@ describe("Imperial College Union", () => {
   });
 
   it("skips the winter closure when counting back working days", () => {
-    // Event Wed 6 Jan 2027: 5 and 4 Jan (2), then the closure, then 23, 22 and 21 Dec (5).
-    expect(req(imperial({ needsRoomBooking: true, eventDate: "2027-01-06" }), "imperial.room-booking")!.dueDate).toBe("2026-12-21");
+    // Event Wed 6 Jan 2027: 5 and 4 Jan (2), then the College closure and the Union's announced
+    // staff break from 18 Dec, then 17, 16 and 15 Dec (5).
+    expect(req(imperial({ needsRoomBooking: true, eventDate: "2027-01-06" }), "imperial.room-booking")!.dueDate).toBe("2026-12-15");
     expect(subtractWorkingDays("2027-01-06", 5)).toBe("2026-12-29"); // without closures
   });
 });

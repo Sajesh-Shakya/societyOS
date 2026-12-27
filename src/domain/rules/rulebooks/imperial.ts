@@ -1,5 +1,6 @@
 import type { CalendarLead } from "../../calendar/working-days";
 import type { EventFacts } from "../../event";
+import { cutoffFor, updateClosures, updateCutoffs, type UpdateCutoff } from "../../union-updates";
 import type { Notice, PaymentRoute, Rulebook, RuleOutput, Source } from "../types";
 
 /** Configurable defaults. Change here, bump `version`, and the boundary tests tell you what moved. */
@@ -26,6 +27,9 @@ export const IMPERIAL = {
   purchaseOrderThresholdGbp: 200,
   roomBookingLeadDays: 5,
 } as const satisfies Record<string, unknown> & { proposalLead: Record<string, CalendarLead> };
+
+/** The cut-offs above plus any the Union has announced since, from approved newsletter updates. */
+export const imperialProposalCutoffs = (): UpdateCutoff[] => [...IMPERIAL.proposalCutoffs, ...updateCutoffs("imperial.activity-proposal")];
 
 const EVENTS_TRIPS: Source = {
   title: "ICU: Events & trips",
@@ -96,7 +100,7 @@ function rules(f: EventFacts, spendGbp: number): RuleOutput {
 
   if (proposalReasons.length > 0) {
     const { lead, category, source } = proposalLead(f);
-    const cutoff = IMPERIAL.proposalCutoffs.find((c) => f.eventDate !== null && f.eventDate >= c.from && f.eventDate <= c.to);
+    const cutoff = f.eventDate === null ? undefined : cutoffFor(imperialProposalCutoffs(), f.eventDate);
     requirements.push({
       id: "imperial.activity-proposal",
       title: "Activity Proposal and Risk Assessment",
@@ -262,6 +266,8 @@ export const imperialRulebook: Rulebook = {
       { from: "2026-12-24", to: "2027-01-01", label: "College winter closure" },
       { from: "2027-12-24", to: "2028-01-03", label: "College winter closure" },
       { from: "2028-12-22", to: "2029-01-01", label: "College winter closure" },
+      // Closures the Union announces during the year, once approved.
+      ...updateClosures("imperial"),
     ],
   },
   systems: ["eActivities", "SUMS"],

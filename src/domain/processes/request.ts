@@ -10,6 +10,7 @@ import {
   workingDaysBetween,
   type WorkingCalendar,
 } from "../calendar/working-days";
+import { cutoffFor } from "../union-updates";
 import { getProcess, PROCESS_ID } from "./registry";
 import type { ProcessDefinition, ProcessLead } from "./types";
 
@@ -90,7 +91,7 @@ export function leadFor(process: Led, variant = ""): ProcessLead {
 /** Last day to submit for a needed-by date: the lead time, or a published cut-off when that is earlier. */
 export function submitByFor(process: Led, neededBy: string, variant = "", cal: WorkingCalendar = NO_CLOSURES): string {
   const byLead = submitByDate(leadFor(process, variant), neededBy, cal);
-  const cutoff = process.cutoffs?.find((c) => neededBy >= c.from && neededBy <= c.to);
+  const cutoff = cutoffFor(process.cutoffs, neededBy);
   return cutoff && cutoff.dueBy < byLead ? cutoff.dueBy : byLead;
 }
 
