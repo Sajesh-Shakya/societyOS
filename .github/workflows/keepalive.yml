@@ -1,0 +1,43 @@
+name: Supabase keep-alive
+
+# A free Supabase project is paused after 7 days without database activity. Every 3 days this runs one
+# query through the REST API. It uses the publishable key only, never the secret key.
+# Needs two repository secrets: SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY. Without them it does nothing.
+# GitHub turns scheduled workflows off after 60 days without a commit to a public repository, and only
+# runs them from the default branch.
+on:
+  schedule:
+    - cron: "23 5 */3 * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: supabase-keepalive
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - name: Run one query
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "::notice::SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY are not set as repository secrets, so nothing was pinged."
+            exit 0
+          fi
+          # The response body is never printed.
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --retry 3 --retry-all-errors --max-time 20 \
+            --request POST "${SUPABASE_URL%/}/rest/v1/rpc/keepalive" \
+            --header "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            --header "Content-Type: application/json" --data '{}')
+          echo "HTTP $status"
+          if [ "$status" != "200" ]; then
+            echo "::error::Keep-alive failed. Check the project is not already paused and that migration 0009_keepalive.sql is applied."
+            exit 1
+          fi

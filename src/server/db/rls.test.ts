@@ -168,6 +168,11 @@ describe("anonymous visitors", () => {
     await expect(as("anon", "select public.accept_invite('x')")).rejects.toThrow(/permission denied/);
     await expect(as("anon", "select public.take_rate_limit('k', 60, 1)")).rejects.toThrow(/permission denied/);
   });
+
+  it("can call the keep-alive, which reads no table", async () => {
+    const { rows } = await as<{ ok: boolean }>("anon", "select public.keepalive() as ok");
+    expect(rows).toEqual([{ ok: true }]);
+  });
 });
 
 describe("tenant isolation", () => {
