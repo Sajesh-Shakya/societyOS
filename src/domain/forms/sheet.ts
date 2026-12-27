@@ -6,7 +6,7 @@ export type SheetRowKind = "answer" | "blank" | "on-form" | "upload";
 export interface SheetRow {
   field: FormField;
   kind: SheetRowKind;
-  /** What to put in the box. Empty for anything Society OS does not hold. */
+  /** What to put in the box. Empty for anything SocOS does not hold. */
   value: string;
 }
 
@@ -27,12 +27,12 @@ export function copySheet(def: FormDefinition, raw: Answers): SheetRow[] {
 
 const NOTE: Record<Exclude<SheetRowKind, "answer">, string> = {
   blank: "(not answered yet)",
-  "on-form": "(type this on the form: it is not kept in Society OS)",
+  "on-form": "(type this on the form: it is not kept in SocOS)",
   upload: "(attach the file on the form)",
 };
 
 /** Plain text of the sheet, for copying or printing. */
 export function sheetText(def: FormDefinition, raw: Answers): string {
   const lines = copySheet(def, raw).map((row) => `${row.field.label}${row.field.required ? " *" : ""}\n  ${row.kind === "answer" ? row.value : NOTE[row.kind]}`);
-  return [`${def.title}`, def.url, def.startWith, "", ...lines, "", "Prepared in Society OS. A committee member reviews this and submits the union's form."].join("\n");
+  return [`${def.title}`, def.url, def.startWith, "", ...lines, "", "Prepared in SocOS. A committee member reviews this and submits the union's form."].join("\n");
 }

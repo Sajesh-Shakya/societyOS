@@ -1,8 +1,8 @@
-# Society OS
+# SocOS
 
 **AI approval autopilot for UK student societies.**
 
-Society OS sits upstream of your union's systems (eActivities and SUMS at Imperial, my.exeterguild.com
+SocOS sits upstream of your union's systems (eActivities and SUMS at Imperial, my.exeterguild.com
 and FIXR at Exeter). Describe an event or paste a committee chat and it works out which approvals you
 need, by when, with a draft risk assessment, a break-even budget and a member FAQ grounded in the
 event's facts. Compliance rules are plain code, not model output.
@@ -63,5 +63,5 @@ CI runs both on every pull request.
    [`docs/PRD.md`](./docs/PRD.md) at the start of each academic year, and add the new year's closure
    dates and bank holidays.
 
-Society OS is not legal advice and is not affiliated with Imperial College Union, the University of
+SocOS is not legal advice and is not affiliated with Imperial College Union, the University of
 Exeter Students' Guild or Exeter Athletic Union. Always confirm requirements with your union.

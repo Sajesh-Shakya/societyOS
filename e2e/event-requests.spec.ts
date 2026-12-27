@@ -37,7 +37,7 @@ test("an Imperial plan lists the union requests it needs and links each to its g
   await expect(optional.getByText("Travelling by Union minibus?")).toBeVisible();
   // A public plan cannot track anything: that needs a society.
   await expect(page.getByRole("button", { name: /^Track / })).toHaveCount(0);
-  await expect(page.getByText("Society OS does not submit any of these.")).toBeVisible();
+  await expect(page.getByText("SocOS does not submit any of these.")).toBeVisible();
   await expectAccessible(page);
   await expectNoSidewaysScroll(page);
   await page.screenshot({ path: `e2e/.screenshots/${test.info().project.name}-plan-requests.png`, fullPage: true });

@@ -22,7 +22,7 @@ export function DeadlineCalculator({
   const tracking = isIsoDate(neededBy) ? trackRequest(process, { status: "preparing", neededBy, submittedOn: null, variant }, today, calendar) : null;
   return (
     <section aria-labelledby="calc-heading" className="card p-4 sm:p-5">
-      <h2 id="calc-heading" className="font-serif text-xl font-medium">When do we need to submit?</h2>
+      <h2 id="calc-heading" className="font-display text-xl font-medium">When do we need to submit?</h2>
       {process.leadVariants?.length ? (
         <>
           <label htmlFor="calc-variant" className="label mt-3">Does a longer lead time apply?</label>

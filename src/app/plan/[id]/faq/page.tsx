@@ -17,7 +17,7 @@ export default async function MemberFaqPage({ params }: { params: Promise<{ id: 
   return (
     <div className="mx-auto max-w-prose px-4 py-10 sm:px-6">
       <p className="eyebrow">Event FAQ</p>
-      <h1 className="mt-3 font-serif text-4xl font-medium tracking-tight">{facts.title}</h1>
+      <h1 className="mt-3 font-display text-4xl font-medium tracking-tight">{facts.title}</h1>
       <p className="mt-3 text-lg text-mute">
         {facts.eventDate ? formatLongDate(facts.eventDate) : "Date to be confirmed"}
         {facts.location ? ` · ${facts.location}` : ""}
@@ -33,7 +33,7 @@ export default async function MemberFaqPage({ params }: { params: Promise<{ id: 
       <MemberFaq planId={plan.id} />
       <p className="mt-10 text-sm text-mute">
         Answers come only from details the committee has confirmed.{" "}
-        <Link href="/" className="text-accent underline underline-offset-4">About Society OS</Link>
+        <Link href="/" className="text-accent underline underline-offset-4">About SocOS</Link>
       </p>
     </div>
   );

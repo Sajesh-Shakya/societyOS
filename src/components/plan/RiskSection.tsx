@@ -14,7 +14,7 @@ function Score({ likelihood, severity, label }: { likelihood: number; severity: 
   const score = riskScore(likelihood, severity);
   const band = riskBand(score);
   return (
-    <span className={`inline-flex items-center gap-1 rounded-[3px] border px-2 py-0.5 text-sm font-semibold tabular-nums ${BAND_STYLE[band]}`}>
+    <span className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-sm font-semibold tabular-nums ${BAND_STYLE[band]}`}>
       <span className="sr-only">{label}: </span>
       {score} · {BAND_LABEL[band]}
     </span>

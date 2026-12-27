@@ -308,28 +308,30 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
   const shareUrl = saved ? `/merch/d/${saved.slug}` : null;
 
   return (
-    <div className="mx-auto grid max-w-[1400px] gap-4 px-3 pb-28 pt-3 sm:px-5 lg:grid-cols-[minmax(0,1fr)_440px] lg:pb-6">
-      <section className="lg:sticky lg:top-4 lg:self-start">
-        <GarmentViewer config={shown} artwork={artwork} view={view} onView={setView} activeZone={tab === "Decoration" ? activeZone.id : null} drag={drag} className="h-[46vh] min-h-[320px] lg:h-[calc(100vh-190px)] lg:min-h-[480px]" />
+    <div className="mx-auto grid max-w-[1400px] gap-3 px-4 pb-28 pt-3 sm:gap-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_460px] lg:pb-6">
+      <div className={cx(card, "flex flex-col gap-3 lg:col-span-2 lg:flex-row lg:items-end")}>
+        <div className="min-w-0 flex-1">
+          <label className={label} htmlFor="design-name">Design name</label>
+          <input id="design-name" className={input} value={config.name} maxLength={80} onChange={(e) => update({ name: e.target.value })} />
+        </div>
+        <div className="flex gap-2">
+          <button type="button" className={cx(btnGhost, "shrink-0 px-4")} disabled={!steps.undo} onClick={undo} aria-label="Undo" title="Undo (Ctrl+Z)">↶<span className="hidden sm:inline">Undo</span></button>
+          <button type="button" className={cx(btnGhost, "shrink-0 px-4")} disabled={!steps.redo} onClick={redo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)">↷<span className="hidden sm:inline">Redo</span></button>
+        </div>
+        <p className="text-sm text-mute lg:max-w-xs lg:pb-2.5">
+          {style.name} · indicative price {formatGbp(tiers[0].unitPricePence)} at {tiers[0].minQty} pcs, {formatGbp(tiers[tiers.length - 1].unitPricePence)} at {tiers[tiers.length - 1].minQty}+
+        </p>
+      </div>
+
+      <section className="overflow-hidden rounded-tile bg-card lg:sticky lg:top-4 lg:self-start">
+        <GarmentViewer config={shown} artwork={artwork} view={view} onView={setView} activeZone={tab === "Decoration" ? activeZone.id : null} drag={drag} className="h-[46vh] min-h-[320px] lg:h-[calc(100vh-260px)] lg:min-h-[480px]" />
       </section>
 
       <section className="min-w-0">
-        <div className={card}>
-          <label className={label} htmlFor="design-name">Design name</label>
-          <div className="flex gap-2">
-            <input id="design-name" className={input} value={config.name} maxLength={80} onChange={(e) => update({ name: e.target.value })} />
-            <button type="button" className={cx(btnGhost, "shrink-0 px-3")} disabled={!steps.undo} onClick={undo} aria-label="Undo" title="Undo (Ctrl+Z)">↶<span className="hidden sm:inline">Undo</span></button>
-            <button type="button" className={cx(btnGhost, "shrink-0 px-3")} disabled={!steps.redo} onClick={redo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)">↷<span className="hidden sm:inline">Redo</span></button>
-          </div>
-          <p className="mt-2 text-xs text-mute">
-            {style.name} · indicative price {formatGbp(tiers[0].unitPricePence)} at {tiers[0].minQty} pcs, {formatGbp(tiers[tiers.length - 1].unitPricePence)} at {tiers[tiers.length - 1].minQty}+
-          </p>
-        </div>
-
-        <div className="mt-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Designer sections">
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Designer sections">
           {TABS.map((t) => (
             <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-              className={cx("min-h-11 shrink-0 rounded-[3px] px-3.5 text-sm font-semibold", tab === t ? "bg-accent text-white" : "border border-line bg-card text-ink hover:bg-wash")}>
+              className={cx("min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold", tab === t ? "bg-ink text-white" : "bg-card text-ink hover:bg-wash")}>
               {t}
             </button>
           ))}
@@ -342,7 +344,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                 {STYLES.map((s) => (
                   <button key={s.id} type="button" aria-pressed={config.styleId === s.id}
                     onClick={() => { if (s.id !== config.styleId) { update((c) => ({ ...defaultDesignConfig(s.id), name: c.name })); setZone(null); setPanel("body"); setView("front"); setPreviewRow(null); } }}
-                    className={cx("rounded-[3px] border p-2 text-left", config.styleId === s.id ? "border-ink ring-1 ring-ink" : "border-line hover:bg-wash")}>
+                    className={cx("rounded-lg border p-2 text-left", config.styleId === s.id ? "border-ink ring-1 ring-ink" : "border-line hover:bg-wash")}>
                     <FlatSvg config={config.styleId === s.id ? config : defaultDesignConfig(s.id)} view="front" className="h-20 w-full" />
                     <span className="mt-1 block text-sm font-semibold">{s.name}</span>
                   </button>
@@ -353,7 +355,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                 <span className={label}>Start from a preset design</span>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" data-testid="presets">
                   {presetsFor(style).map((pr) => (
-                    <button key={pr.id} type="button" disabled={busy !== null} title={pr.blurb} onClick={() => void applyPreset(pr)} className="rounded-[3px] border border-line p-1.5 text-left hover:bg-wash disabled:opacity-60">
+                    <button key={pr.id} type="button" disabled={busy !== null} title={pr.blurb} onClick={() => void applyPreset(pr)} className="rounded-lg border border-line p-1.5 text-left hover:bg-wash disabled:opacity-60">
                       <div className="grid grid-cols-2 gap-1">
                         {(style.shape.kind === "beanie" ? (["front"] as const) : (["front", "back"] as const)).map((v) => (
                           <FlatSvg key={v} config={{ ...config, decorations: presetDecorations(style, pr, "", (z) => contrastInk(panelColour(config, z.includes("sleeve") ? "sleeves" : "body"))) }} view={v} className="h-20 w-full" title={`${pr.label} preset, ${v}`} />
@@ -371,7 +373,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                   <div className="grid grid-cols-3 gap-2 sm:grid-cols-5" data-testid="layouts">
                     {layouts.map((l) => (
                       <button key={l.id} type="button" aria-pressed={config.layoutId === l.id} onClick={() => update({ layoutId: l.id })}
-                        className={cx("rounded-[3px] border p-1.5 text-left", config.layoutId === l.id ? "border-ink ring-1 ring-ink" : "border-line hover:bg-wash")}>
+                        className={cx("rounded-lg border p-1.5 text-left", config.layoutId === l.id ? "border-ink ring-1 ring-ink" : "border-line hover:bg-wash")}>
                         <FlatSvg config={{ ...config, layoutId: l.id, decorations: [] }} view="front" className="h-14 w-full" title={`${l.label} layout`} />
                         <span className="mt-1 block text-[11px] font-semibold leading-tight">{l.label}</span>
                       </button>
@@ -386,7 +388,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                   <div className="flex flex-wrap gap-2">
                     {style.variants.map((v) => (
                       <button key={v.id} type="button" aria-pressed={config.variantId === v.id} onClick={() => update({ variantId: v.id })}
-                        className={cx("min-h-11 rounded-[3px] border px-4 text-sm font-semibold", config.variantId === v.id ? "border-accent bg-accent text-white" : "border-line hover:bg-wash")}>
+                        className={cx("min-h-11 rounded-lg border px-4 text-sm font-semibold", config.variantId === v.id ? "border-accent bg-accent text-white" : "border-line hover:bg-wash")}>
                         {v.label}
                       </button>
                     ))}
@@ -402,7 +404,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
               <div className="flex flex-wrap gap-2">
                 {panels.map((p) => (
                   <button key={p.id} type="button" aria-pressed={activePanel.id === p.id} onClick={() => setPanel(p.id)}
-                    className={cx("flex min-h-11 items-center gap-2 rounded-[3px] border px-3 text-sm font-medium", activePanel.id === p.id ? "border-ink ring-1 ring-ink" : "border-line hover:bg-wash")}>
+                    className={cx("flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm font-medium", activePanel.id === p.id ? "border-ink ring-1 ring-ink" : "border-line hover:bg-wash")}>
                     <span className="h-5 w-5 rounded-full border border-line" style={{ background: panelColour(config, p.id) }} />
                     {p.label}
                   </button>
@@ -422,7 +424,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
               <div className="mt-4 grid grid-cols-[auto_1fr] items-end gap-3">
                 <div>
                   <label className={label} htmlFor="colour-picker">Custom</label>
-                  <input id="colour-picker" type="color" value={activeHex} onChange={(e) => setColour(e.target.value.toUpperCase())} className="h-11 w-14 cursor-pointer rounded-[3px] border border-line bg-card p-1" />
+                  <input id="colour-picker" type="color" value={activeHex} onChange={(e) => setColour(e.target.value.toUpperCase())} className="h-11 w-14 cursor-pointer rounded-lg border border-line bg-card p-1" />
                 </div>
                 <div>
                   <label className={label} htmlFor="colour-hex">Hex</label>
@@ -450,7 +452,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                   const used = config.decorations.some((d) => d.zoneId === z.id);
                   return (
                     <button key={z.id} type="button" aria-pressed={activeZone.id === z.id} onClick={() => pickZone(z.id)}
-                      className={cx("min-h-11 rounded-[3px] border px-3 text-sm font-medium", activeZone.id === z.id ? "border-accent bg-accent text-white" : "border-line hover:bg-wash")}>
+                      className={cx("min-h-11 rounded-lg border px-3 text-sm font-medium", activeZone.id === z.id ? "border-accent bg-accent text-white" : "border-line hover:bg-wash")}>
                       {z.label}{used ? " •" : ""}
                     </button>
                   );
@@ -467,7 +469,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                     <div className="flex flex-wrap gap-1.5" role="group" aria-label="Decorations in this placement" data-testid="deco-list">
                       {zoneDecos.map((d, i) => (
                         <button key={d.id} type="button" aria-pressed={d.id === deco.id} onClick={() => setDecoId(d.id)}
-                          className={cx("min-h-[40px] max-w-[11rem] truncate rounded-[3px] border px-3 text-xs font-semibold", d.id === deco.id ? "border-ink ring-1 ring-ink" : "border-line hover:bg-wash")}>
+                          className={cx("min-h-[40px] max-w-[11rem] truncate rounded-lg border px-3 text-xs font-semibold", d.id === deco.id ? "border-ink ring-1 ring-ink" : "border-line hover:bg-wash")}>
                           {i + 1}. {d.kind === "text" ? d.text || "Text" : "Logo"}
                         </button>
                       ))}
@@ -488,7 +490,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                         </div>
                         <div>
                           <label className={label} htmlFor="deco-colour">Thread / ink colour</label>
-                          <input id="deco-colour" type="color" className="h-11 w-full cursor-pointer rounded-[3px] border border-line bg-card p-1" value={deco.colour} onChange={(e) => patchDeco({ colour: e.target.value.toUpperCase() })} />
+                          <input id="deco-colour" type="color" className="h-11 w-full cursor-pointer rounded-lg border border-line bg-card p-1" value={deco.colour} onChange={(e) => patchDeco({ colour: e.target.value.toUpperCase() })} />
                         </div>
                       </div>
                       <div>
@@ -500,7 +502,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                       </div>
                     </>
                   ) : (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[3px] bg-wash px-3 py-2 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-wash px-3 py-2 text-sm">
                       <span>The factory receives your original file, not this preview.</span>
                       <label className="cursor-pointer font-semibold underline">
                         Replace image
@@ -540,7 +542,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                     <div className="flex items-center gap-2">
                       <input id="deco-rotation" type="range" min={-180} max={180} step={1} value={deco.rotationDeg} className="w-full" onChange={(e) => patchDeco({ rotationDeg: Number(e.target.value) })} />
                       {[-90, 0, 90].map((a) => (
-                        <button key={a} type="button" aria-label={`Rotate to ${a} degrees`} className="min-h-[40px] min-w-[44px] rounded-[3px] border border-line text-xs font-semibold hover:bg-wash" onClick={() => patchDeco({ rotationDeg: a })}>{a}°</button>
+                        <button key={a} type="button" aria-label={`Rotate to ${a} degrees`} className="min-h-[40px] min-w-[44px] rounded-lg border border-line text-xs font-semibold hover:bg-wash" onClick={() => patchDeco({ rotationDeg: a })}>{a}°</button>
                       ))}
                     </div>
                   </div>
@@ -548,10 +550,10 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                     <span className={label}>Position</span>
                     <div className="flex flex-wrap gap-1.5" data-testid="deco-position">
                       {([["Left", -free.x, null], ["Centre", 0, null], ["Right", free.x, null], ["Top", null, yTop], ["Middle", null, yTop + Math.floor(free.y / 2)], ["Bottom", null, yTop + free.y]] as const).map(([l, x, y]) => (
-                        <button key={l} type="button" className="min-h-[40px] rounded-[3px] border border-line px-3 text-xs font-semibold hover:bg-wash" onClick={() => moveDeco(x ?? deco.offsetXMm, y ?? deco.offsetYMm)}>{l}</button>
+                        <button key={l} type="button" className="min-h-[40px] rounded-lg border border-line px-3 text-xs font-semibold hover:bg-wash" onClick={() => moveDeco(x ?? deco.offsetXMm, y ?? deco.offsetYMm)}>{l}</button>
                       ))}
                       {([["←", -5, 0, "left"], ["→", 5, 0, "right"], ["↑", 0, -5, "up"], ["↓", 0, 5, "down"]] as const).map(([l, dx, dy, name]) => (
-                        <button key={l} type="button" aria-label={`Nudge ${name} 5 mm`} className="min-h-[40px] min-w-[40px] rounded-[3px] border border-line text-sm font-semibold hover:bg-wash" onClick={() => moveDeco(deco.offsetXMm + dx, deco.offsetYMm + dy)}>{l}</button>
+                        <button key={l} type="button" aria-label={`Nudge ${name} 5 mm`} className="min-h-[40px] min-w-[40px] rounded-lg border border-line text-sm font-semibold hover:bg-wash" onClick={() => moveDeco(deco.offsetXMm + dx, deco.offsetYMm + dy)}>{l}</button>
                       ))}
                     </div>
                     <p className="mt-1 text-xs text-mute" data-testid="deco-offset">
@@ -572,7 +574,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
             <div>
               <p className="text-sm text-mute">One line per person: the name and number printed on their garment, and their size. Only add what goes on the garment, the factory sees this list.</p>
               {personalised.length === 0 ? (
-                <div className="mt-3 rounded-[3px] bg-wash p-3 text-sm">
+                <div className="mt-3 rounded-lg bg-wash p-3 text-sm">
                   <p>Nothing on this design is personalised yet, so everyone gets the same garment.</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {style.zones.some((z) => z.id === "full-back") && !config.decorations.some((d) => d.zoneId === "full-back") && <button type="button" className={btnGhost} onClick={() => addPersonalised("full-back", "name")}>Add name on back</button>}
@@ -581,7 +583,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                   <p className="mt-2 text-xs text-mute">To personalise text already on the design, open it in Decoration and set Personalisation.</p>
                 </div>
               ) : (
-                <p className="mt-3 rounded-[3px] bg-wash px-3 py-2 text-sm" data-testid="personalised-summary">
+                <p className="mt-3 rounded-lg bg-wash px-3 py-2 text-sm" data-testid="personalised-summary">
                   Personalised: {personalised.map((d) => `${d.personalise} on ${style.zones.find((z) => z.id === d.zoneId)?.label.toLowerCase()}`).join(", ")}. Adds about {formatGbp(PERSONALISE_UNIT_PENCE)} factory cost per garment each.
                 </p>
               )}
@@ -632,7 +634,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
                   <div className="flex flex-wrap gap-2">
                     {style.gsmOptions.map((g) => (
                       <button key={g} type="button" aria-pressed={config.fabric.gsm === g} onClick={() => update((c) => ({ ...c, fabric: { ...c.fabric, gsm: g } }))}
-                        className={cx("min-h-11 rounded-[3px] border px-4 text-sm font-semibold", config.fabric.gsm === g ? "border-accent bg-accent text-white" : "border-line hover:bg-wash")}>
+                        className={cx("min-h-11 rounded-lg border px-4 text-sm font-semibold", config.fabric.gsm === g ? "border-accent bg-accent text-white" : "border-line hover:bg-wash")}>
                         {g}
                       </button>
                     ))}
@@ -700,9 +702,9 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
           )}
         </div>
 
-        {error && <p role="alert" className="mt-3 rounded-[3px] border border-stop/30 bg-stop-soft px-3 py-2 text-sm text-stop">{error}</p>}
+        {error && <p role="alert" className="mt-3 rounded-xl border border-stop/30 bg-stop-soft px-3 py-2 text-sm text-stop">{error}</p>}
 
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card/95 p-3 backdrop-blur lg:static lg:mt-3 lg:rounded-[4px] lg:border lg:p-4">
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card p-3 lg:static lg:mt-3 lg:rounded-tile lg:border-0 lg:bg-tile-lime lg:p-5">
           <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-2">
             <button type="button" className={cx(btnPrimary, "flex-1")} disabled={busy !== null || (!dirty && !!saved)} onClick={() => void save()}>
               {busy === "save" ? "Saving…" : saved ? (dirty ? `Save as v${saved.version + 1}` : `Saved v${saved.version}`) : "Save & get share link"}

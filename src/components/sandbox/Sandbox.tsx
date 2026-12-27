@@ -37,6 +37,19 @@ interface Props {
   saveEvent?: (content: PlanContent) => Promise<{ ok: true; path: string } | { ok: false; error: string }>;
 }
 
+function Steps({ current }: { current: 1 | 2 }) {
+  return (
+    <ol className="flex flex-wrap gap-2 text-sm font-semibold" aria-label="Progress">
+      {["Describe the event", "Check what we found"].map((label, i) => (
+        <li key={label} aria-current={current === i + 1 ? "step" : undefined} className={`inline-flex min-h-9 items-center gap-2 rounded-full px-3.5 ${current === i + 1 ? "bg-ink text-white" : "bg-card text-mute"}`}>
+          <span aria-hidden>{i + 1}</span>
+          {label}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function Sandbox({ today, society, saveEvent }: Props) {
   const router = useRouter();
   const [universityId, setUniversityId] = useState(society?.universityId ?? RULEBOOKS[0].id);
@@ -117,9 +130,10 @@ export function Sandbox({ today, society, saveEvent }: Props) {
 
   if (draft) {
     return (
-      <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12">
-        <p className="eyebrow">Step 2 of 2 · {rulebook.name}</p>
-        <h1 ref={confirmRef} tabIndex={-1} className="mt-3 font-serif text-3xl font-medium tracking-tight outline-none sm:text-4xl">
+      <div className="page py-6 sm:py-8">
+        <Steps current={2} />
+        <p className="eyebrow mt-6">{rulebook.name}</p>
+        <h1 ref={confirmRef} tabIndex={-1} className="page-title mt-1 outline-none">
           Check what we found
         </h1>
         <p className="mt-3 max-w-prose leading-relaxed text-mute">
@@ -127,9 +141,9 @@ export function Sandbox({ today, society, saveEvent }: Props) {
           {draft.missing.length > 0 ? " Fields marked in amber were not in your text." : ""}
         </p>
 
-        <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_20rem]">
+        <div className="bento mt-6 lg:grid-cols-[1fr_22rem]">
           <form
-            className="card p-4 sm:p-6"
+            className="tile"
             onSubmit={(e) => {
               e.preventDefault();
               void save();
@@ -145,7 +159,7 @@ export function Sandbox({ today, society, saveEvent }: Props) {
               }}
             />
             {stillMissing.length > 0 ? (
-              <label className="mt-5 flex min-h-11 items-start gap-3 rounded-[3px] border border-warn/40 bg-warn-soft p-3">
+              <label className="mt-5 flex min-h-11 items-start gap-3 rounded-xl border border-warn/40 bg-warn-soft p-3">
                 <input
                   type="checkbox"
                   className="mt-1 h-5 w-5 shrink-0 accent-accent"
@@ -158,7 +172,7 @@ export function Sandbox({ today, society, saveEvent }: Props) {
               </label>
             ) : null}
             {error ? (
-              <p role="alert" className="mt-5 rounded-[3px] border border-stop/40 bg-stop-soft px-3 py-2 text-sm font-medium text-stop">
+              <p role="alert" className="mt-5 rounded-xl border border-stop/40 bg-stop-soft px-3 py-2 text-sm font-medium text-stop">
                 {error}
               </p>
             ) : null}
@@ -173,29 +187,29 @@ export function Sandbox({ today, society, saveEvent }: Props) {
           </form>
 
           <aside aria-live="polite" className="self-start lg:sticky lg:top-6">
-            <div className="card p-4">
-              <p className="eyebrow">Preview</p>
+            <div className="tile-sky">
+              <p className="eyebrow text-ink">Preview</p>
               {preview ? (
                 <>
                   <div className="mt-3"><StatusPill status={preview.status} /></div>
                   {preview.requirements.length === 0 ? (
-                    <p className="mt-3 text-sm text-mute">No submissions needed for an event like this.</p>
+                    <p className="mt-3 text-sm">No submissions needed for an event like this.</p>
                   ) : (
-                    <ul className="mt-3 divide-y divide-line">
+                    <ul className="mt-3 divide-y divide-ink/15">
                       {preview.requirements.map((r) => (
                         <li key={r.id} className="py-2">
-                          <p className="text-sm font-semibold">{r.title}</p>
-                          <p className="text-sm text-mute">{r.dueDate ? `By ${formatLongDate(r.dueDate)}` : "No fixed deadline"}</p>
+                          <p className="font-display text-lg font-semibold leading-tight">{r.dueDate ? `By ${formatLongDate(r.dueDate)}` : "No fixed deadline"}</p>
+                          <p className="text-sm">{r.title}</p>
                         </li>
                       ))}
                     </ul>
                   )}
                 </>
               ) : (
-                <p className="mt-3 text-sm text-mute">Complete the details to see what is required.</p>
+                <p className="mt-3 text-sm">Complete the details to see what is required.</p>
               )}
             </div>
-            <p className="mt-3 text-xs text-mute">
+            <p className="mt-3 px-1 text-xs text-mute">
               Facts read by {draft.telemetry.provider === "mock" ? "built-in text rules (no AI model configured)" : `${draft.telemetry.provider} ${draft.telemetry.model}`} in{" "}
               {draft.telemetry.latencyMs} ms.
               {draft.telemetry.outcome.startsWith("fallback") ? " The AI model did not respond in time, so built-in text rules were used." : ""}
@@ -207,29 +221,30 @@ export function Sandbox({ today, society, saveEvent }: Props) {
   }
 
   return (
-    <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12">
-      <p className="eyebrow">Step 1 of 2 · {society ? society.name : "Sandbox"}</p>
-      <h1 className="mt-3 font-serif text-3xl font-medium tracking-tight sm:text-5xl">What are you planning?</h1>
+    <div className="page py-6 sm:py-8">
+      <Steps current={1} />
+      <p className="eyebrow mt-6">{society ? society.name : "Sandbox"}</p>
+      <h1 className="page-title mt-1">What are you planning?</h1>
       <p className="mt-3 max-w-prose leading-relaxed text-mute">
         Say what the event is, when it is, how many people are coming and what it costs. You will check the details
         before anything is saved.
       </p>
 
       <form
-        className="mt-8 grid gap-8 lg:grid-cols-[1fr_20rem]"
+        className="bento mt-6 lg:grid-cols-[1fr_22rem]"
         onSubmit={(e) => {
           e.preventDefault();
           void extract();
         }}
       >
-        <div className="space-y-6">
+        <div className="tile space-y-6">
           <fieldset hidden={society !== undefined}>
             <legend className="label">Your union</legend>
             <div className="grid gap-2 sm:grid-cols-2">
               {RULEBOOKS.map((r) => (
                 <label
                   key={r.id}
-                  className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-[3px] border px-3 py-2 ${r.id === universityId ? "border-accent bg-accent-soft" : "border-ink/35 bg-card hover:bg-wash"}`}
+                  className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border px-4 py-2 ${r.id === universityId ? "border-accent bg-accent-soft" : "border-ink/25 bg-card hover:border-ink/60"}`}
                 >
                   <input type="radio" name="university" className="h-5 w-5 accent-accent" checked={r.id === universityId} onChange={() => chooseUniversity(r.id)} />
                   <span>
@@ -248,7 +263,7 @@ export function Sandbox({ today, society, saveEvent }: Props) {
                 {rulebook.bodies.map((b) => (
                   <label
                     key={b.id}
-                    className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-[3px] border px-3 py-2 ${b.id === body.id ? "border-accent bg-accent-soft" : "border-ink/35 bg-card hover:bg-wash"}`}
+                    className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl border px-4 py-2 ${b.id === body.id ? "border-accent bg-accent-soft" : "border-ink/25 bg-card hover:border-ink/60"}`}
                   >
                     <input type="radio" name="body" className="h-5 w-5 accent-accent" checked={b.id === body.id} onChange={() => setBodyId(b.id)} />
                     <span className="font-medium">{b.name}</span>
@@ -256,20 +271,20 @@ export function Sandbox({ today, society, saveEvent }: Props) {
                 ))}
               </div>
               {body.notice ? (
-                <p role="status" className="mt-3 rounded-[3px] border border-warn/40 bg-warn-soft px-3 py-2 text-sm text-warn">
+                <p role="status" className="mt-3 rounded-xl border border-warn/40 bg-warn-soft px-3 py-2 text-sm text-warn">
                   <strong>Check with the Athletic Union.</strong> {body.notice}
                 </p>
               ) : null}
             </fieldset>
           ) : null}
           {society && body.notice ? (
-            <p role="status" className="rounded-[3px] border border-warn/40 bg-warn-soft px-3 py-2 text-sm text-warn">
+            <p role="status" className="rounded-xl border border-warn/40 bg-warn-soft px-3 py-2 text-sm text-warn">
               <strong>Check with the Athletic Union.</strong> {body.notice}
             </p>
           ) : null}
 
           <div>
-            <div role="tablist" aria-label="Input type" className="mb-3 inline-flex rounded-[3px] border border-ink/35 bg-card p-0.5">
+            <div role="tablist" aria-label="Input type" className="mb-4 inline-flex flex-wrap gap-1 rounded-full bg-wash p-1">
               {(["describe", "chat"] as const).map((m) => (
                 <button
                   key={m}
@@ -277,7 +292,7 @@ export function Sandbox({ today, society, saveEvent }: Props) {
                   role="tab"
                   aria-selected={mode === m}
                   onClick={() => setMode(m)}
-                  className={`min-h-10 rounded-[2px] px-3 text-sm font-semibold ${mode === m ? "bg-ink text-white" : "text-ink hover:bg-wash"}`}
+                  className={`min-h-10 rounded-full px-4 text-sm font-semibold ${mode === m ? "bg-ink text-white" : "text-ink hover:bg-card"}`}
                 >
                   {m === "describe" ? "Describe the event" : "Paste a committee chat"}
                 </button>
@@ -312,7 +327,7 @@ export function Sandbox({ today, society, saveEvent }: Props) {
           </div>
 
           {error ? (
-            <p role="alert" className="rounded-[3px] border border-stop/40 bg-stop-soft px-3 py-2 text-sm font-medium text-stop">
+            <p role="alert" className="rounded-xl border border-stop/40 bg-stop-soft px-3 py-2 text-sm font-medium text-stop">
               {error}
             </p>
           ) : null}
@@ -322,14 +337,14 @@ export function Sandbox({ today, society, saveEvent }: Props) {
           </button>
         </div>
 
-        <aside className="self-start">
-          <h2 className="eyebrow">Or start from an example</h2>
+        <aside className="tile-lilac self-start">
+          <h2 className="tile-title">Or start from an example</h2>
           <ul className="mt-3 space-y-2">
             {rulebook.presets.filter((p) => !society || p.bodyId === society.bodyId).map((p) => (
               <li key={p.id}>
                 <button
                   type="button"
-                  className="card w-full px-3 py-2.5 text-left hover:border-accent hover:bg-accent-soft"
+                  className="w-full rounded-2xl border border-transparent bg-card px-4 py-3 text-left hover:border-accent"
                   onClick={() => {
                     setMode("describe");
                     setBodyId(p.bodyId);
@@ -347,7 +362,7 @@ export function Sandbox({ today, society, saveEvent }: Props) {
             <li>
               <button
                 type="button"
-                className="card w-full px-3 py-2.5 text-left hover:border-accent hover:bg-accent-soft"
+                className="w-full rounded-2xl border border-transparent bg-card px-4 py-3 text-left hover:border-accent"
                 onClick={() => {
                   setMode("chat");
                   setText(CHAT_EXAMPLE);

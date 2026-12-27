@@ -51,7 +51,7 @@ export function DeadlinesSection({
   if (evaluation.requirements.length === 0) {
     return (
       <div className="card p-5">
-        <p className="font-serif text-xl">Nothing to submit for this event.</p>
+        <p className="font-display text-xl">Nothing to submit for this event.</p>
         <p className="mt-2 text-mute">
           Based on the details you confirmed, your annual paperwork covers it. If the plan changes, edit the details
           above and this list updates.
@@ -72,7 +72,7 @@ export function DeadlinesSection({
           <li key={req.id} className="card p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
               <div className="min-w-0">
-                <h3 className="font-serif text-xl font-medium">{req.title}</h3>
+                <h3 className="font-display text-xl font-medium">{req.title}</h3>
                 <p className="mt-0.5 text-sm text-mute">Filed in {req.system}</p>
               </div>
               <div className="sm:text-right">
@@ -150,7 +150,7 @@ export function DeadlinesSection({
               </button>
               {draftOpen ? (
                 <div id={`draft-${req.id}`} className="mt-2">
-                  <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-[3px] border border-line bg-wash p-3 font-mono text-[13px] leading-relaxed">
+                  <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-wash p-3 font-mono text-[13px] leading-relaxed">
                     {draft}
                   </pre>
                   <div className="mt-2 flex flex-wrap items-center gap-3">

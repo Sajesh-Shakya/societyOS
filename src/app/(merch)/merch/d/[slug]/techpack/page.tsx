@@ -26,12 +26,12 @@ export default async function TechPackPrint({ params, searchParams }: { params: 
     <div className="mx-auto max-w-[900px] bg-card px-4 py-6 print:max-w-none print:p-0">
       <div className="mb-4 flex flex-wrap gap-2 print:hidden">
         <PrintButton />
-        <a className="inline-flex min-h-11 items-center rounded-[3px] border border-line px-4 text-sm font-semibold" href={`/api/merch/designs/${slug}/techpack?v=${pack.header.version}&unit=${unit}&download=1`}>Download PDF</a>
-        <a className="inline-flex min-h-11 items-center rounded-[3px] border border-line px-4 text-sm font-semibold" href={`?v=${pack.header.version}&unit=${other}`}>Show in {other}</a>
+        <a className="inline-flex min-h-11 items-center rounded-lg border border-line px-4 text-sm font-semibold" href={`/api/merch/designs/${slug}/techpack?v=${pack.header.version}&unit=${unit}&download=1`}>Download PDF</a>
+        <a className="inline-flex min-h-11 items-center rounded-lg border border-line px-4 text-sm font-semibold" href={`?v=${pack.header.version}&unit=${other}`}>Show in {other}</a>
       </div>
       <header className="border-b-2 border-ink pb-2">
         <p className="text-xs font-semibold uppercase tracking-wide text-mute">{BRAND.name} · Production tech pack</p>
-        <h1 className="text-2xl font-serif font-medium tracking-tight">{pack.header.designName}</h1>
+        <h1 className="text-2xl font-display font-medium tracking-tight">{pack.header.designName}</h1>
         <p className="text-sm">{pack.header.styleRef} · {pack.header.styleName}{pack.header.variant ? ` / ${pack.header.variant}` : ""} · <strong>version {pack.header.version}</strong> · {pack.header.date}</p>
         <p className="text-xs text-mute">{pack.header.hsNote}</p>
       </header>

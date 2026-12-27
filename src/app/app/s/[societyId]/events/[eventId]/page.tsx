@@ -48,7 +48,7 @@ export default async function EventPage({ params }: { params: Promise<{ societyI
       />
       {plan.needed.length + plan.optional.length > 0 ? (
         <section aria-labelledby="event-requests-h" className="no-print mx-auto max-w-page px-4 pb-12 sm:px-6">
-          <h2 id="event-requests-h" className="font-serif text-2xl font-medium">Union requests for this event</h2>
+          <h2 id="event-requests-h" className="font-display text-2xl font-medium">Union requests for this event</h2>
           <p className="mt-2 max-w-prose text-sm leading-relaxed text-mute">
             Worked out from the saved event details. Track one to get its submit-by date, reminders and a prepared form.
           </p>

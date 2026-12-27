@@ -1,4 +1,4 @@
-# AGENTS.md — Society OS (Society Ops Autopilot)
+# AGENTS.md — SocOS (Society Ops Autopilot)
 
 AI approval autopilot for UK student societies. Sits **upstream** of union systems of record
 (eActivities/SUMS at Imperial, my.exeterguild.com/FIXR at Exeter): turns a plain-English event idea or a

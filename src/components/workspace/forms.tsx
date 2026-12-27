@@ -8,10 +8,10 @@ type Action = (prev: FormState, form: FormData) => Promise<FormState>;
 
 export function FormMessage({ state }: { state: FormState }) {
   if (state.error) {
-    return <p role="alert" className="rounded-[3px] border border-stop/40 bg-stop-soft px-3 py-2 text-sm font-medium text-stop">{state.error}</p>;
+    return <p role="alert" className="rounded-lg border border-stop/40 bg-stop-soft px-3 py-2 text-sm font-medium text-stop">{state.error}</p>;
   }
   if (state.notice) {
-    return <p role="status" className="rounded-[3px] border border-line bg-wash px-3 py-2 text-sm">{state.notice}</p>;
+    return <p role="status" className="rounded-lg border border-line bg-wash px-3 py-2 text-sm">{state.notice}</p>;
   }
   return null;
 }

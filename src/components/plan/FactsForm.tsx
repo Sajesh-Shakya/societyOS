@@ -133,7 +133,7 @@ export function FactsForm({
         <p className="mb-3 text-sm text-mute">These decide which forms you need, so check each one.</p>
         <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
           {FACT_FLAGS.map((flag) => (
-            <label key={flag} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-[3px] px-1 py-1.5 hover:bg-wash">
+            <label key={flag} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-1 py-1.5 hover:bg-wash">
               <input
                 type="checkbox"
                 className="h-5 w-5 shrink-0 accent-accent"
