@@ -57,22 +57,22 @@ test("a room booking becomes ready, and a start date too soon is caught", async 
   await expect(standing(page)).toContainText("Ready for a committee member to review and submit.");
   await expect(pack(page).getByText("Spring grading")).toBeVisible();
   await expect(pack(page).getByText("Not answered yet")).toHaveCount(0);
-  await expect(page.getByText("Society OS does not submit anything.")).toBeVisible();
+  await expect(page.getByText("SocOS does not submit anything.")).toBeVisible();
   await expectAccessible(page);
   await expectNoSidewaysScroll(page);
   await shot(page, "form-room-booking-ready");
 });
 
-test("personal details and files are never typed into Society OS", async ({ page }) => {
+test("personal details and files are never typed into SocOS", async ({ page }) => {
   await page.goto("/forms/imperial.caf.refund");
   await page.getByLabel("What type of refund are you requesting?").selectOption("Individual Refund");
   await expect(page.getByLabel("Student who requested refund")).toHaveCount(0);
-  await expect(page.getByText("Type this on the union's form. Society OS does not keep personal details.")).toHaveCount(2);
+  await expect(page.getByText("Type this on the union's form. SocOS does not keep personal details.")).toHaveCount(2);
   await expect(pack(page).getByText("Type this on the form")).toHaveCount(2);
   await expect(standing(page)).toContainText("2 personal details to type");
 
   await page.getByLabel("What type of refund are you requesting?").selectOption("Mass Refund (Select Individuals)");
-  await expect(page.getByText("A file to attach on the union's form. Society OS does not hold it.")).toHaveCount(1);
+  await expect(page.getByText("A file to attach on the union's form. SocOS does not hold it.")).toHaveCount(1);
   await expect(page.locator('input[type="file"]')).toHaveCount(0);
 
   await page.getByLabel("Product cost").fill("25");

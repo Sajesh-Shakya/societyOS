@@ -14,7 +14,7 @@ export const REFUND = caf("refund", "Refunds", ["imperial.refund"], [
   { id: "amount", label: "How much are you refunding?", kind: "number", help: "Only for partial refunds.", showIf: { field: REFUND_TYPE, in: [INDIVIDUAL, MASS_PARTIAL] } },
   { id: "student", label: "Student who requested refund", kind: "text", required: true, enterOnForm: true, showIf: { field: REFUND_TYPE, in: [INDIVIDUAL] } },
   { id: "order", label: "Order Number", kind: "text", enterOnForm: true, help: "Leave blank if you do not have it.", showIf: { field: REFUND_TYPE, in: [INDIVIDUAL] } },
-  { id: "mass-file", label: "Please upload a file for Mass refunds", kind: "upload", required: true, help: "For selected individuals: only the people eligible, their order number and the amount for each. Keep this file out of Society OS.", showIf: { field: REFUND_TYPE, in: [MASS_ALL, MASS_PARTIAL, MASS_SELECT] } },
+  { id: "mass-file", label: "Please upload a file for Mass refunds", kind: "upload", required: true, help: "For selected individuals: only the people eligible, their order number and the amount for each. Keep this file out of SocOS.", showIf: { field: REFUND_TYPE, in: [MASS_ALL, MASS_PARTIAL, MASS_SELECT] } },
   { id: "reason", label: "Why you are issuing a refund for this purchase/purchases?", kind: "longtext", required: true, maxLength: 1500 },
   { id: "other", label: "Please provide any other relevant information", kind: "longtext", maxLength: 1500 },
 ]);

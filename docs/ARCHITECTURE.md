@@ -1,4 +1,4 @@
-# Society OS — Architecture
+# SocOS — Architecture
 
 ## 1. Shape
 
@@ -151,7 +151,7 @@ submit-by date, the date an answer is due, and a state (`on-track`, `due-soon`, 
 `chase`, `act`, `done`). None of that is stored. The daily cron calls `runRequestReminders()`, which
 claims a row in `request_reminder_log` per request, stage and date before it emails owners and committee.
 
-Society OS never submits. Links out are repository constants, and the pages say who presses submit.
+SocOS never submits. Links out are repository constants, and the pages say who presses submit.
 
 ## 9. Union forms and packs
 
