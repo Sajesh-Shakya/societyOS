@@ -10,12 +10,12 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const loaded = sp.d ? await loadDesign(sp.d, Number(sp.v) || undefined).catch(() => null) : null;
   return (
-    <main>
+    <div>
       <Studio
         key={loaded?.design.slug ?? "new"}
         initial={loaded ? { config: loaded.config, slug: loaded.design.slug, version: loaded.design.latest_version } : null}
         initialStyle={getStyle(sp.style ?? "")?.id ?? "hoodie"}
       />
-    </main>
+    </div>
   );
 }

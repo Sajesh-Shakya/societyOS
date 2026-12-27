@@ -35,7 +35,7 @@ export default async function ProcessPage({ params }: Props) {
         <Link href="/processes" className="text-accent underline decoration-accent/40 underline-offset-4 hover:decoration-accent">All union processes</Link>
       </p>
       <p className="eyebrow mt-6">{rulebook?.name} · {PROCESS_AREA_LABEL[process.area]}</p>
-      <h1 className="mt-3 break-words font-serif text-3xl font-medium tracking-tight sm:text-4xl">{process.title}</h1>
+      <h1 className="mt-3 break-words page-title">{process.title}</h1>
       <p className="mt-4 max-w-prose text-lg leading-relaxed">{process.summary}</p>
       {awaiting ? <RulesYearNotice {...awaiting} /> : null}
       {updates.length > 0 ? (
@@ -54,7 +54,7 @@ export default async function ProcessPage({ params }: Props) {
           />
           {forms.length > 0 ? (
             <section aria-labelledby="forms-heading" className="card p-4 sm:p-5">
-              <h2 id="forms-heading" className="font-serif text-xl font-medium">Prepare the form</h2>
+              <h2 id="forms-heading" className="section-title">Prepare the form</h2>
               <p className="mt-2 text-sm leading-relaxed text-mute">See every question before you start and get a sheet to copy across.</p>
               <ul className="mt-3 space-y-2">
                 {forms.map((f) => (
@@ -66,7 +66,7 @@ export default async function ProcessPage({ params }: Props) {
             </section>
           ) : null}
           <p className="text-sm leading-relaxed text-mute">
-            Society OS does not submit anything. Sign in to track this request for your society and get a reminder before it is due.
+            SocOS does not submit anything. Sign in to track this request for your society and get a reminder before it is due.
           </p>
         </aside>
       </div>
