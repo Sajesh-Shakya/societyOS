@@ -29,7 +29,7 @@ describe("email", () => {
   it("uses Resend only when the key and the sender are both set", () => {
     vi.stubEnv("RESEND_API_KEY", "re_test");
     expect(emailProvider().name).toBe("console");
-    vi.stubEnv("EMAIL_FROM", "Society OS <reminders@example.org>");
+    vi.stubEnv("EMAIL_FROM", "SocOS <reminders@example.org>");
     expect(emailProvider().name).toBe("resend");
     vi.unstubAllEnvs();
   });

@@ -20,7 +20,7 @@ export function visibleFields(def: FormDefinition, answers: Answers): FormField[
   return def.fields.filter((f) => shown.has(f.id));
 }
 
-/** True for fields whose answer Society OS keeps: not files and not personal data. */
+/** True for fields whose answer SocOS keeps: not files and not personal data. */
 export const isStored = (field: FormField): boolean => field.kind !== "upload" && !field.enterOnForm;
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -131,7 +131,7 @@ function formatProblems(field: FormField, value: string): Problem[] {
 }
 
 export interface FormCheck {
-  /** Required questions Society OS keeps an answer for that are still empty. */
+  /** Required questions SocOS keeps an answer for that are still empty. */
   missing: FormField[];
   problems: Problem[];
   /** Personal details to type on the union's form; never stored here. */

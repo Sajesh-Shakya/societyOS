@@ -47,7 +47,7 @@ describe("process registry", () => {
     }
   });
 
-  it("never claims Society OS submits anything", () => {
+  it("never claims SocOS submits anything", () => {
     for (const p of PROCESSES) {
       const text = [p.summary, p.whoSubmits, ...p.steps].join(" ").toLowerCase();
       expect(text, p.id).not.toMatch(/society os (submits|sends|files)/);

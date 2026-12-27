@@ -281,7 +281,7 @@ describe("copy sheet", () => {
     expect(out).toContain("Refunds\nhttps://www.cognitoforms.com/");
     expect(out).toContain('choose "Refunds"');
     expect(out).toContain("Please provide the product name *\n  Ticket");
-    expect(out).toContain("Student who requested refund *\n  (type this on the form: it is not kept in Society OS)");
+    expect(out).toContain("Student who requested refund *\n  (type this on the form: it is not kept in SocOS)");
     expect(out).not.toContain("A. Student");
     expect(out).toContain("A committee member reviews this and submits the union's form.");
   });
