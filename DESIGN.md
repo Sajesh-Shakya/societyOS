@@ -1,30 +1,44 @@
-# Design
+# SocOS design system: Calm Utility
 
-Light bento grid. Tokens live in `tailwind.config.ts`; component classes in `src/app/globals.css`.
+Two disciplines. **Work screens** (`/sandbox`, `/plan/[id]`, `/app/**`, processes, money, year, email) are linear,
+single-column or wide-list layouts on a `paper` canvas. **The landing page** (`/`) is an editorial page on white with
+one restrained summary grid ("How it works") and nowhere else.
+
+Tokens live in `tailwind.config.ts`; component classes in `src/app/globals.css`.
 
 ## Colour
+| Token | Value | Use |
+| --- | --- | --- |
+| `paper` | `#F9FAFB` | workspace canvas |
+| `card` | `#FFFFFF` | reading and form sheets, landing page |
+| `line` | `#E5E7EB` | 1px hairlines; the only separator |
+| `ink` / `mute` / `faint` | `#111827` / `#4B5563` / `#6B7280` | primary, secondary, labels (all AA on `paper` and `card`) |
+| `accent` | CSS variable | slate `#111827` by default; `[data-union="imperial"]` navy `#143B6E`; `[data-union="exeter"]` green `#0F5132` |
+| `go` | `#065F46` on `#ECFDF5`, border `#A7F3D0` | ready, approved, submitted |
+| `warn` | `#92400E` on `#FFFBEB`, border `#FDE68A` | action needed, confirm with your union |
+| `stop` | `#991B1B` on `#FEF2F2`, border `#FECACA` | overdue, blocker, form error |
 
-- Ground `paper` #f1f2f6, tiles `card` #ffffff, text `ink` #12131c, secondary text `mute` #555a6b.
-- One action colour: `accent` #2c3fe0 (buttons, links, focus ring).
-- Tile fills each mean one thing: `tile-lime` ready, `tile-lilac` information, `tile-peach` needs action, `tile-sky` where to file or what happens next. `tile-ink` is reserved for the worked example.
-- Status keeps `go`, `warn`, `stop` with their soft backgrounds.
+State colours are for real compliance or error state only. Never use them, or the accent, as decoration.
+Set `data-union={universityId}` on the root of any view that belongs to one union.
+
+## Shape and depth
+- `rounded` 8px for inputs and buttons, `rounded-sheet` 10px for sheets, `rounded-full` for status pills and dots only.
+- No shadows on page content. `shadow-xs` is for floating menus and drawers.
+- Separate with space and a hairline (`.section`), not a box. One `.sheet` per view at most.
 
 ## Type
+- Geist for everything; headings 600 weight, `-0.02em` tracking.
+- IBM Plex Mono via `.num` / `.figure`, only for GBP amounts, dates, working-day counts and risk scores.
+- Scale: `.page-title` 28/32px, section `text-xl`, `.section-title` 18px, body 16px, `.eyebrow` 13px.
 
-- Bricolage Grotesque (`font-display`) for headings and figures; Geist (`font-sans`) for everything else.
-- `.page-title` for the one h1 on a page, `.tile-title` for tile headings, `.figure` for the number a tile exists to show.
+## Components
+`.btn-primary` (one per view), `.btn-secondary`, `.btn-quiet`; `.field`, `.label`, `.hint`, `.field-error`;
+`.tabs` / `.tab` (underline, `aria-selected` or `aria-current`); `.pill`; `.note` (neutral aside);
+`.state-go|warn|stop`; `.table` (horizontal hairlines, `px-4 py-3`); `.page`, `.page-task` (46rem), `.lede`, `.link`.
 
-## Layout
-
-- `.page` sets the 76rem column. `.bento` is the grid; `.tile` is a 20px-radius borderless white block.
-- Do not nest tiles. Inside a tile, group with `bg-paper rounded-2xl` or a divider.
-- Long pages split by job: the plan uses tabs (all panels still print), processes use search and area chips.
-
-## Controls
-
-- Buttons and chips are pills, 44px minimum height. Fields are 12px-radius with a visible border.
-- `.chip` / `.chip-on` for filters and tabs.
-
-## Signature
-
-`DeadlineRunway`: a strip from today to the event day with each submission's last safe day marked. Used on the landing example and the plan overview.
+## Rules
+- Icons: `lucide-react`, `strokeWidth={1.75}`, `aria-hidden` beside text. No emoji or glyph icons.
+- Errors sit under their field with `aria-invalid` and `aria-describedby`.
+- Lists and tables stack at 390px; nothing scrolls sideways.
+- Copy: plain British English, written like a handbook. No hype words, no jokes on warnings or errors.
+- `.tile`, `.card`, `.bento` remain as neutral aliases for Merch Studio; do not use them in new work screens.

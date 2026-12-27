@@ -4,10 +4,10 @@ import { trackingDate, YEAR_STATE_LABEL, type YearItemState, type YearPlan } fro
 import { formatLongDate } from "@/domain/rules/presets";
 
 const STYLE: Record<YearItemState, string> = {
-  done: "border-go/40 bg-go-soft text-go",
+  done: "border-go-line bg-go-soft text-go",
   tracked: "border-line bg-wash text-ink",
-  missed: "border-stop/40 bg-stop-soft text-stop",
-  "due-soon": "border-warn/40 bg-warn-soft text-warn",
+  missed: "border-stop-line bg-stop-soft text-stop",
+  "due-soon": "border-warn-line bg-warn-soft text-warn",
   upcoming: "border-line bg-wash text-ink",
   passed: "border-line bg-wash text-mute",
 };
@@ -26,9 +26,9 @@ export function YearPlanView({ plan, societyId, canTrack = false }: { plan: Year
   return (
     <>
       <section aria-labelledby="year-dates" className="mt-10">
-        <h2 id="year-dates" className="font-display text-2xl font-medium">The Union&apos;s dates for {plan.year.label}</h2>
+        <h2 id="year-dates" className="text-xl font-semibold">The Union&apos;s dates for {plan.year.label}</h2>
         {societyId && plan.needDeadline.length > 0 ? (
-          <div className="mt-3 max-w-prose rounded-lg border border-warn/40 bg-warn-soft p-3 text-sm">
+          <div className="mt-3 max-w-prose rounded border border-warn-line bg-warn-soft p-3 text-sm">
             <p className="font-semibold">Which deadline are these for?</p>
             <p className="mt-1">
               These requests have no date, and the Union has more than one deadline for them this year, so they are not counted against any date below. Open each one and set the date you need it for to the deadline it is for.
@@ -65,7 +65,7 @@ export function YearPlanView({ plan, societyId, canTrack = false }: { plan: Year
                   ) : null}
                 </div>
                 <p>
-                  <span className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-sm font-semibold ${STYLE[state]}`}>
+                  <span className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-sm font-semibold ${STYLE[state]}`}>
                     <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-current" />
                     {YEAR_STATE_LABEL[state]}
                   </span>
@@ -78,7 +78,7 @@ export function YearPlanView({ plan, societyId, canTrack = false }: { plan: Year
 
       {plan.anyTime.length > 0 ? (
         <section aria-labelledby="year-anytime" className="mt-10">
-          <h2 id="year-anytime" className="font-display text-2xl font-medium">Every year, at any time</h2>
+          <h2 id="year-anytime" className="text-xl font-semibold">Every year, at any time</h2>
           <ul aria-labelledby="year-anytime" className="mt-3 divide-y divide-line border-y border-line">
             {plan.anyTime.map(({ process, why, requestId, done }) => (
               <li key={process.id} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-4">

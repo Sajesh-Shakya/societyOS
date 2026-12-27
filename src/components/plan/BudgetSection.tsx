@@ -29,7 +29,7 @@ function Lines({
 
   return (
     <section aria-labelledby={`budget-${kind}`}>
-      <h3 id={`budget-${kind}`} className="font-display text-xl font-medium">{title}</h3>
+      <h3 id={`budget-${kind}`} className="section-title">{title}</h3>
       {rows.length === 0 ? <p className="mt-2 text-sm text-mute">No {title.toLowerCase()} lines yet.</p> : null}
       <ul className="mt-2 divide-y divide-line border-y border-line">
         {rows.map(({ item, index }) => (
@@ -72,7 +72,7 @@ function Lines({
             </p>
             <button
               type="button"
-              className="btn-quiet no-print justify-self-end text-stop decoration-stop/40 sm:mt-5"
+              className="btn-quiet no-print justify-self-end text-mute decoration-line sm:mt-5"
               onClick={() => onChange(items.filter((_, j) => j !== index))}
             >
               Remove<span className="sr-only"> {item.label}</span>
@@ -108,21 +108,21 @@ export function BudgetSection({
       <dl aria-live="polite" className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
         <div className={stat}>
           <dt className="eyebrow">Costs</dt>
-          <dd className="mt-1 font-display text-2xl tabular-nums">{formatGbp(summary.expenses)}</dd>
+          <dd className="figure mt-1">{formatGbp(summary.expenses)}</dd>
         </div>
         <div className={stat}>
           <dt className="eyebrow">Income</dt>
-          <dd className="mt-1 font-display text-2xl tabular-nums">{formatGbp(summary.income)}</dd>
+          <dd className="figure mt-1">{formatGbp(summary.income)}</dd>
         </div>
         <div className={stat}>
           <dt className="eyebrow">{summary.net < 0 ? "Shortfall" : "Surplus"}</dt>
-          <dd className={`mt-1 font-display text-2xl tabular-nums ${summary.net < 0 ? "text-stop" : "text-go"}`}>
+          <dd className={`figure mt-1 ${summary.net < 0 ? "!text-stop" : "!text-go"}`}>
             {formatGbp(Math.abs(summary.net))}
           </dd>
         </div>
         <div className={stat}>
           <dt className="eyebrow">Break-even</dt>
-          <dd className="mt-1 font-display text-2xl tabular-nums">
+          <dd className="figure mt-1">
             {summary.breakEvenHeadcount === null ? "Not reachable" : `${summary.breakEvenHeadcount} people`}
           </dd>
         </div>

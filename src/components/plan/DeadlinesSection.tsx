@@ -50,9 +50,9 @@ export function DeadlinesSection({
 
   if (evaluation.requirements.length === 0) {
     return (
-      <div className="card p-5">
-        <p className="font-display text-xl">Nothing to submit for this event.</p>
-        <p className="mt-2 text-mute">
+      <div className="state-go max-w-task">
+        <p className="text-lg font-semibold">Nothing to submit for this event.</p>
+        <p className="mt-2 text-ink">
           Based on the details you confirmed, your annual paperwork covers it. If the plan changes, edit the details
           above and this list updates.
         </p>
@@ -61,7 +61,7 @@ export function DeadlinesSection({
   }
 
   return (
-    <ol className="space-y-4">
+    <ol className="max-w-4xl divide-y divide-line border-y border-line">
       {evaluation.requirements.map((req) => {
         const entry = entryFor(req, checklist);
         const done = entry.status === "submitted" || entry.status === "approved";
@@ -69,21 +69,21 @@ export function DeadlinesSection({
         const draftOpen = openDraft === req.id;
         const draft = draftOpen ? buildSubmissionDraft(content, evaluation, req) : "";
         return (
-          <li key={req.id} className="card p-4 sm:p-5">
+          <li key={req.id} className="py-6">
             <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
               <div className="min-w-0">
-                <h3 className="font-display text-xl font-medium">{req.title}</h3>
+                <h3 className="text-lg font-semibold">{req.title}</h3>
                 <p className="mt-0.5 text-sm text-mute">Filed in {req.system}</p>
               </div>
               <div className="sm:text-right">
-                <p className="font-semibold">{req.dueDate ? `By ${formatLongDate(req.dueDate)}` : "No fixed deadline"}</p>
+                <p className="num font-medium">{req.dueDate ? `By ${formatLongDate(req.dueDate)}` : "No fixed deadline"}</p>
                 {due ? <p className={`text-sm font-medium ${due.tone}`}>{due.text}</p> : null}
                 {done ? <p className="text-sm font-medium text-go">{STATUS_TEXT[entry.status]}</p> : null}
               </div>
             </div>
 
-            <p className="mt-3 leading-relaxed">{req.action}</p>
-            <p className="mt-2 text-sm text-mute">
+            <p className="mt-3 max-w-prose leading-relaxed">{req.action}</p>
+            <p className="mt-2 max-w-prose text-sm text-mute">
               <span className="font-semibold text-ink">Why: </span>
               {req.because.join("; ")}
               {req.leadCalendar
@@ -98,7 +98,7 @@ export function DeadlinesSection({
               <SourceLink source={req.source} />
             </div>
 
-            <div className="no-print mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-[10rem_12rem_1fr]">
+            <div className="no-print mt-4 grid gap-3 sm:grid-cols-[10rem_12rem_1fr]">
               <div>
                 <label htmlFor={`status-${req.id}`} className="label">Status</label>
                 <select
@@ -133,7 +133,7 @@ export function DeadlinesSection({
                   maxLength={1000}
                   value={entry.notes}
                   onChange={(e) => update(req, { notes: e.target.value })}
-                  placeholder="e.g. waiting on coach quote"
+                  placeholder="Waiting on coach quote…"
                 />
               </div>
             </div>
@@ -150,7 +150,7 @@ export function DeadlinesSection({
               </button>
               {draftOpen ? (
                 <div id={`draft-${req.id}`} className="mt-2">
-                  <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-wash p-3 font-mono text-[13px] leading-relaxed">
+                  <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded border border-line bg-wash p-3 font-mono text-[13px] leading-relaxed">
                     {draft}
                   </pre>
                   <div className="mt-2 flex flex-wrap items-center gap-3">

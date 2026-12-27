@@ -1,17 +1,24 @@
 "use client";
 
+import { CircleAlert } from "lucide-react";
 import { useActionState, useState } from "react";
 import type { FormState } from "@/app/app/actions";
 import { RULEBOOKS } from "@/domain/rules/registry";
 
 type Action = (prev: FormState, form: FormData) => Promise<FormState>;
 
-export function FormMessage({ state }: { state: FormState }) {
+/** Pass `id` and spread `errorProps(state, id)` on the field the message is about, so the error is announced with it. */
+export function FormMessage({ state, id }: { state: FormState; id?: string }) {
   if (state.error) {
-    return <p role="alert" className="rounded-lg border border-stop/40 bg-stop-soft px-3 py-2 text-sm font-medium text-stop">{state.error}</p>;
+    return (
+      <p id={id} role="alert" className="field-error">
+        <CircleAlert aria-hidden size={16} strokeWidth={1.75} className="mt-0.5 shrink-0" />
+        {state.error}
+      </p>
+    );
   }
   if (state.notice) {
-    return <p role="status" className="rounded-lg border border-line bg-wash px-3 py-2 text-sm">{state.notice}</p>;
+    return <p role="status" className="note py-2 text-sm">{state.notice}</p>;
   }
   return null;
 }
@@ -23,15 +30,18 @@ export function LoginForm({ action, next }: { action: Action; next: string }) {
       <input type="hidden" name="next" value={next} />
       <div>
         <label htmlFor="login-email" className="label">Email address</label>
-        <input id="login-email" name="email" type="email" required autoComplete="email" className="field" maxLength={254} />
+        <input id="login-email" {...errorProps(state, "login-error")} name="email" type="email" required autoComplete="email" className="field" maxLength={254} />
       </div>
-      <FormMessage state={state} />
+      <FormMessage state={state} id="login-error" />
       <button type="submit" className="btn-primary w-full sm:w-auto" disabled={pending}>
         {pending ? "Sending…" : "Email me a sign-in link"}
       </button>
     </form>
   );
 }
+
+export const errorProps = (state: FormState, id: string) =>
+  state.error ? ({ "aria-invalid": true, "aria-describedby": id } as const) : {};
 
 const UNIONS = RULEBOOKS.flatMap((r) =>
   r.bodies.map((b) => ({ value: `${r.id}:${b.id}`, universityId: r.id, bodyId: b.id, label: r.bodies.length > 1 ? `${r.name}: ${b.name}` : r.name })),
@@ -44,7 +54,7 @@ export function CreateSocietyForm({ action }: { action: Action }) {
     <form action={submit} className="space-y-4">
       <div>
         <label htmlFor="society-name" className="label">Society name</label>
-        <input id="society-name" name="name" required minLength={2} maxLength={80} className="field" autoComplete="organization" />
+        <input id="society-name" {...errorProps(state, "society-error")} name="name" required minLength={2} maxLength={80} className="field" autoComplete="organization" />
       </div>
       <div>
         <label htmlFor="society-union" className="label">Union it is registered with</label>
@@ -61,7 +71,7 @@ export function CreateSocietyForm({ action }: { action: Action }) {
         <input type="hidden" name="universityId" value={union.universityId} />
         <input type="hidden" name="bodyId" value={union.bodyId} />
       </div>
-      <FormMessage state={state} />
+      <FormMessage state={state} id="society-error" />
       <button type="submit" className="btn-primary" disabled={pending}>{pending ? "Creating…" : "Create society"}</button>
     </form>
   );
@@ -85,7 +95,7 @@ export function InviteForm({ action }: { action: Action }) {
       <div className="grid gap-3 sm:grid-cols-[1fr_10rem]">
         <div>
           <label htmlFor="invite-email" className="label">Email address</label>
-          <input id="invite-email" name="email" type="email" required maxLength={254} className="field" autoComplete="off" />
+          <input id="invite-email" {...errorProps(state, "invite-error")} name="email" type="email" required maxLength={254} className="field" autoComplete="off" />
         </div>
         <div>
           <label htmlFor="invite-role" className="label">Role</label>
@@ -94,7 +104,7 @@ export function InviteForm({ action }: { action: Action }) {
           </select>
         </div>
       </div>
-      <FormMessage state={state} />
+      <FormMessage state={state} id="invite-error" />
       <button type="submit" className="btn-primary" disabled={pending}>{pending ? "Sending…" : "Send invite"}</button>
     </form>
   );

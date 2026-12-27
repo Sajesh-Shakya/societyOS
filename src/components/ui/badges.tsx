@@ -1,15 +1,16 @@
+import { BadgeCheck } from "lucide-react";
 import type { Confidence, ReadinessStatus, Source } from "@/domain/rules/types";
 import { STATUS_LABEL } from "@/domain/rules/evaluate";
 
 const STATUS_STYLE: Record<ReadinessStatus, string> = {
-  ready: "border-go/40 bg-go-soft text-go",
-  action_required: "border-warn/40 bg-warn-soft text-warn",
-  deadline_at_risk: "border-stop/40 bg-stop-soft text-stop",
+  ready: "border-go-line bg-go-soft text-go",
+  action_required: "border-warn-line bg-warn-soft text-warn",
+  deadline_at_risk: "border-stop-line bg-stop-soft text-stop",
 };
 
 export function StatusPill({ status }: { status: ReadinessStatus }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-semibold ${STATUS_STYLE[status]}`}>
+    <span className={`pill ${STATUS_STYLE[status]}`}>
       <span aria-hidden className="h-2 w-2 rounded-full bg-current" />
       {STATUS_LABEL[status]}
     </span>
@@ -19,9 +20,9 @@ export function StatusPill({ status }: { status: ReadinessStatus }) {
 /** Verified rules cite a union page. Everything else is labelled so nobody mistakes it for policy. */
 export function ConfidenceBadge({ confidence }: { confidence: Confidence }) {
   return confidence === "verified" ? (
-    <span className="inline-flex rounded-full border border-go/40 bg-go-soft px-2 py-0.5 text-xs font-semibold text-go">Verified rule</span>
+    <span className="pill border-line bg-card text-mute"><BadgeCheck aria-hidden size={14} strokeWidth={1.75} />Verified rule</span>
   ) : (
-    <span className="inline-flex rounded-full border border-warn/40 bg-warn-soft px-2 py-0.5 text-xs font-semibold text-warn">
+    <span className="pill border-warn-line bg-warn-soft text-warn">
       Confirm with your union
     </span>
   );
@@ -31,7 +32,7 @@ export function ConfidenceBadge({ confidence }: { confidence: Confidence }) {
 export function SourceLink({ source }: { source: Source | null }) {
   if (!source) return null;
   return (
-    <a href={source.url} target="_blank" rel="noopener noreferrer" className="text-sm text-accent underline decoration-accent/40 underline-offset-4 hover:decoration-accent">
+    <a href={source.url} target="_blank" rel="noopener noreferrer" className="link text-sm">
       Source: {source.title}
       <span className="sr-only"> (opens in a new tab)</span>
     </a>

@@ -35,14 +35,14 @@ export default async function CampaignPage({ params, searchParams }: { params: P
     <div className="mx-auto grid max-w-[1100px] gap-5 px-4 py-6 lg:grid-cols-[1fr_400px]">
       <div>
         {sp.paid && (confirmed
-          ? <p role="status" className="mb-4 rounded-lg border border-go/30 bg-go-soft px-3 py-2 text-sm font-semibold text-go">Payment received. Your order is in the batch.</p>
-          : <p role="status" className="mb-4 rounded-lg border border-line bg-wash px-3 py-2 text-sm">We are confirming your payment. Refresh this page in a minute to see your order in the batch.</p>)}
-        {sp.cancelled && <p role="status" className="mb-4 rounded-lg border border-line bg-wash px-3 py-2 text-sm">Checkout cancelled. You have not been charged.</p>}
+          ? <p role="status" className="mb-4 rounded border border-go-line bg-go-soft px-3 py-2 text-sm font-semibold text-go">Payment received. Your order is in the batch.</p>
+          : <p role="status" className="mb-4 rounded border border-line bg-wash px-3 py-2 text-sm">We are confirming your payment. Refresh this page in a minute to see your order in the batch.</p>)}
+        {sp.cancelled && <p role="status" className="mb-4 rounded border border-line bg-wash px-3 py-2 text-sm">Checkout cancelled. You have not been charged.</p>}
         <p className="text-xs font-semibold uppercase tracking-wide text-mute">{c.societyName} · group buy</p>
-        <h1 className="mt-1 text-2xl font-display font-medium tracking-tight sm:text-4xl">{c.title}</h1>
+        <h1 className="mt-1 page-title">{c.title}</h1>
         <div className="mt-4 grid grid-cols-2 gap-3">
           {(["front", "back"] as const).map((v) => (
-            <figure key={v} className="rounded-2xl border border-line bg-card p-2"><FlatSvg config={loaded.config} view={v} artwork={artwork} className="h-52 w-full sm:h-80" /></figure>
+            <figure key={v} className="rounded-sheet border border-line bg-card p-2"><FlatSvg config={loaded.config} view={v} artwork={artwork} className="h-52 w-full sm:h-80" /></figure>
           ))}
         </div>
         <p className="mt-3 text-sm text-mute">{style.name} · {loaded.config.fabric.composition}{loaded.config.fabric.gsm ? ` · ${loaded.config.fabric.gsm} GSM` : ""}</p>
@@ -67,7 +67,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
             ))}
           </ul>
           <p className="mt-3 text-sm"><strong>{c.open ? `${days} day${days === 1 ? "" : "s"} left` : "Closed"}</strong> · orders close {new Date(c.closesAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" })}</p>
-          {c.sampleFirst && <p className="mt-2 rounded-lg bg-wash px-3 py-2 text-xs"><strong>Sample first:</strong> a physical sample is made and approved before the bulk order is paid for.</p>}
+          {c.sampleFirst && <p className="mt-2 rounded bg-wash px-3 py-2 text-xs"><strong>Sample first:</strong> a physical sample is made and approved before the bulk order is paid for.</p>}
         </section>
         <OrderForm campaign={c} oneSize={isOneSize(style)} sandbox={sandbox} />
         <p className="text-xs text-mute">Sold by {BRAND.merchantOfRecord}, the UK merchant of record. Made to order in Sialkot, Pakistan. Typical delivery is 5 to 7 weeks after the batch closes.</p>

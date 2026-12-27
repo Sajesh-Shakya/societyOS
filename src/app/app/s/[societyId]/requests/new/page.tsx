@@ -31,7 +31,7 @@ export default async function NewRequestPage({
       <p className="text-sm">
         <Link href={`/app/s/${society.id}`} className="text-accent underline decoration-accent/40 underline-offset-4 hover:decoration-accent">{society.name}</Link>
       </p>
-      <h1 className="mt-6 font-display text-3xl font-medium tracking-tight">Track a union request</h1>
+      <h1 className="mt-6 page-title">Track a union request</h1>
       <p className="mt-3 leading-relaxed text-mute">
         SocOS works out when it has to go in and reminds the committee. A committee member submits it in the union&apos;s own system.
       </p>

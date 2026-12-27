@@ -9,9 +9,9 @@ const COLUMNS = [
 
 export function SiteFooter() {
   return (
-    <footer className="no-print mt-10">
-      <div className="page pb-8">
-        <div className="tile grid gap-8 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+    <footer className="no-print border-t border-line bg-card">
+      <div className="page py-10">
+        <div className="grid gap-8 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div>
             <Logo />
             <p className="mt-4 max-w-prose text-sm leading-relaxed text-mute">

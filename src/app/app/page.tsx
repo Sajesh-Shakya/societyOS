@@ -9,9 +9,9 @@ export default async function WorkspaceHome() {
   const session = await requireSession("/app");
   const societies = await listSocieties(session);
   return (
-    <div className="mx-auto max-w-page px-4 py-8 sm:px-6 sm:py-12">
-      <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">Your societies</h1>
-      <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_24rem]">
+    <div className="page-task py-8 sm:py-12">
+      <h1 className="page-title">Your societies</h1>
+      <div className="mt-8 space-y-12">
         <section aria-label="Societies you belong to">
           {societies.length === 0 ? (
             <p className="max-w-prose leading-relaxed text-mute">
@@ -30,8 +30,8 @@ export default async function WorkspaceHome() {
             </ul>
           )}
         </section>
-        <section aria-labelledby="new-society" className="card self-start p-4 sm:p-6">
-          <h2 id="new-society" className="font-display text-xl font-medium">Create a society</h2>
+        <section aria-labelledby="new-society" className="section">
+          <h2 id="new-society" className="section-title">Create a society</h2>
           <div className="mt-4"><CreateSocietyForm action={createSocietyAction} /></div>
         </section>
       </div>

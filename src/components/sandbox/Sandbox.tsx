@@ -1,6 +1,7 @@
 "use client";
 
 import { applyFacts } from "@/domain/plan-edit";
+import { ArrowLeft, CircleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { postJson } from "@/client/api";
@@ -37,18 +38,34 @@ interface Props {
   saveEvent?: (content: PlanContent) => Promise<{ ok: true; path: string } | { ok: false; error: string }>;
 }
 
-function Steps({ current }: { current: 1 | 2 }) {
+function StepHeading({ n, of, children }: { n: number; of: number; children: React.ReactNode }) {
   return (
-    <ol className="flex flex-wrap gap-2 text-sm font-semibold" aria-label="Progress">
-      {["Describe the event", "Check what we found"].map((label, i) => (
-        <li key={label} aria-current={current === i + 1 ? "step" : undefined} className={`inline-flex min-h-9 items-center gap-2 rounded-full px-3.5 ${current === i + 1 ? "bg-ink text-white" : "bg-card text-mute"}`}>
-          <span aria-hidden>{i + 1}</span>
-          {label}
-        </li>
-      ))}
-    </ol>
+    <>
+      <p className="eyebrow">Step <span className="num">{n}</span> of <span className="num">{of}</span></p>
+      <h2 className="section-title mt-1">{children}</h2>
+    </>
   );
 }
+
+/** An answer already given, with a way back to it. */
+function Answered({ label, value, onChange }: { label: string; value: string; onChange?: () => void }) {
+  return (
+    <div className="grid grid-cols-[1fr_auto] items-start gap-x-4 border-b border-line py-3">
+      <dt className="eyebrow col-start-1">{label}</dt>
+      <dd className="col-start-1 mt-0.5 line-clamp-2 min-w-0 break-words text-[15px]">{value}</dd>
+      {onChange ? (
+        <dd className="col-start-2 row-span-2 row-start-1">
+          <button type="button" className="btn-quiet" onClick={onChange}>
+            Change<span className="sr-only"> {label.toLowerCase()}</span>
+          </button>
+        </dd>
+      ) : null}
+    </div>
+  );
+}
+
+const OPTION = "flex min-h-12 cursor-pointer items-center gap-3 rounded border px-4 py-2.5";
+const optionClass = (on: boolean) => `${OPTION} ${on ? "border-accent bg-accent-soft" : "border-line bg-card hover:border-faint"}`;
 
 export function Sandbox({ today, society, saveEvent }: Props) {
   const router = useRouter();
@@ -84,6 +101,13 @@ export function Sandbox({ today, society, saveEvent }: Props) {
       return null;
     }
   }, [draft, factsValid, today]);
+
+  const back = (selector: string) => {
+    setDraft(null);
+    setError(null);
+    // The intake form mounts on the next paint; move focus to the step being changed.
+    requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>(selector)?.focus()));
+  };
 
   async function extract() {
     setError(null);
@@ -128,27 +152,35 @@ export function Sandbox({ today, society, saveEvent }: Props) {
     router.push(`/plan/${res.data.id}`);
   }
 
+  const stepCount = society ? 2 : 3;
+  const textError = error !== null && !draft && text.trim().length < 10;
+
   if (draft) {
     return (
-      <div className="page py-6 sm:py-8">
-        <Steps current={2} />
-        <p className="eyebrow mt-6">{rulebook.name}</p>
-        <h1 ref={confirmRef} tabIndex={-1} className="page-title mt-1 outline-none">
+      <div data-union={universityId} className="page-task py-8 sm:py-12">
+        <h1 ref={confirmRef} tabIndex={-1} className="page-title outline-none">
           Check what we found
         </h1>
-        <p className="mt-3 max-w-prose leading-relaxed text-mute">
+        <p className="lede">
           Deadlines depend on these details, so correct anything that is wrong.
           {draft.missing.length > 0 ? " Fields marked in amber were not in your text." : ""}
         </p>
 
-        <div className="bento mt-6 lg:grid-cols-[1fr_22rem]">
-          <form
-            className="tile"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void save();
-            }}
-          >
+        <dl className="mt-8 border-t border-line">
+          <Answered label="Union" value={rulebook.bodies.length > 1 ? `${rulebook.name}, ${body.name}` : rulebook.name} onChange={society ? undefined : () => back('input[name="university"]:checked')} />
+          <Answered label={mode === "describe" ? "Event description" : "Committee chat"} value={text} onChange={() => back("#event-text")} />
+        </dl>
+
+        <form
+          className="mt-8"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+        >
+          <StepHeading n={stepCount} of={stepCount}>Confirm the details that set your deadlines</StepHeading>
+          <div className="mt-5">
             <FactsForm
               facts={draft.content.facts}
               missing={stillMissing}
@@ -158,223 +190,222 @@ export function Sandbox({ today, society, saveEvent }: Props) {
                 setDraft({ ...draft, content: { ...applyFacts(draft.content, facts), facts } });
               }}
             />
-            {stillMissing.length > 0 ? (
-              <label className="mt-5 flex min-h-11 items-start gap-3 rounded-xl border border-warn/40 bg-warn-soft p-3">
-                <input
-                  type="checkbox"
-                  className="mt-1 h-5 w-5 shrink-0 accent-accent"
-                  checked={false}
-                  onChange={() => setTouched((t) => [...new Set([...t, ...stillMissing])])}
-                />
-                <span className="text-sm font-medium">
-                  The values shown for {stillMissing.map((f) => MISSING_LABEL[f]).join(" and ")} are correct.
-                </span>
-              </label>
-            ) : null}
-            {error ? (
-              <p role="alert" className="mt-5 rounded-xl border border-stop/40 bg-stop-soft px-3 py-2 text-sm font-medium text-stop">
-                {error}
-              </p>
-            ) : null}
-            <div className="mt-6 flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-between">
-              <button type="button" className="btn-secondary" onClick={() => { setDraft(null); setError(null); }}>
-                Back to description
-              </button>
-              <button type="submit" className="btn-primary" disabled={busy !== null}>
-                {busy === "save" ? "Building plan…" : "Build my plan"}
-              </button>
-            </div>
-          </form>
+          </div>
+          {stillMissing.length > 0 ? (
+            <label className="state-warn mt-6 flex min-h-11 cursor-pointer items-start gap-3">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-5 w-5 shrink-0 accent-accent"
+                checked={false}
+                onChange={() => setTouched((t) => [...new Set([...t, ...stillMissing])])}
+              />
+              <span className="text-sm font-medium">
+                The values shown for {stillMissing.map((f) => MISSING_LABEL[f]).join(" and ")} are correct.
+              </span>
+            </label>
+          ) : null}
 
-          <aside aria-live="polite" className="self-start lg:sticky lg:top-6">
-            <div className="tile-sky">
-              <p className="eyebrow text-ink">Preview</p>
-              {preview ? (
-                <>
-                  <div className="mt-3"><StatusPill status={preview.status} /></div>
-                  {preview.requirements.length === 0 ? (
-                    <p className="mt-3 text-sm">No submissions needed for an event like this.</p>
-                  ) : (
-                    <ul className="mt-3 divide-y divide-ink/15">
-                      {preview.requirements.map((r) => (
-                        <li key={r.id} className="py-2">
-                          <p className="font-display text-lg font-semibold leading-tight">{r.dueDate ? `By ${formatLongDate(r.dueDate)}` : "No fixed deadline"}</p>
-                          <p className="text-sm">{r.title}</p>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </>
-              ) : (
-                <p className="mt-3 text-sm">Complete the details to see what is required.</p>
-              )}
+          <section aria-live="polite" aria-labelledby="preview-h" className="section mt-8">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="preview-h" className="section-title">What this event needs</h2>
+              {preview ? <StatusPill status={preview.status} /> : null}
             </div>
-            <p className="mt-3 px-1 text-xs text-mute">
-              Facts read by {draft.telemetry.provider === "mock" ? "built-in text rules (no AI model configured)" : `${draft.telemetry.provider} ${draft.telemetry.model}`} in{" "}
-              {draft.telemetry.latencyMs} ms.
-              {draft.telemetry.outcome.startsWith("fallback") ? " The AI model did not respond in time, so built-in text rules were used." : ""}
+            {preview ? (
+              preview.requirements.length === 0 ? (
+                <p className="mt-3 text-[15px] text-mute">No submissions needed for an event like this.</p>
+              ) : (
+                <ul className="mt-2">
+                  {preview.requirements.map((r) => (
+                    <li key={r.id} className="flex flex-col gap-0.5 border-b border-line py-3 last:border-0 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
+                      <span className="text-[15px] font-medium">{r.title}</span>
+                      <span className="num shrink-0 text-sm text-mute">{r.dueDate ? `By ${formatLongDate(r.dueDate)}` : "No fixed deadline"}</span>
+                    </li>
+                  ))}
+                </ul>
+              )
+            ) : (
+              <p className="mt-3 text-[15px] text-mute">Complete the details to see what is required.</p>
+            )}
+          </section>
+
+          {error ? (
+            <p role="alert" className="state-stop mt-6 flex items-start gap-2 text-sm font-medium">
+              <CircleAlert aria-hidden size={18} strokeWidth={1.75} className="mt-0.5 shrink-0" />
+              {error}
             </p>
-          </aside>
-        </div>
+          ) : null}
+          <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <button type="button" className="btn-secondary" onClick={() => back("#event-text")}>
+              <ArrowLeft aria-hidden size={18} strokeWidth={1.75} />
+              Back to description
+            </button>
+            <button type="submit" className="btn-primary px-6" disabled={busy !== null}>
+              {busy === "save" ? "Building plan…" : "Build my plan"}
+            </button>
+          </div>
+          <p className="mt-6 text-[13px] text-faint">
+            Facts read by {draft.telemetry.provider === "mock" ? "built-in text rules (no AI model configured)" : `${draft.telemetry.provider} ${draft.telemetry.model}`} in{" "}
+            <span className="num">{draft.telemetry.latencyMs} ms</span>.
+            {draft.telemetry.outcome.startsWith("fallback") ? " The AI model did not respond in time, so built-in text rules were used." : ""}
+          </p>
+        </form>
       </div>
     );
   }
 
+  const presets = rulebook.presets.filter((p) => !society || p.bodyId === society.bodyId);
+
   return (
-    <div className="page py-6 sm:py-8">
-      <Steps current={1} />
-      <p className="eyebrow mt-6">{society ? society.name : "Sandbox"}</p>
+    <div data-union={universityId} className="page-task py-8 sm:py-12">
+      <p className="eyebrow">{society ? society.name : "Sandbox"}</p>
       <h1 className="page-title mt-1">What are you planning?</h1>
-      <p className="mt-3 max-w-prose leading-relaxed text-mute">
+      <p className="lede">
         Say what the event is, when it is, how many people are coming and what it costs. You will check the details
         before anything is saved.
       </p>
 
       <form
-        className="bento mt-6 lg:grid-cols-[1fr_22rem]"
+        className="mt-8 space-y-10"
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
           void extract();
         }}
       >
-        <div className="tile space-y-6">
-          <fieldset hidden={society !== undefined}>
-            <legend className="label">Your union</legend>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {RULEBOOKS.map((r) => (
-                <label
-                  key={r.id}
-                  className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border px-4 py-2 ${r.id === universityId ? "border-accent bg-accent-soft" : "border-ink/25 bg-card hover:border-ink/60"}`}
-                >
-                  <input type="radio" name="university" className="h-5 w-5 accent-accent" checked={r.id === universityId} onChange={() => chooseUniversity(r.id)} />
-                  <span>
-                    <span className="block font-semibold">{r.name}</span>
-                    <span className="block text-sm text-mute">{r.university}</span>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-
-          {rulebook.bodies.length > 1 && !society ? (
+        {society ? null : (
+          <section className="section">
             <fieldset>
-              <legend className="label">Which body is your group registered with?</legend>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {rulebook.bodies.map((b) => (
-                  <label
-                    key={b.id}
-                    className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl border px-4 py-2 ${b.id === body.id ? "border-accent bg-accent-soft" : "border-ink/25 bg-card hover:border-ink/60"}`}
-                  >
-                    <input type="radio" name="body" className="h-5 w-5 accent-accent" checked={b.id === body.id} onChange={() => setBodyId(b.id)} />
-                    <span className="font-medium">{b.name}</span>
+              <legend className="contents"><StepHeading n={1} of={stepCount}>Your union</StepHeading></legend>
+              <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                {RULEBOOKS.map((r) => (
+                  <label key={r.id} className={optionClass(r.id === universityId)}>
+                    <input type="radio" name="university" className="h-5 w-5 shrink-0 accent-accent" checked={r.id === universityId} onChange={() => chooseUniversity(r.id)} />
+                    <span>
+                      <span className="block font-semibold">{r.name}</span>
+                      <span className="block text-sm text-mute">{r.university}</span>
+                    </span>
                   </label>
                 ))}
               </div>
-              {body.notice ? (
-                <p role="status" className="mt-3 rounded-xl border border-warn/40 bg-warn-soft px-3 py-2 text-sm text-warn">
-                  <strong>Check with the Athletic Union.</strong> {body.notice}
-                </p>
-              ) : null}
             </fieldset>
-          ) : null}
-          {society && body.notice ? (
-            <p role="status" className="rounded-xl border border-warn/40 bg-warn-soft px-3 py-2 text-sm text-warn">
-              <strong>Check with the Athletic Union.</strong> {body.notice}
-            </p>
-          ) : null}
 
-          <div>
-            <div role="tablist" aria-label="Input type" className="mb-4 inline-flex flex-wrap gap-1 rounded-full bg-wash p-1">
-              {(["describe", "chat"] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === m}
-                  onClick={() => setMode(m)}
-                  className={`min-h-10 rounded-full px-4 text-sm font-semibold ${mode === m ? "bg-ink text-white" : "text-ink hover:bg-card"}`}
-                >
-                  {m === "describe" ? "Describe the event" : "Paste a committee chat"}
-                </button>
-              ))}
-            </div>
+            {rulebook.bodies.length > 1 ? (
+              <fieldset className="mt-6">
+                <legend className="label">Which body is your group registered with?</legend>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {rulebook.bodies.map((b) => (
+                    <label key={b.id} className={optionClass(b.id === body.id)}>
+                      <input type="radio" name="body" className="h-5 w-5 shrink-0 accent-accent" checked={b.id === body.id} onChange={() => setBodyId(b.id)} />
+                      <span className="font-medium">{b.name}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            ) : null}
+          </section>
+        )}
+        {body.notice ? (
+          <p role="status" className="state-warn text-sm">
+            <strong>Check with the Athletic Union.</strong> {body.notice}
+          </p>
+        ) : null}
+
+        <section className="section">
+          <StepHeading n={society ? 1 : 2} of={stepCount}>The event</StepHeading>
+          <div role="tablist" aria-label="Input type" className="tabs mt-4">
+            {(["describe", "chat"] as const).map((m) => (
+              <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className="tab">
+                {m === "describe" ? "Describe the event" : "Paste a committee chat"}
+              </button>
+            ))}
+          </div>
+          <div className="mt-5">
             <label htmlFor="event-text" className="label">
               {mode === "describe" ? "Event description" : "Committee chat"}
             </label>
+            <p id="event-text-hint" className="mb-2 text-sm text-mute">
+              {society
+                ? "Only your committee can see this event. Still leave out phone numbers and student numbers."
+                : mode === "chat"
+                  ? "Remove names and phone numbers first. Plans are public links."
+                  : "Do not include names, student numbers or phone numbers."}
+            </p>
             <textarea
               id="event-text"
-              className="field min-h-48 leading-relaxed"
+              autoComplete="off"
+              className="field min-h-44 leading-relaxed"
               maxLength={MAX_INPUT_CHARS}
               value={text}
               onChange={(e) => setText(e.target.value)}
-              aria-describedby="event-text-hint"
+              aria-invalid={textError || undefined}
+              aria-describedby={textError ? "event-text-error event-text-hint" : "event-text-hint"}
               placeholder={
                 mode === "describe"
-                  ? "e.g. Pub quiz in the union bar on 12 March for about 60 people. Prizes £80, room hire £150. Tickets £4."
-                  : "Paste the messages where the plan was discussed."
+                  ? "Pub quiz in the union bar on 12 March for about 60 people. Prizes £80, room hire £150. Tickets £4…"
+                  : "Paste the messages where the plan was discussed…"
               }
             />
-            <div id="event-text-hint" className="mt-1 flex flex-wrap justify-between gap-x-4 text-sm text-mute">
-              <span>
-                {society
-                  ? "Only your committee can see this event. Still leave out phone numbers and student numbers."
-                  : mode === "chat"
-                    ? "Remove names and phone numbers first. Plans are public links."
-                    : "Do not include names, student numbers or phone numbers."}
-              </span>
-              <span>{text.length.toLocaleString("en-GB")} / {MAX_INPUT_CHARS.toLocaleString("en-GB")}</span>
+            <div className="mt-1.5 flex items-start justify-between gap-4">
+              {textError ? (
+                <p id="event-text-error" role="alert" className="field-error mt-0">
+                  <CircleAlert aria-hidden size={16} strokeWidth={1.75} className="mt-0.5 shrink-0" />
+                  {error}
+                </p>
+              ) : <span />}
+              <span className="num shrink-0 text-[13px] text-faint">{text.length.toLocaleString("en-GB")} / {MAX_INPUT_CHARS.toLocaleString("en-GB")}</span>
             </div>
           </div>
 
-          {error ? (
-            <p role="alert" className="rounded-xl border border-stop/40 bg-stop-soft px-3 py-2 text-sm font-medium text-stop">
-              {error}
-            </p>
-          ) : null}
-
-          <button type="submit" className="btn-primary w-full px-6 text-base sm:w-auto" disabled={busy !== null}>
-            {busy === "extract" ? "Reading your event…" : "Find my deadlines"}
-          </button>
-        </div>
-
-        <aside className="tile-lilac self-start">
-          <h2 className="tile-title">Or start from an example</h2>
-          <ul className="mt-3 space-y-2">
-            {rulebook.presets.filter((p) => !society || p.bodyId === society.bodyId).map((p) => (
-              <li key={p.id}>
+          <div className="mt-6">
+            <h3 className="text-sm font-semibold">Or start from an example</h3>
+            <ul className="mt-2 border-t border-line">
+              {presets.map((p) => (
+                <li key={p.id} className="border-b border-line">
+                  <button
+                    type="button"
+                    className="flex min-h-12 w-full flex-wrap items-center justify-between gap-x-4 py-2.5 text-left hover:bg-wash"
+                    onClick={() => {
+                      setMode("describe");
+                      setBodyId(p.bodyId);
+                      setText(renderPreset(p, today));
+                      setError(null);
+                    }}
+                  >
+                    <span className="text-[15px] font-medium">{p.label}</span>
+                    <span className="text-sm text-mute">{p.trigger === "high" ? "Needs approvals" : "Low paperwork"}</span>
+                  </button>
+                </li>
+              ))}
+              <li className="border-b border-line">
                 <button
                   type="button"
-                  className="w-full rounded-2xl border border-transparent bg-card px-4 py-3 text-left hover:border-accent"
+                  className="flex min-h-12 w-full flex-wrap items-center justify-between gap-x-4 py-2.5 text-left hover:bg-wash"
                   onClick={() => {
-                    setMode("describe");
-                    setBodyId(p.bodyId);
-                    setText(renderPreset(p, today));
+                    setMode("chat");
+                    setText(CHAT_EXAMPLE);
                     setError(null);
                   }}
                 >
-                  <span className="block text-[15px] font-semibold">{p.label}</span>
-                  <span className="block text-sm text-mute">
-                    {p.trigger === "high" ? "Needs approvals" : "Low paperwork"}
-                  </span>
+                  <span className="text-[15px] font-medium">Committee chat about a spring ball</span>
+                  <span className="text-sm text-mute">Pasted group chat</span>
                 </button>
               </li>
-            ))}
-            <li>
-              <button
-                type="button"
-                className="w-full rounded-2xl border border-transparent bg-card px-4 py-3 text-left hover:border-accent"
-                onClick={() => {
-                  setMode("chat");
-                  setText(CHAT_EXAMPLE);
-                  setError(null);
-                }}
-              >
-                <span className="block text-[15px] font-semibold">Committee chat about a spring ball</span>
-                <span className="block text-sm text-mute">Pasted group chat</span>
-              </button>
-            </li>
-          </ul>
-        </aside>
+            </ul>
+          </div>
+        </section>
+
+        <div>
+          {error && !textError ? (
+            <p role="alert" className="state-stop mb-5 flex items-start gap-2 text-sm font-medium">
+              <CircleAlert aria-hidden size={18} strokeWidth={1.75} className="mt-0.5 shrink-0" />
+              {error}
+            </p>
+          ) : null}
+          <button type="submit" className="btn-primary w-full px-6 sm:w-auto" disabled={busy !== null}>
+            {busy === "extract" ? "Reading your event…" : "Find my deadlines"}
+          </button>
+          <p className="mt-3 text-sm text-mute">Next: confirm the date, attendance and spend we found.</p>
+        </div>
       </form>
     </div>
   );

@@ -42,11 +42,11 @@ export default async function RequestPage({ params }: { params: Promise<{ societ
           <Link href={`/app/s/${society.id}/events/${event.id}`} className="text-accent underline decoration-accent/40 underline-offset-4 hover:decoration-accent">{event.content.facts.title}</Link>
         </p>
       ) : null}
-      <h1 className="mt-3 break-words font-display text-3xl font-medium tracking-tight sm:text-4xl">{request.title}</h1>
+      <h1 className="mt-3 break-words page-title">{request.title}</h1>
 
       <section aria-labelledby="standing-heading" className="card mt-6 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="standing-heading" className="font-display text-xl font-medium">Where it stands</h2>
+          <h2 id="standing-heading" className="section-title">Where it stands</h2>
           <RequestStatePill state={tracking.state} />
         </div>
         <p className="mt-3 leading-relaxed">{tracking.next}</p>
@@ -59,7 +59,7 @@ export default async function RequestPage({ params }: { params: Promise<{ societ
 
       {money ? (
         <section aria-labelledby="money-heading" className="card mt-6 p-4 sm:p-5">
-          <h2 id="money-heading" className="font-display text-xl font-medium">{money.heading}</h2>
+          <h2 id="money-heading" className="section-title">{money.heading}</h2>
           <p className="mt-2 max-w-prose leading-relaxed">{money.text.replace(/\d{4}-\d{2}-\d{2}/g, (d) => formatLongDate(d))}</p>
           <p className="mt-2 text-sm">
             <Link href="/money" className="text-accent underline decoration-accent/40 underline-offset-4 hover:decoration-accent">Open the money helper</Link>
@@ -69,7 +69,7 @@ export default async function RequestPage({ params }: { params: Promise<{ societ
 
       {forms.length > 0 ? (
         <section aria-labelledby="pack-heading" className="card mt-6 p-4 sm:p-5">
-          <h2 id="pack-heading" className="font-display text-xl font-medium">The union&apos;s form</h2>
+          <h2 id="pack-heading" className="section-title">The union&apos;s form</h2>
           <p className="mt-2 leading-relaxed">
             {request.form && pack
               ? pack.ready
@@ -91,7 +91,7 @@ export default async function RequestPage({ params }: { params: Promise<{ societ
 
       <div className="mt-8 grid gap-10 lg:grid-cols-2">
         <section aria-labelledby="details-heading">
-          <h2 id="details-heading" className="font-display text-2xl font-medium">Details</h2>
+          <h2 id="details-heading" className="text-xl font-semibold">Details</h2>
           <div className="mt-4">
             <RequestForm
               key={`${request.status}-${request.submittedOn ?? ""}-${request.variant}`}

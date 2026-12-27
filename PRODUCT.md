@@ -33,7 +33,7 @@ Sits before eActivities and SUMS (Imperial), the Guild website and FIXR (Exeter)
 
 ## Brand Commitments
 
-Name: SocOS. Voice: plain, direct, British English; says what to do and by when; never claims affiliation with a union. A modern light bento-grid interface (user direction, December 2026).
+Name: SocOS. Voice: plain, direct, British English; says what to do and by when; never claims affiliation with a union. Calm utility on work screens and an editorial landing page; see DESIGN.md (user direction, December 2026).
 
 ## Evidence on Hand
 
