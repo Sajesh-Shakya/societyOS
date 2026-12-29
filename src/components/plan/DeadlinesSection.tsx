@@ -49,7 +49,7 @@ function why(req: Requirement): string {
 
 function StatusIcon({ status }: { status: ChecklistStatus }) {
   const Icon = isDone(status) ? CircleCheck : status === "drafted" ? CircleDot : Circle;
-  return <Icon aria-hidden size={20} strokeWidth={1.75} className={`shrink-0 ${isDone(status) ? "text-go" : "text-faint"}`} />;
+  return <Icon aria-hidden size={20} strokeWidth={1.75} className={`shrink-0 ${isDone(status) ? "fx-tick text-go" : "text-faint"}`} />;
 }
 
 export function DeadlinesSection({

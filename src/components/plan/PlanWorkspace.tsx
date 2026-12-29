@@ -45,6 +45,27 @@ interface Props {
   homePath?: string;
 }
 
+// Submissions done out of the total. Decorative: the same count is in the text beside it.
+function ProgressRing({ done, total }: { done: number; total: number }) {
+  const r = 15;
+  const c = 2 * Math.PI * r;
+  return (
+    <span aria-hidden className="fx-ring relative hidden h-10 w-10 shrink-0 items-center justify-center">
+      <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90">
+        <circle cx="18" cy="18" r={r} fill="none" strokeWidth="3" className="stroke-line" />
+        <circle
+          cx="18" cy="18" r={r} fill="none" strokeWidth="3" strokeLinecap="round"
+          className={done === total ? "stroke-go" : "stroke-accent"}
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - done / total)}
+          style={{ transition: "stroke-dashoffset 600ms cubic-bezier(0.16, 1, 0.3, 1)" }}
+        />
+      </svg>
+      <span className="num text-[11px] font-medium">{done}/{total}</span>
+    </span>
+  );
+}
+
 export function PlanWorkspace({ planId, initial, today, origin, remote, homePath = "/sandbox" }: Props) {
   const { content, checklist, setContent, setChecklist, hasLocalEdits, reset, saveState, saveError } = usePlanState(planId, initial, remote);
   const [editing, setEditing] = useState(false);
@@ -170,7 +191,12 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
         <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-[auto_1fr_1fr] lg:items-center" aria-live="polite">
           <div>
             <dt className="eyebrow">Status</dt>
-            <dd className="mt-1.5"><StatusPill status={evaluation.status} /></dd>
+            <dd className="mt-1.5 flex items-center gap-3">
+              <StatusPill status={evaluation.status} />
+              {evaluation.requirements.length > 0 ? (
+                <ProgressRing done={evaluation.requirements.length - outstanding} total={evaluation.requirements.length} />
+              ) : null}
+            </dd>
           </div>
           <div>
             <dt className="eyebrow">Next blocking deadline</dt>

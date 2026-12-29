@@ -3,17 +3,15 @@
 import { useEffect, useState } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 
-// Preview-only switches for the layering and motion experiments in globals.css. Not shipped: see layout.tsx.
+// Preview-only switches for the current round of experiments in globals.css. Not shipped: see layout.tsx.
 const OPTIONS = [
-  ["Tint", "tint-page", "Page tint", "Union-coloured wash behind the page and landing hero"],
-  ["Tint", "tint-sections", "Section tints", "Tinted summary, tab panels, bands and drawer header"],
-  ["Shadows", "depth-cards", "Layered cards", "Soft shadows on sheets, lists, buttons and the header"],
-  ["Shadows", "depth-hover", "Hover lift", "Rows and cards rise under the pointer; buttons press in"],
-  ["Motion", "motion-tabs", "Sliding tabs", "Underline glides between tabs; panels slide in"],
-  ["Motion", "motion-rows", "Staggered rows", "List rows arrive one after another"],
-  ["Motion", "motion-drawer", "Drawer in and out", "Drawer content cascades in; panel and dimming fade out"],
+  ["Motion", "fold", "Smooth folds", "Warnings, FAQ answers and folded rows open and close with an animated height"],
+  ["Layers", "glass", "Frosted header", "Site header stays pinned with a blurred glass background (desktop)"],
+  ["Summary", "ring", "Progress ring", "Submissions done, as a ring that fills in the plan summary"],
+  ["Motion", "scroll", "Scroll reveal", "Landing sections fade up as they enter the screen"],
+  ["Motion", "tick", "Status feedback", "A row's icon pops to a tick when marked submitted"],
 ] as const;
-const KEY = "socos-design-lab";
+const KEY = "socos-design-lab-2";
 const ALL = OPTIONS.map((o) => o[1] as string);
 
 export function DesignLab() {

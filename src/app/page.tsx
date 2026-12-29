@@ -132,7 +132,7 @@ export default function LandingPage() {
         </p>
       </div></section>
 
-      <section id="rules" className="page pb-16 sm:pb-24" aria-labelledby="rules-h">
+      <section id="rules" className="fx-reveal page pb-16 sm:pb-24" aria-labelledby="rules-h">
         <h2 id="rules-h" className="page-title">The same event, two rulebooks.</h2>
         <p className="lede">
           AI reads your description. It never decides a threshold, a lead time or a date. Those come from a versioned
@@ -183,7 +183,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section className="page grid gap-x-16 gap-y-8 py-16 sm:py-24 lg:grid-cols-[1fr_1.5fr]" aria-labelledby="tools-h">
+      <section className="fx-reveal page grid gap-x-16 gap-y-8 py-16 sm:py-24 lg:grid-cols-[1fr_1.5fr]" aria-labelledby="tools-h">
         <div>
           <h2 id="tools-h" className="page-title">The rest of the committee year.</h2>
           <p className="lede">
@@ -206,7 +206,7 @@ export default function LandingPage() {
         </ul>
       </section>
 
-      <section className="page grid gap-x-16 gap-y-6 pb-16 sm:pb-24 lg:grid-cols-[1fr_1.5fr]" aria-labelledby="faq-h">
+      <section className="fx-reveal page grid gap-x-16 gap-y-6 pb-16 sm:pb-24 lg:grid-cols-[1fr_1.5fr]" aria-labelledby="faq-h">
         <h2 id="faq-h" className="page-title">Questions committees ask first.</h2>
         <div className="border-t border-line">
           {FAQS.map(([q, a]) => (
