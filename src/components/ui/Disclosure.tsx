@@ -37,7 +37,8 @@ export function Disclosure({
         </button>
       </Heading>
       <div id={id} className={`fold ${open ? "reveal pb-1" : "hidden print:block"}`}>
-        <div className="fold-inner">{children}</div>
+        {/* inert: nothing inside takes focus while the fold is still closing. */}
+        <div className="fold-inner" inert={!open}>{children}</div>
       </div>
     </div>
   );
