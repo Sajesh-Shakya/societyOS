@@ -26,7 +26,7 @@ export function Drawer({
   scrollKey?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  // The last open content stays rendered while the panel fades out.
+  // The last open content stays rendered, inert, while the panel fades out.
   const [kept, setKept] = useState<{ title: string; meta?: ReactNode; children: ReactNode; footer?: ReactNode } | null>(null);
   if (open && (kept?.title !== title || kept.meta !== meta || kept.children !== children || kept.footer !== footer)) {
     setKept({ title, meta, children, footer });
@@ -55,7 +55,7 @@ export function Drawer({
       }}
     >
       {shown ? (
-        <div className="flex max-h-[inherit] min-h-0 min-w-0 flex-1 flex-col [overflow-wrap:anywhere]">
+        <div inert={!open} className="flex max-h-[inherit] min-h-0 min-w-0 flex-1 flex-col [overflow-wrap:anywhere]">
           <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4 sm:px-6">
             <div className="min-w-0">
               <h2 id="drawer-title" className="line-clamp-3 break-words text-lg font-semibold">{shown.title}</h2>
