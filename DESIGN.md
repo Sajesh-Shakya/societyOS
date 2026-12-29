@@ -12,7 +12,7 @@ Tokens live in `tailwind.config.ts`; component classes in `src/app/globals.css`.
 | `paper` | `#F9FAFB` | workspace canvas |
 | `card` | `#FFFFFF` | reading and form sheets, landing page |
 | `line` | `#E5E7EB` | 1px hairlines; the only separator |
-| `ink` / `mute` / `faint` | `#111827` / `#4B5563` / `#6B7280` | primary, secondary, labels (all AA on `paper` and `card`) |
+| `ink` / `mute` / `faint` | `#111827` / `#4B5563` / `#5F6673` | primary, secondary, labels (all AA on `paper`, `card` and the union tints) |
 | `accent` | CSS variable | slate `#111827` by default; `[data-union="imperial"]` navy `#143B6E`; `[data-union="exeter"]` green `#0F5132` |
 | `go` | `#065F46` on `#ECFDF5`, border `#A7F3D0` | ready, approved, submitted |
 | `warn` | `#92400E` on `#FFFBEB`, border `#FDE68A` | action needed, confirm with your union |

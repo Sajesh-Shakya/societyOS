@@ -189,8 +189,6 @@ body { background: linear-gradient(180deg, rgb(var(--tint)) 0, #f9fafb 30rem) no
 }
 dialog.drawer header { background: linear-gradient(180deg, rgb(var(--tint)), #fff); }
 .note { background: rgb(var(--tint) / 0.7); }
-/* Faint labels drop below AA on a tint, so they take the secondary ink there. */
-:is([role="tabpanel"], .fx-summary, .fx-band, .fx-hero, .lift, .note) :is(.eyebrow, .text-faint, th) { color: #4b5563; }
 @media (min-width: 640px) {
   [role="tabpanel"]:not(.hidden) { padding: 1.75rem; }
 }
@@ -272,6 +270,8 @@ dialog.drawer[open] > div > :nth-child(2) > :nth-child(n + 3) { animation-delay:
 }
 @media print {
   [role="tabpanel"] { padding: 0 !important; background: none !important; }
+  .fx-summary, .lift, .note { background: none !important; }
+  .fx-ring { display: none !important; }
 }
 
 /* ---------- Design lab, round 2: each block is switched by a token in <html data-fx>. ---------- */
@@ -300,7 +300,7 @@ html[data-fx~="tick"] .fx-tick { animation: tick 460ms cubic-bezier(0.34, 1.56, 
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     html[data-fx~="scroll"] :is(.fx-reveal, .fx-band > *) {
-      animation: row-in linear both; animation-timeline: view(); animation-range: entry 0% entry 40%;
+      animation: row-in linear both; animation-timeline: view(); animation-range: entry 0 entry 140px;
     }
   }
 }

@@ -100,8 +100,18 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
       list.style.setProperty("--tab-w", `${el.offsetWidth}px`);
     };
     place();
-    window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
+    // A narrower window can leave the selected tab scrolled out of the bar.
+    const resized = () => {
+      place();
+      const el = document.getElementById(`tab-${tab}`);
+      const list = el?.parentElement;
+      if (!el || !list) return;
+      if (el.offsetLeft + el.offsetWidth > list.scrollLeft + list.clientWidth) {
+        list.scrollLeft = el.offsetLeft + el.offsetWidth - list.clientWidth + 16;
+      } else if (el.offsetLeft < list.scrollLeft) list.scrollLeft = Math.max(0, el.offsetLeft - 16);
+    };
+    window.addEventListener("resize", resized);
+    return () => window.removeEventListener("resize", resized);
   }, [tab]);
 
   const panel = (id: string) => (tab === id ? "reveal" : "hidden print:block");
