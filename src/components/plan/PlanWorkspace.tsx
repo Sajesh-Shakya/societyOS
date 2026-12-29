@@ -69,6 +69,20 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
     if (el && strip) strip.scrollLeft = el.offsetLeft - (strip.clientWidth - el.offsetWidth) / 2;
   }, [tab]);
   /** Inactive panels stay mounted so edits survive, and all of them print. */
+  // Where the selected tab sits, so the underline can slide to it (used only by the motion experiment).
+  useEffect(() => {
+    const place = () => {
+      const el = document.getElementById(`tab-${tab}`);
+      const list = el?.parentElement;
+      if (!el || !list) return;
+      list.style.setProperty("--tab-x", `${el.offsetLeft}px`);
+      list.style.setProperty("--tab-w", `${el.offsetWidth}px`);
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [tab]);
+
   const panel = (id: string) => (tab === id ? "reveal" : "hidden print:block");
   const onTabKey = (e: React.KeyboardEvent) => {
     const i = SECTIONS.findIndex(([id]) => id === tab);
@@ -152,7 +166,7 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
           </p>
         ) : null}
 
-        <div className="mt-6 grid gap-x-8 gap-y-5 rounded-sheet border border-line bg-card p-5 lg:grid-cols-[1fr_auto] lg:items-center">
+        <div className="fx-summary mt-6 grid gap-x-8 gap-y-5 rounded-sheet border border-line bg-card p-5 lg:grid-cols-[1fr_auto] lg:items-center">
         <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-[auto_1fr_1fr] lg:items-center" aria-live="polite">
           <div>
             <dt className="eyebrow">Status</dt>
@@ -212,7 +226,7 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
         role="tablist"
         aria-label="Plan sections"
         onKeyDown={onTabKey}
-        className="tabs no-print sticky top-0 z-10 -mx-4 mt-8 bg-paper/80 px-4 backdrop-blur-md sm:-mx-6 sm:px-6"
+        className="tabs tabs-slide no-print sticky top-0 z-10 -mx-4 mt-8 bg-paper/80 px-4 backdrop-blur-md sm:-mx-6 sm:px-6"
       >
         {SECTIONS.map(([id, label]) => (
           <button

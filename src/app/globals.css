@@ -169,3 +169,105 @@ html:has(dialog.drawer[open]) { overflow: hidden; }
   .tile, .card, .tile-lime, .tile-lilac, .tile-peach, .tile-sky { @apply rounded-sheet border border-line bg-card p-5 sm:p-6; }
   .tile-title { @apply text-lg font-semibold; }
 }
+
+/* ---------- Design lab experiments: each block is switched by a token in <html data-fx>. ---------- */
+:root { --tint: 236 239 245; --rest: 0 0 0 1px rgb(17 24 39 / 0.04), 0 1px 2px rgb(17 24 39 / 0.05), 0 6px 16px -4px rgb(17 24 39 / 0.07); }
+html:has([data-union="imperial"]) { --tint: 228 236 247; }
+html:has([data-union="exeter"]) { --tint: 226 241 233; }
+
+/* Tint */
+html[data-fx~="tint-page"] body { background: linear-gradient(180deg, rgb(var(--tint)) 0, #f9fafb 30rem) no-repeat #f9fafb; }
+html[data-fx~="tint-page"] .fx-hero { background: linear-gradient(180deg, rgb(var(--tint)) 0, #fff 100%); }
+html[data-fx~="tint-sections"] .fx-summary { background: linear-gradient(120deg, rgb(var(--tint)) 0, #fff 65%); border-color: rgb(var(--accent) / 0.16); }
+html[data-fx~="tint-sections"] .lift { background: linear-gradient(180deg, #fff 40%, rgb(var(--tint) / 0.7) 100%); }
+html[data-fx~="tint-sections"] .fx-band { background: linear-gradient(180deg, rgb(var(--tint) / 0.75), #f9fafb); }
+html[data-fx~="tint-sections"] [role="tabpanel"]:not(.hidden) {
+  margin-top: 1.25rem; padding: 1.25rem; border-radius: 14px; background: rgb(var(--tint) / 0.5);
+}
+html[data-fx~="tint-sections"] :is(ul, ol):has(> li > .row) {
+  padding-inline: 0.75rem; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff;
+}
+html[data-fx~="tint-sections"] dialog.drawer header { background: linear-gradient(180deg, rgb(var(--tint)), #fff); }
+html[data-fx~="tint-sections"] .note { background: rgb(var(--tint) / 0.7); }
+@media (min-width: 640px) {
+  html[data-fx~="tint-sections"] [role="tabpanel"]:not(.hidden) { padding: 1.75rem; }
+}
+
+/* Shadows */
+html[data-fx~="depth-cards"] :is(.sheet, .fx-summary, .fx-card, .tile, .card) { border-color: transparent; box-shadow: var(--rest); }
+html[data-fx~="depth-cards"] :is(ul, ol):has(> li > .row) {
+  padding-inline: 0.75rem; border: 0; border-radius: 10px; background: #fff; box-shadow: var(--rest);
+}
+html[data-fx~="depth-cards"] .lift {
+  box-shadow: 0 0 0 1px rgb(17 24 39 / 0.04), 0 2px 4px rgb(17 24 39 / 0.05), 0 12px 24px -6px rgb(17 24 39 / 0.1), 0 28px 48px -16px rgb(var(--accent) / 0.22);
+}
+html[data-fx~="depth-cards"] .btn-primary {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 1px 2px rgb(17 24 39 / 0.25), 0 6px 14px -4px rgb(var(--accent) / 0.45);
+}
+html[data-fx~="depth-cards"] .btn-secondary { box-shadow: 0 1px 2px rgb(17 24 39 / 0.06); }
+html[data-fx~="depth-cards"] body > header { position: relative; z-index: 20; border-color: transparent; box-shadow: 0 1px 0 rgb(17 24 39 / 0.05), 0 6px 20px -8px rgb(17 24 39 / 0.12); }
+html[data-fx~="depth-cards"] .tabs.sticky { box-shadow: 0 10px 14px -14px rgb(17 24 39 / 0.3); }
+html[data-fx~="depth-cards"] dialog.drawer { box-shadow: -1px 0 0 rgb(17 24 39 / 0.06), -24px 0 64px -12px rgb(17 24 39 / 0.3); }
+
+html[data-fx~="depth-hover"] .row { transition: background-color 160ms, box-shadow 200ms, transform 200ms cubic-bezier(0.16, 1, 0.3, 1); }
+html[data-fx~="depth-hover"] .row > svg:last-child { transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1); }
+html[data-fx~="depth-hover"] .fx-card { transition: box-shadow 220ms, transform 220ms cubic-bezier(0.16, 1, 0.3, 1); }
+html[data-fx~="depth-hover"] .btn { transition: background-color 160ms, border-color 160ms, box-shadow 160ms, transform 120ms; }
+html[data-fx~="depth-hover"] .btn:active { transform: scale(0.97); }
+@media (hover: hover) {
+  html[data-fx~="depth-hover"] .row:hover { position: relative; background: #fff; box-shadow: var(--rest), 0 10px 24px -8px rgb(17 24 39 / 0.14); transform: translateY(-1px); }
+  html[data-fx~="depth-hover"] .row:hover > svg:last-child { transform: translateX(3px); }
+  html[data-fx~="depth-hover"] .fx-card:hover { box-shadow: var(--rest), 0 16px 32px -12px rgb(17 24 39 / 0.16); transform: translateY(-2px); }
+}
+
+/* Motion */
+@keyframes panel-in { from { opacity: 0; transform: translateY(14px) scale(0.99); } }
+@keyframes row-in { from { opacity: 0; transform: translateY(10px); } }
+html[data-fx~="motion-tabs"] .tabs-slide { --tab-w: 0px; }
+html[data-fx~="motion-tabs"] .tabs-slide .tab[aria-selected="true"] { border-color: transparent; }
+html[data-fx~="motion-tabs"] .tabs-slide::after {
+  content: ""; position: absolute; bottom: 0; left: 0; height: 2px; width: var(--tab-w); border-radius: 2px;
+  background: rgb(var(--accent)); transform: translateX(var(--tab-x, 0));
+  transition: transform 340ms cubic-bezier(0.16, 1, 0.3, 1), width 340ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+html[data-fx~="motion-tabs"] [role="tabpanel"].reveal { animation: panel-in 380ms cubic-bezier(0.16, 1, 0.3, 1); }
+
+html[data-fx~="motion-rows"] :is(ul, ol):has(> li > .row) > li { animation: row-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+html[data-fx~="motion-rows"] :is(ul, ol):has(> li > .row) > li:nth-child(2) { animation-delay: 45ms; }
+html[data-fx~="motion-rows"] :is(ul, ol):has(> li > .row) > li:nth-child(3) { animation-delay: 90ms; }
+html[data-fx~="motion-rows"] :is(ul, ol):has(> li > .row) > li:nth-child(4) { animation-delay: 135ms; }
+html[data-fx~="motion-rows"] :is(ul, ol):has(> li > .row) > li:nth-child(5) { animation-delay: 180ms; }
+html[data-fx~="motion-rows"] :is(ul, ol):has(> li > .row) > li:nth-child(6) { animation-delay: 225ms; }
+html[data-fx~="motion-rows"] :is(ul, ol):has(> li > .row) > li:nth-child(n + 7) { animation-delay: 270ms; }
+html[data-fx~="motion-rows"] .lift { animation: panel-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+html[data-fx~="motion-drawer"] dialog.drawer {
+  animation: none; opacity: 0; transform: translateX(3rem);
+  transition: transform 260ms cubic-bezier(0.4, 0, 1, 1), opacity 220ms ease-in, overlay 260ms allow-discrete, display 260ms allow-discrete;
+}
+html[data-fx~="motion-drawer"] dialog.drawer[open] {
+  opacity: 1; transform: none;
+  transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease-out, overlay 420ms allow-discrete, display 420ms allow-discrete;
+}
+html[data-fx~="motion-drawer"] dialog.drawer::backdrop {
+  animation: none; opacity: 0;
+  transition: opacity 260ms ease, overlay 260ms allow-discrete, display 260ms allow-discrete;
+}
+html[data-fx~="motion-drawer"] dialog.drawer[open]::backdrop { opacity: 1; }
+@starting-style {
+  html[data-fx~="motion-drawer"] dialog.drawer[open] { opacity: 0; transform: translateX(100%); }
+  html[data-fx~="motion-drawer"] dialog.drawer[open]::backdrop { opacity: 0; }
+}
+html[data-fx~="motion-drawer"] dialog.drawer[open] > div > :nth-child(2) > * { animation: row-in 460ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both; }
+html[data-fx~="motion-drawer"] dialog.drawer[open] > div > :nth-child(2) > :nth-child(2) { animation-delay: 130ms; }
+html[data-fx~="motion-drawer"] dialog.drawer[open] > div > :nth-child(2) > :nth-child(n + 3) { animation-delay: 180ms; }
+@media (max-width: 639px) {
+  html[data-fx~="motion-drawer"] dialog.drawer { transform: translateY(3rem); }
+  html[data-fx~="motion-drawer"] dialog.drawer[open] { transform: none; }
+  @starting-style {
+    html[data-fx~="motion-drawer"] dialog.drawer[open] { transform: translateY(100%); }
+  }
+}
+@media print {
+  html[data-fx] [role="tabpanel"] { padding: 0 !important; background: none !important; }
+}
