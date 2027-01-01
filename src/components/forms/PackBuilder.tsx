@@ -151,7 +151,7 @@ export function PackBuilder({ form, initial, today, calendar, save, readOnly = f
         ) : null}
       </section>
 
-      <section aria-labelledby="pack-sheet" className="lg:sticky lg:top-6 lg:self-start">
+      <section aria-labelledby="pack-sheet" className="lg:sticky lg:top-24 lg:self-start">
         <h2 id="pack-sheet" className="text-xl font-semibold">Your pack</h2>
         <div role="status" className="card mt-4 p-4">
           <p className="font-semibold">

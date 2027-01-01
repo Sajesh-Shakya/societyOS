@@ -324,7 +324,7 @@ export function Studio({ initial = null, initialStyle = "hoodie" }: StudioProps)
         </p>
       </div>
 
-      <section className="overflow-hidden rounded-sheet bg-card lg:sticky lg:top-4 lg:self-start">
+      <section className="overflow-hidden rounded-sheet bg-card lg:sticky lg:top-20 lg:self-start">
         <GarmentViewer config={shown} artwork={artwork} view={view} onView={setView} activeZone={tab === "Decoration" ? activeZone.id : null} drag={drag} className="h-[46vh] min-h-[320px] lg:h-[calc(100vh-260px)] lg:min-h-[480px]" />
       </section>
 
