@@ -1,9 +1,7 @@
+import { env } from "@/server/env";
 import type { EmailChannelAdapter } from "./types";
 
 const RESEND_API_URL = "https://api.resend.com/emails";
-// Fixed regardless of provider -- see design.md's "Decisions already made".
-// There is currently exactly one reply destination for this product.
-const REPLY_TO = "judo@ic.ac.uk";
 
 export class ResendNotConfiguredError extends Error {
   constructor(missingVar: string) {
@@ -19,14 +17,6 @@ export class ResendApiError extends Error {
   }
 }
 
-/**
- * Thin fetch wrapper for Resend's send-email endpoint -- follows this
- * repo's existing convention (see lib/eactivities/client.ts) rather than
- * adding an SDK dependency. Deliberately has NO retry logic: the caller
- * (lib/chase/send.ts) owns failure handling, recording a `failed` status
- * for a human to act on rather than retrying automatically -- see
- * design.md's "Failure handling" decision.
- */
 export class ResendEmailAdapter implements EmailChannelAdapter {
   async send(input: {
     to: string;
@@ -34,10 +24,23 @@ export class ResendEmailAdapter implements EmailChannelAdapter {
     body: string;
     idempotencyKey: string;
   }): Promise<{ providerMessageId: string }> {
-    const apiKey = process.env.RESEND_API_KEY;
+    const apiKey = env("RESEND_API_KEY");
     if (!apiKey) throw new ResendNotConfiguredError("RESEND_API_KEY");
-    const from = process.env.CHASE_FROM_EMAIL;
+    const from = env("CHASE_FROM_EMAIL") || env("EMAIL_FROM");
     if (!from) throw new ResendNotConfiguredError("CHASE_FROM_EMAIL");
+    const replyTo = env("CHASE_REPLY_TO");
+    const testRecipient = env("CHASE_TEST_RECIPIENT");
+
+    const to = testRecipient || input.to;
+    const subject = testRecipient ? `[TEST for ${input.to}] ${input.subject}` : input.subject;
+
+    const payload: Record<string, string> = {
+      from,
+      to,
+      subject,
+      text: input.body,
+    };
+    if (replyTo) payload.reply_to = replyTo;
 
     const response = await fetch(RESEND_API_URL, {
       method: "POST",
@@ -46,13 +49,7 @@ export class ResendEmailAdapter implements EmailChannelAdapter {
         "Content-Type": "application/json",
         "Idempotency-Key": input.idempotencyKey,
       },
-      body: JSON.stringify({
-        from,
-        to: input.to,
-        reply_to: REPLY_TO,
-        subject: input.subject,
-        text: input.body,
-      }),
+      body: JSON.stringify(payload),
     });
 
     if (!response.ok) {
