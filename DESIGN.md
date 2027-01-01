@@ -12,7 +12,7 @@ Tokens live in `tailwind.config.ts`; component classes in `src/app/globals.css`.
 | `paper` | `#F9FAFB` | workspace canvas |
 | `card` | `#FFFFFF` | reading and form sheets, landing page |
 | `line` | `#E5E7EB` | 1px hairlines; the only separator |
-| `ink` / `mute` / `faint` | `#111827` / `#4B5563` / `#6B7280` | primary, secondary, labels (all AA on `paper` and `card`) |
+| `ink` / `mute` / `faint` | `#111827` / `#4B5563` / `#5F6673` | primary, secondary, labels (all AA on `paper`, `card` and the union tints) |
 | `accent` | CSS variable | slate `#111827` by default; `[data-union="imperial"]` navy `#143B6E`; `[data-union="exeter"]` green `#0F5132` |
 | `go` | `#065F46` on `#ECFDF5`, border `#A7F3D0` | ready, approved, submitted |
 | `warn` | `#92400E` on `#FFFBEB`, border `#FDE68A` | action needed, confirm with your union |
@@ -23,7 +23,8 @@ Set `data-union={universityId}` on the root of any view that belongs to one unio
 
 ## Shape and depth
 - `rounded` 8px for inputs and buttons, `rounded-sheet` 10px for sheets, `rounded-full` for status pills and dots only.
-- No shadows on page content. `shadow-xs` is for floating menus and drawers.
+- Three layers: resting surfaces (sheets, row lists, landing cards) carry a soft `--rest` shadow instead of a border; the "Do next" card is raised (`.lift`); drawers float (`shadow-float`). No hard offset shadows.
+- Tint marks a region, never state: `--tint` follows the union (navy or green wash, cool grey elsewhere) behind the page top, the summary strip, the open tab panel, landing bands and the drawer header.
 - Separate with space and a hairline (`.section`), not a box. One `.sheet` per view at most.
 
 ## Type
@@ -45,10 +46,10 @@ Set `data-union={universityId}` on the root of any view that belongs to one unio
 
 ## Showing less at once (plan and sandbox)
 
-- **One next action.** The Deadlines tab leads with a single raised "Do next" card. It is the only raised surface on a work screen (`shadow-lift`).
+- **One next action.** The Deadlines tab leads with a single raised "Do next" card. It is the most raised surface on a work screen.
 - **Rows, then a drawer.** Submissions and hazards are one-line rows. The detail (why, source, status, owner, notes, draft, scores) opens in `Drawer`: a native modal dialog that slides in from the right, or up from the bottom below 640px, over a blurred scrim (`shadow-float`).
 - **Fold what is rarely needed.** Notices and extra union requests use `Disclosure`: a title line that expands. Folded content still prints.
 - **Toggle chips** replace the long checkbox list for what an event involves. They are real checkboxes.
-- **Motion** is short (220 to 320ms, ease-out) and only marks a layer arriving. It is off under `prefers-reduced-motion`.
-- Depth is reserved for layers that float or move. Lists, forms and tables stay flat with hairlines.
+- **Motion** is short (200 to 460ms, ease-out) and marks a layer arriving or leaving: the tab underline slides, panels and rows rise in (rows staggered by 45ms), rows lift on hover, the drawer cascades in and fades out. It is off under `prefers-reduced-motion`.
+- **Also in motion:** folds animate their height; from 768px the site header stays pinned with a blurred background and the plan tabs pin beneath it; the plan summary shows submissions done as a ring (hidden in print); a row's icon pops to a tick when marked submitted; landing sections slide up on scroll (no fade, so text keeps its contrast) where the browser supports scroll-driven animation.
 - **Budget lines** are rows (item, how it is charged, line total); the three fields open in the drawer. **Member FAQ** answers and "Try a member question" fold behind their titles.

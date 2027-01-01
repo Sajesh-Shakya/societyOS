@@ -49,6 +49,7 @@ test("the money helper is reached from the processes page and picks the payment 
 
 test("pay run, VAT and invoice chasing are worked out on the page", async ({ page }) => {
   await page.goto("/money");
+  await page.waitForLoadState("networkidle"); // dev server: a date filled before hydration is reset
   // 6 January 2027 is a Wednesday.
   await page.getByLabel("Date the last approval comes through").fill("2027-01-06");
   const run = page.getByRole("region", { name: "When will it be paid?" });

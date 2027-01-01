@@ -155,7 +155,7 @@ html:has(dialog.drawer[open]) { overflow: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  *, *::before, *::after, ::backdrop { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after, ::backdrop { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
 }
 
 @media print {
@@ -168,4 +168,143 @@ html:has(dialog.drawer[open]) { overflow: hidden; }
   .bento { @apply grid gap-4; }
   .tile, .card, .tile-lime, .tile-lilac, .tile-peach, .tile-sky { @apply rounded-sheet border border-line bg-card p-5 sm:p-6; }
   .tile-title { @apply text-lg font-semibold; }
+}
+
+/* ---------- Layers: tint, shadow and motion on top of the base components. ---------- */
+:root { --tint: 236 239 245; --rest: 0 0 0 1px rgb(17 24 39 / 0.04), 0 1px 2px rgb(17 24 39 / 0.05), 0 6px 16px -4px rgb(17 24 39 / 0.07); }
+html:has([data-union="imperial"]) { --tint: 228 236 247; }
+html:has([data-union="exeter"]) { --tint: 226 241 233; }
+
+/* Tint */
+body { background: linear-gradient(180deg, rgb(var(--tint)) 0, #f9fafb 30rem) no-repeat #f9fafb; }
+.fx-hero { background: linear-gradient(180deg, rgb(var(--tint)) 0, #fff 100%); }
+.fx-summary { background: linear-gradient(120deg, rgb(var(--tint)) 0, #fff 65%); border-color: rgb(var(--accent) / 0.16); }
+.lift { background: linear-gradient(180deg, #fff 40%, rgb(var(--tint) / 0.7) 100%); }
+.fx-band { background: linear-gradient(180deg, rgb(var(--tint) / 0.75), #f9fafb); }
+[role="tabpanel"]:not(.hidden) {
+  margin-top: 1.25rem; padding: 1.25rem; border-radius: 14px; background: rgb(var(--tint) / 0.5);
+}
+:is(ul, ol):has(> li > .row) {
+  padding-inline: 0.75rem; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff;
+}
+dialog.drawer header { background: linear-gradient(180deg, rgb(var(--tint)), #fff); }
+.note { background: rgb(var(--tint) / 0.7); }
+@media (min-width: 640px) {
+  [role="tabpanel"]:not(.hidden) { padding: 1.75rem; }
+}
+
+/* Shadows */
+:is(.sheet, .fx-summary, .fx-card, .tile, .card) { border-color: transparent; box-shadow: var(--rest); }
+:is(ul, ol):has(> li > .row) {
+  padding-inline: 0.75rem; border: 0; border-radius: 10px; background: #fff; box-shadow: var(--rest);
+}
+.lift {
+  box-shadow: 0 0 0 1px rgb(17 24 39 / 0.04), 0 2px 4px rgb(17 24 39 / 0.05), 0 12px 24px -6px rgb(17 24 39 / 0.1), 0 28px 48px -16px rgb(var(--accent) / 0.22);
+}
+.btn-primary {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 1px 2px rgb(17 24 39 / 0.25), 0 6px 14px -4px rgb(var(--accent) / 0.45);
+}
+.btn-secondary { box-shadow: 0 1px 2px rgb(17 24 39 / 0.06); }
+body > header { position: relative; z-index: 20; border-color: transparent; box-shadow: 0 1px 0 rgb(17 24 39 / 0.05), 0 6px 20px -8px rgb(17 24 39 / 0.12); }
+.tabs.sticky { box-shadow: 0 10px 14px -14px rgb(17 24 39 / 0.3); }
+dialog.drawer { box-shadow: -1px 0 0 rgb(17 24 39 / 0.06), -24px 0 64px -12px rgb(17 24 39 / 0.3); }
+
+.row { transition: background-color 160ms, box-shadow 200ms, transform 200ms cubic-bezier(0.16, 1, 0.3, 1); }
+.row > svg:last-child { transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1); }
+.fx-card { transition: box-shadow 220ms, transform 220ms cubic-bezier(0.16, 1, 0.3, 1); }
+.btn { transition: background-color 160ms, border-color 160ms, box-shadow 160ms, transform 120ms; }
+.btn:active { transform: scale(0.97); }
+@media (hover: hover) {
+  .row:hover { position: relative; background: #fff; box-shadow: var(--rest), 0 10px 24px -8px rgb(17 24 39 / 0.14); transform: translateY(-1px); }
+  .row:hover > svg:last-child { transform: translateX(3px); }
+  .fx-card:hover { box-shadow: var(--rest), 0 16px 32px -12px rgb(17 24 39 / 0.16); transform: translateY(-2px); }
+}
+
+/* Motion */
+@keyframes panel-in { from { opacity: 0; transform: translateY(14px) scale(0.99); } }
+@keyframes row-in { from { opacity: 0; transform: translateY(10px); } }
+.tabs-slide { --tab-w: 0px; }
+.tabs-slide .tab[aria-selected="true"] { border-color: transparent; }
+.tabs-slide::after {
+  content: ""; position: absolute; bottom: 0; left: 0; height: 2px; width: var(--tab-w); border-radius: 2px;
+  background: rgb(var(--accent)); transform: translateX(var(--tab-x, 0));
+  transition: transform 340ms cubic-bezier(0.16, 1, 0.3, 1), width 340ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+[role="tabpanel"].reveal { animation: panel-in 380ms cubic-bezier(0.16, 1, 0.3, 1); }
+
+:is(ul, ol):has(> li > .row) > li { animation: row-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+:is(ul, ol):has(> li > .row) > li:nth-child(2) { animation-delay: 45ms; }
+:is(ul, ol):has(> li > .row) > li:nth-child(3) { animation-delay: 90ms; }
+:is(ul, ol):has(> li > .row) > li:nth-child(4) { animation-delay: 135ms; }
+:is(ul, ol):has(> li > .row) > li:nth-child(5) { animation-delay: 180ms; }
+:is(ul, ol):has(> li > .row) > li:nth-child(6) { animation-delay: 225ms; }
+:is(ul, ol):has(> li > .row) > li:nth-child(n + 7) { animation-delay: 270ms; }
+.lift { animation: panel-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+dialog.drawer {
+  animation: none; opacity: 0; transform: translateX(3rem);
+  transition: transform 260ms cubic-bezier(0.4, 0, 1, 1), opacity 220ms ease-in, overlay 260ms allow-discrete, display 260ms allow-discrete;
+}
+dialog.drawer[open] {
+  opacity: 1; transform: none;
+  transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease-out, overlay 420ms allow-discrete, display 420ms allow-discrete;
+}
+dialog.drawer::backdrop {
+  animation: none; opacity: 0;
+  transition: opacity 260ms ease, overlay 260ms allow-discrete, display 260ms allow-discrete;
+}
+dialog.drawer[open]::backdrop { opacity: 1; }
+@starting-style {
+  dialog.drawer[open] { opacity: 0; transform: translateX(100%); }
+  dialog.drawer[open]::backdrop { opacity: 0; }
+}
+/* The drawer body cascades in; a single wrapper passes the cascade to its own children. */
+:is(dialog.drawer[open] > div > :nth-child(2) > :not(:only-child), dialog.drawer[open] > div > :nth-child(2) > :only-child > *) { animation: row-in 460ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both; }
+:is(dialog.drawer[open] > div > :nth-child(2) > :not(:only-child), dialog.drawer[open] > div > :nth-child(2) > :only-child > *):nth-child(2) { animation-delay: 130ms; }
+:is(dialog.drawer[open] > div > :nth-child(2) > :not(:only-child), dialog.drawer[open] > div > :nth-child(2) > :only-child > *):nth-child(n + 3) { animation-delay: 180ms; }
+@media (max-width: 639px) {
+  dialog.drawer { transform: translateY(3rem); }
+  dialog.drawer[open] { transform: none; }
+  @starting-style {
+    dialog.drawer[open] { transform: translateY(100%); }
+  }
+}
+@media print {
+  [role="tabpanel"] { padding: 0 !important; background: none !important; }
+  .fx-summary, .lift, .note { background: none !important; }
+  .fx-ring { display: none !important; }
+}
+
+/* ---------- Animated folds, frosted header, progress ring, tick and scroll reveal ---------- */
+html .fold {
+  display: grid; grid-template-rows: 1fr; animation: none;
+  transition: grid-template-rows 320ms cubic-bezier(0.16, 1, 0.3, 1), visibility 320ms, opacity 240ms ease-out;
+}
+html .fold > .fold-inner { min-height: 0; overflow: clip; overflow-clip-margin: 4px; }
+html .fold.hidden { display: grid; grid-template-rows: 0fr; visibility: hidden; opacity: 0; }
+
+@media (min-width: 768px) {
+  html body > header {
+    position: sticky; top: 0; z-index: 30; background: rgb(255 255 255 / 0.7);
+    -webkit-backdrop-filter: saturate(1.6) blur(14px); backdrop-filter: saturate(1.6) blur(14px);
+  }
+  html .tabs.sticky { top: 4rem; }
+  html { scroll-padding-top: 8rem; }
+  html [id] { scroll-margin-top: 8rem; }
+}
+
+/* No fade: text must keep AA contrast while a section scrolls in. */
+@keyframes slide-in { from { transform: translateY(16px); } }
+@keyframes tick { from { opacity: 0.4; transform: scale(0.5) rotate(-20deg); } }
+html .fx-tick { animation: tick 460ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    html :is(.fx-reveal, .fx-band > *) {
+      animation: slide-in linear both; animation-timeline: view(); animation-range: entry 0 entry 140px;
+    }
+  }
+}
+@media print {
+  html .fold.hidden { grid-template-rows: 1fr; visibility: visible; opacity: 1; }
 }

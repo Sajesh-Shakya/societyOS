@@ -45,6 +45,27 @@ interface Props {
   homePath?: string;
 }
 
+// Submissions done out of the total. Decorative: the same count is in the text beside it.
+function ProgressRing({ done, total }: { done: number; total: number }) {
+  const r = 15;
+  const c = 2 * Math.PI * r;
+  return (
+    <span aria-hidden className="fx-ring relative inline-flex h-10 w-10 shrink-0 items-center justify-center">
+      <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90">
+        <circle cx="18" cy="18" r={r} fill="none" strokeWidth="3" className="stroke-line" />
+        <circle
+          cx="18" cy="18" r={r} fill="none" strokeWidth="3" strokeLinecap="round"
+          className={done === total ? "stroke-go" : "stroke-accent"}
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - done / total)}
+          style={{ transition: "stroke-dashoffset 600ms cubic-bezier(0.16, 1, 0.3, 1)" }}
+        />
+      </svg>
+      <span className="num text-[11px] font-medium">{done}/{total}</span>
+    </span>
+  );
+}
+
 export function PlanWorkspace({ planId, initial, today, origin, remote, homePath = "/sandbox" }: Props) {
   const { content, checklist, setContent, setChecklist, hasLocalEdits, reset, saveState, saveError } = usePlanState(planId, initial, remote);
   const [editing, setEditing] = useState(false);
@@ -69,6 +90,30 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
     if (el && strip) strip.scrollLeft = el.offsetLeft - (strip.clientWidth - el.offsetWidth) / 2;
   }, [tab]);
   /** Inactive panels stay mounted so edits survive, and all of them print. */
+  // Where the selected tab sits, so the underline can slide to it (used only by the motion experiment).
+  useEffect(() => {
+    const place = () => {
+      const el = document.getElementById(`tab-${tab}`);
+      const list = el?.parentElement;
+      if (!el || !list) return;
+      list.style.setProperty("--tab-x", `${el.offsetLeft}px`);
+      list.style.setProperty("--tab-w", `${el.offsetWidth}px`);
+    };
+    place();
+    // A narrower window can leave the selected tab scrolled out of the bar.
+    const resized = () => {
+      place();
+      const el = document.getElementById(`tab-${tab}`);
+      const list = el?.parentElement;
+      if (!el || !list) return;
+      if (el.offsetLeft + el.offsetWidth > list.scrollLeft + list.clientWidth) {
+        list.scrollLeft = el.offsetLeft + el.offsetWidth - list.clientWidth + 16;
+      } else if (el.offsetLeft < list.scrollLeft) list.scrollLeft = Math.max(0, el.offsetLeft - 16);
+    };
+    window.addEventListener("resize", resized);
+    return () => window.removeEventListener("resize", resized);
+  }, [tab]);
+
   const panel = (id: string) => (tab === id ? "reveal" : "hidden print:block");
   const onTabKey = (e: React.KeyboardEvent) => {
     const i = SECTIONS.findIndex(([id]) => id === tab);
@@ -152,11 +197,16 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
           </p>
         ) : null}
 
-        <div className="mt-6 grid gap-x-8 gap-y-5 rounded-sheet border border-line bg-card p-5 lg:grid-cols-[1fr_auto] lg:items-center">
+        <div className="fx-summary mt-6 grid gap-x-8 gap-y-5 rounded-sheet border border-line bg-card p-5 lg:grid-cols-[1fr_auto] lg:items-center">
         <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-[auto_1fr_1fr] lg:items-center" aria-live="polite">
           <div>
             <dt className="eyebrow">Status</dt>
-            <dd className="mt-1.5"><StatusPill status={evaluation.status} /></dd>
+            <dd className="mt-1.5 flex items-center gap-3">
+              <StatusPill status={evaluation.status} />
+              {evaluation.requirements.length > 0 ? (
+                <ProgressRing done={evaluation.requirements.length - outstanding} total={evaluation.requirements.length} />
+              ) : null}
+            </dd>
           </div>
           <div>
             <dt className="eyebrow">Next blocking deadline</dt>
@@ -212,7 +262,7 @@ export function PlanWorkspace({ planId, initial, today, origin, remote, homePath
         role="tablist"
         aria-label="Plan sections"
         onKeyDown={onTabKey}
-        className="tabs no-print sticky top-0 z-10 -mx-4 mt-8 bg-paper/80 px-4 backdrop-blur-md sm:-mx-6 sm:px-6"
+        className="tabs tabs-slide no-print sticky top-0 z-10 -mx-4 mt-8 bg-paper/80 px-4 backdrop-blur-md sm:-mx-6 sm:px-6"
       >
         {SECTIONS.map(([id, label]) => (
           <button

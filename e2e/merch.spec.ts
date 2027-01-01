@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const shot = (page: Page, name: string) => page.screenshot({ path: `e2e/.screenshots/merch-${test.info().project.name}-${name}.png`, fullPage: true });
+// caret: "initial" stops Playwright styling inputs, which React reports as a hydration mismatch on a page still hydrating.
+const shot = (page: Page, name: string) => page.screenshot({ path: `e2e/.screenshots/merch-${test.info().project.name}-${name}.png`, fullPage: true, caret: "initial" });
 
 /** Fails the test on any console.error or uncaught page error. */
 function watchConsole(page: Page): string[] {
@@ -127,6 +128,7 @@ test("group buy: mock checkout fills the MOQ, ledger updates, supplier milestone
   // 4 buyers x 5 units through the public page + sandbox checkout = MOQ of 20.
   for (let i = 0; i < 4; i++) {
     await page.goto(`/merch/c/${campaignSlug}`);
+    await page.waitForLoadState("networkidle"); // dev server: filling the form before hydration reports a mismatch
     await expect(page.getByTestId("moq-count")).toHaveText(`${i * 5} of 20 ordered`);
     await page.getByRole("button", { name: "L", exact: true }).click();
     await page.getByLabel("Your name").fill(`Buyer ${i}`);
@@ -163,6 +165,7 @@ test("group buy: mock checkout fills the MOQ, ledger updates, supplier milestone
   const sp = await ctx.newPage();
   const spErrors = watchConsole(sp);
   await sp.goto(supplierUrl);
+  await sp.waitForLoadState("networkidle");
   await expect(sp.getByText("20 pcs paid so far")).toBeVisible();
   const quote = sp.getByRole("form", { name: "Quote" });
   await quote.getByLabel("Currency").selectOption("GBP");
@@ -189,6 +192,7 @@ test("group buy: mock checkout fills the MOQ, ledger updates, supplier milestone
 
   // Supplier milestones: sample in progress -> sample QC uploaded.
   await sp.reload();
+  await sp.waitForLoadState("networkidle");
   await sp.getByRole("button", { name: "Mark as: Sample in progress" }).click();
   await expect(sp.getByText("Status updated: Sample in progress")).toBeVisible();
   const qc = sp.getByRole("form", { name: "QC media" });

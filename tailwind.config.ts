@@ -13,7 +13,7 @@ const config: Config = {
         card: "#FFFFFF",
         ink: "#111827",
         mute: "#4B5563",
-        faint: "#6B7280",
+        faint: "#5F6673",
         line: "#E5E7EB",
         wash: "#F3F4F6",
         // Slate by default; navy inside an Imperial view, forest green inside an Exeter one (see globals.css).

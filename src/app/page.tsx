@@ -112,7 +112,7 @@ export default function LandingPage() {
 
   return (
     <div className="bg-card">
-      <section className="page pb-14 pt-12 sm:pb-20 sm:pt-20">
+      <section className="fx-hero"><div className="page pb-14 pt-12 sm:pb-20 sm:pt-20">
         <h1 className="max-w-3xl text-[2.25rem] font-semibold leading-[1.1] sm:text-[3.25rem]">
           Know every approval deadline before you book anything.
         </h1>
@@ -130,9 +130,9 @@ export default function LandingPage() {
         <p className="mt-4 text-sm text-faint">
           For Imperial and Exeter society committees. No account needed. Do not enter names, student numbers or phone numbers.
         </p>
-      </section>
+      </div></section>
 
-      <section id="rules" className="page pb-16 sm:pb-24" aria-labelledby="rules-h">
+      <section id="rules" className="fx-reveal page pb-16 sm:pb-24" aria-labelledby="rules-h">
         <h2 id="rules-h" className="page-title">The same event, two rulebooks.</h2>
         <p className="lede">
           AI reads your description. It never decides a threshold, a lead time or a date. Those come from a versioned
@@ -141,11 +141,11 @@ export default function LandingPage() {
         <div className="mt-8"><RulePreview examples={examples} /></div>
       </section>
 
-      <section id="how-it-works" className="border-y border-line bg-paper py-16 sm:py-24" aria-labelledby="how-h">
+      <section id="how-it-works" className="fx-band border-y border-line bg-paper py-16 sm:py-24" aria-labelledby="how-h">
         <div className="page">
           <h2 id="how-h" className="page-title">How it works</h2>
           <div className="mt-8 grid gap-4 lg:grid-cols-3">
-            <ol className="rounded-sheet border border-line bg-card p-6 lg:row-span-2">
+            <ol className="fx-card rounded-sheet border border-line bg-card p-6 lg:row-span-2">
               {STEPS.map((step, i) => (
                 <li key={step.title} className="border-b border-line py-5 first:pt-0 last:border-0 last:pb-0">
                   <p className="eyebrow">Step <span className="num">{i + 1}</span></p>
@@ -154,7 +154,7 @@ export default function LandingPage() {
                 </li>
               ))}
             </ol>
-            <div className="rounded-sheet border border-line bg-card p-6 lg:col-span-2">
+            <div className="fx-card rounded-sheet border border-line bg-card p-6 lg:col-span-2">
               <h3 className="text-lg font-semibold">One plan the whole committee can act on</h3>
               <dl className="mt-4 grid gap-x-8 gap-y-5 sm:grid-cols-2">
                 {OUTPUTS.map(([title, text]) => (
@@ -165,14 +165,14 @@ export default function LandingPage() {
                 ))}
               </dl>
             </div>
-            <div className="rounded-sheet border border-line bg-card p-6">
+            <div className="fx-card rounded-sheet border border-line bg-card p-6">
               <h3 className="text-lg font-semibold">Your union&rsquo;s systems stay the record</h3>
               <p className="mt-2 text-[15px] leading-relaxed text-mute">
                 SocOS sits before eActivities, the Guild website and FIXR. It prepares what you need and tells you
                 where to file it. It never submits on your behalf.
               </p>
             </div>
-            <div className="rounded-sheet border border-line bg-card p-6">
+            <div className="fx-card rounded-sheet border border-line bg-card p-6">
               <h3 className="text-lg font-semibold">Plans carry facts about events, not people</h3>
               <p className="mt-2 text-[15px] leading-relaxed text-mute">
                 Sandbox plans are public links, so keep names, student numbers and emergency contacts out of them. Read the{" "}
@@ -183,7 +183,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section className="page grid gap-x-16 gap-y-8 py-16 sm:py-24 lg:grid-cols-[1fr_1.5fr]" aria-labelledby="tools-h">
+      <section className="fx-reveal page grid gap-x-16 gap-y-8 py-16 sm:py-24 lg:grid-cols-[1fr_1.5fr]" aria-labelledby="tools-h">
         <div>
           <h2 id="tools-h" className="page-title">The rest of the committee year.</h2>
           <p className="lede">
@@ -206,7 +206,7 @@ export default function LandingPage() {
         </ul>
       </section>
 
-      <section className="page grid gap-x-16 gap-y-6 pb-16 sm:pb-24 lg:grid-cols-[1fr_1.5fr]" aria-labelledby="faq-h">
+      <section className="fx-reveal page grid gap-x-16 gap-y-6 pb-16 sm:pb-24 lg:grid-cols-[1fr_1.5fr]" aria-labelledby="faq-h">
         <h2 id="faq-h" className="page-title">Questions committees ask first.</h2>
         <div className="border-t border-line">
           {FAQS.map(([q, a]) => (
@@ -221,7 +221,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section className="border-t border-line bg-paper py-14 sm:py-20">
+      <section className="fx-band border-t border-line bg-paper py-14 sm:py-20">
         <div className="page flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="page-title">Find out what your next event needs.</h2>
