@@ -1,0 +1,63 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { syncSessionAttendance, SessionNotBoundError, SyncDebouncedError } from "@/modules/attendance/lib/attendance/sync";
+import { EactivitiesApiError, EactivitiesNotConfiguredError } from "@/modules/attendance/lib/eactivities/types";
+import { createAdminClient } from "@/modules/attendance/lib/supabase/admin";
+import { env } from "@/server/env";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const digest = (value: string) => createHash("sha256").update(value).digest();
+const bodySchema = z.object({ sessionId: z.string().uuid() });
+
+export async function POST(request: Request) {
+  const secret = env("CRON_SECRET");
+  if (!secret) {
+    return NextResponse.json({ error: "not configured" }, { status: 503 });
+  }
+  const given = request.headers.get("authorization") ?? "";
+  if (!timingSafeEqual(digest(given), digest(`Bearer ${secret}`))) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  let rawBody: unknown;
+  try {
+    rawBody = await request.json();
+  } catch {
+    return NextResponse.json({ error: "invalid JSON body" }, { status: 400 });
+  }
+  const parsed = bodySchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "valid sessionId UUID is required" }, { status: 400 });
+  }
+  const { sessionId } = parsed.data;
+
+  try {
+    const admin = createAdminClient();
+    const { data: session, error: sessionError } = await admin
+      .from("session")
+      .select("club_id")
+      .eq("id", sessionId)
+      .single();
+    if (sessionError) throw sessionError;
+    if (!session.club_id) {
+      return NextResponse.json({ error: "session has no club_id" }, { status: 400 });
+    }
+
+    const result = await syncSessionAttendance(sessionId, session.club_id);
+    return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    if (error instanceof SessionNotBoundError || error instanceof SyncDebouncedError) {
+      return NextResponse.json({ error: error.message }, { status: 200 });
+    }
+    if (error instanceof EactivitiesNotConfiguredError) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    if (error instanceof EactivitiesApiError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    throw error;
+  }
+}

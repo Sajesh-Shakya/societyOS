@@ -57,6 +57,7 @@ The agent prepares, checks and tracks; a committee member always submits in the 
 | 5 | People and the yearly cycle: summer checklist, coaches, drivers, handover pack | Built: `/year`, the society year page with a handover document, `src/domain/processes/year.ts` |
 | 6 | Email intake and source freshness monitor | Built: `/email` and the request form read a pasted Union email (`src/domain/intake`); `scripts/check-sources.mjs` and a weekly workflow flag changed Union pages. Automatic inbound email is not built: it needs a decision on storing email |
 | 7 | Dated updates from the Committee Newsletter | Built: `src/domain/union-updates` holds approved announcements and turns dated cut-offs into submit-by dates; `scripts/newsletter.mjs` and a daily workflow propose new ones in a pull request. Needs `LLM_API_KEY` and `LLM_MODEL` as repository secrets to read anything |
+| 8 | Society Kanban board, multi-admin profiles, and attendance tracking port | Built: `0010_society_board.sql` (`board_columns`, `board_cards` + RLS), `0011_society_attendance_link.sql` (`attendance_club_id`, `add_society_member_by_email`), `/app/s/[societyId]/board`, `/app/s/[societyId]/attendance/*` (ported from `society-copilot` and restyled to Calm Utility), and cron/sync routes |
 
 Not browser-tested in CI: the signed-in request and pack pages need Supabase, which the Playwright run leaves unset. The same pack builder is browser-tested on the public `/forms/[id]` pages.
 

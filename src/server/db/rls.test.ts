@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
+import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
+import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { beforeAll, describe, expect, it } from "vitest";
 
 /**
@@ -17,10 +19,14 @@ const SUPABASE_STUB = `
   create table storage.buckets (id text primary key, name text not null, public boolean default false);
   create function auth.uid() returns uuid language sql stable
     as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  create function auth.jwt() returns jsonb language sql stable
+    as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
+  create publication supabase_realtime;
   grant usage on schema public, auth to anon, authenticated, service_role;
   -- Supabase grants table privileges on everything in public by default; RLS is the gate.
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
   grant execute on function auth.uid() to anon, authenticated, service_role;
+  grant execute on function auth.jwt() to anon, authenticated, service_role;
 `;
 
 const ALICE = "00000000-0000-4000-8000-00000000000a"; // owner of society A
@@ -70,7 +76,7 @@ const insertEvent = (societyId: string, userId: string) =>
    values ('${societyId}', 'imperial', 'icu', 'Trip', '2026/27', '${CONTENT}', '${userId}') returning id`;
 
 beforeAll(async () => {
-  db = new PGlite();
+  db = new PGlite({ extensions: { pgcrypto, pg_trgm } });
   await db.exec(SUPABASE_STUB);
   const dir = join(process.cwd(), "supabase", "migrations");
   for (const file of readdirSync(dir).sort()) await db.exec(readFileSync(join(dir, file), "utf8"));
@@ -117,7 +123,9 @@ describe("schema hygiene", () => {
 
   it("has no policy that grants anon anything", async () => {
     const { rows } = await db.query<{ tablename: string; cmd: string; qual: string }>(
-      "select tablename, cmd, qual from pg_policies where schemaname = 'public' and 'anon' = any (roles)",
+      `select tablename, cmd, qual from pg_policies
+       where schemaname = 'public' and 'anon' = any (roles)
+         and not (qual = 'false' and coalesce(with_check, 'false') = 'false')`,
     );
     expect(rows).toEqual([]);
   });
@@ -126,6 +134,7 @@ describe("schema hygiene", () => {
     const { rows } = await db.query<{ proname: string }>(
       `select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
        where n.nspname in ('public', 'private')
+         and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
          and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')`,
     );
     expect(rows).toEqual([]);
@@ -563,5 +572,102 @@ describe("merch tables", () => {
     const insert = "insert into public.merch_designs default values";
     await expect(as("anon", insert)).rejects.toThrow(/permission denied/);
     await expect(as(ALICE, insert)).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe("society board & multi-admin RPC", () => {
+  it("scopes board columns and cards by society membership and role", async () => {
+    const colRes = await write<{ id: string }>(
+      ALICE,
+      "insert into public.board_columns (society_id, title, position) values ($1, 'To do', 0) returning id",
+      [societyA],
+    );
+    const colA = colRes.rows[0].id;
+
+    const colBRes = await write<{ id: string }>(
+      BOB,
+      "insert into public.board_columns (society_id, title, position) values ($1, 'Backlog', 0) returning id",
+      [societyB],
+    );
+    const colB = colBRes.rows[0].id;
+
+    // Committee (CARA) can create a card in society A; viewer (VIC) and outsider (BOB) cannot.
+    const cardRes = await write<{ id: string }>(
+      CARA,
+      `insert into public.board_cards (society_id, column_id, title, priority, assignee_id, event_id, created_by)
+       values ($1, $2, 'Book coach', 'high', $3, $4, $5) returning id`,
+      [societyA, colA, ALICE, eventA, CARA],
+    );
+    const cardA = cardRes.rows[0].id;
+
+    await expect(
+      as(VIC, "insert into public.board_columns (society_id, title, position) values ($1, 'Nope', 1)", [societyA]),
+    ).rejects.toThrow(/row-level security/);
+    await expect(
+      as(VIC, "insert into public.board_cards (society_id, column_id, title, created_by) values ($1, $2, 'Nope', $3)", [societyA, colA, VIC]),
+    ).rejects.toThrow(/row-level security/);
+    await expect(
+      as(BOB, "insert into public.board_cards (society_id, column_id, title, created_by) values ($1, $2, 'Sneak', $3)", [societyA, colA, BOB]),
+    ).rejects.toThrow(/row-level security/);
+
+    // Same-society trigger blocks cross-society column, event, or assignee references.
+    await expect(
+      as(ALICE, "insert into public.board_cards (society_id, column_id, title, created_by) values ($1, $2, 'Cross col', $3)", [societyA, colB, ALICE]),
+    ).rejects.toThrow(/same society/);
+    await expect(
+      as(ALICE, "insert into public.board_cards (society_id, column_id, title, event_id, created_by) values ($1, $2, 'Cross ev', $3, $4)", [societyA, colA, eventB, ALICE]),
+    ).rejects.toThrow(/same society/);
+    await expect(
+      as(ALICE, "insert into public.board_cards (society_id, column_id, title, assignee_id, created_by) values ($1, $2, 'Cross user', $3, $4)", [societyA, colA, BOB, ALICE]),
+    ).rejects.toThrow(/same society/);
+
+    // Reads are isolated: VIC and ALICE see society A's card, BOB sees 0 cards, anon is denied.
+    expect(await count(ALICE, "board_cards")).toBe(1);
+    expect(await count(VIC, "board_cards")).toBe(1);
+    expect(await count(BOB, "board_cards")).toBe(0);
+    await expect(count("anon", "board_cards")).rejects.toThrow(/permission denied/);
+
+    // Cleanup
+    await write(ALICE, "delete from public.board_cards where id = $1", [cardA]);
+    await write(ALICE, "delete from public.board_columns where id = $1", [colA]);
+    await write(BOB, "delete from public.board_columns where id = $1", [colB]);
+  });
+
+  it("lets only society admins add another existing user directly as admin", async () => {
+    await expect(
+      as(CARA, "select public.add_society_member_by_email($1, 'dan@example.test', 'owner')", [societyA]),
+    ).rejects.toThrow(/Only society admins/);
+
+    const added = await write<{ id: string | null }>(
+      ALICE,
+      "select public.add_society_member_by_email($1, 'DAN@example.test', 'owner') as id",
+      [societyA],
+    );
+    expect(added.rows[0].id).toBe(DAN);
+
+    // Both ALICE and DAN are now admins (owners) of society A.
+    const owners = await as<{ user_id: string }>(
+      "service",
+      "select user_id from public.society_members where society_id = $1 and role = 'owner' order by user_id",
+      [societyA],
+    );
+    expect(owners.rows.map((r) => r.user_id)).toEqual([ALICE, DAN]);
+
+    // Unknown email returns null rather than erroring.
+    const missing = await as<{ id: string | null }>(
+      ALICE,
+      "select public.add_society_member_by_email($1, 'nobody@example.test', 'owner') as id",
+      [societyA],
+    );
+    expect(missing.rows[0].id).toBeNull();
+
+    // Authenticated users cannot update attendance_club_id directly via client JWT; only verified server paths may.
+    const clubUuid = "11111111-1111-4111-8111-111111111111";
+    await expect(
+      as(DAN, "update public.societies set attendance_club_id = $1 where id = $2", [clubUuid, societyA]),
+    ).rejects.toThrow(/permission denied/);
+    await write("service", "update public.societies set attendance_club_id = $1 where id = $2", [clubUuid, societyA]);
+    await write("service", "update public.societies set attendance_club_id = null where id = $1", [societyA]);
+    await write(ALICE, "delete from public.society_members where society_id = $1 and user_id = $2", [societyA, DAN]);
   });
 });

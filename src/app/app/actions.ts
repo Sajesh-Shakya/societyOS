@@ -1,6 +1,7 @@
 "use server";
 
 import { syncRequestsFromEvent } from "@/server/event-requests";
+import { syncClubAdminEmail } from "@/modules/attendance/lib/auth/require-admin";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -14,6 +15,7 @@ import { sendEmail } from "@/server/email/provider";
 import { LIMITS, takeRateLimit, takeRateLimitFor } from "@/server/rate-limit";
 import {
   acceptInvite,
+  addMemberByEmail,
   canEdit,
   checklistSchema,
   cloneEvent,
@@ -142,18 +144,29 @@ const inviteInput = z.object({ email, role: z.enum(MEMBER_ROLES) });
 export async function inviteAction(societyId: string, _prev: FormState, form: FormData): Promise<FormState> {
   const path = `/app/s/${societyId}/members`;
   const { session, society } = await member(societyId, path);
-  if (society.role !== "owner") return { error: "Only owners can invite people." };
+  if (society.role !== "owner") return { error: "Only society admins can add or invite people." };
   const parsed = inviteInput.safeParse({ email: form.get("email"), role: form.get("role") });
   if (!parsed.success) return { error: "Enter a valid email address and choose a role." };
   if (!(await takeRateLimitFor(LIMITS.invite, session.user.id))) return { error: "Invite limit reached. Try again in an hour." };
   try {
+    // If an account already exists for this email, associate them with the society immediately.
+    const addedUserId = await addMemberByEmail(session, society.id, parsed.data.email, parsed.data.role);
+    if (addedUserId) {
+      if (society.attendanceClubId && parsed.data.role !== "viewer") {
+        await syncClubAdminEmail(society.attendanceClubId, parsed.data.email);
+      }
+      revalidatePath(path);
+      return {
+        notice: `${parsed.data.email} added to ${society.name} as ${parsed.data.role === "owner" ? "Admin" : parsed.data.role}.`,
+      };
+    }
     const token = await createInvite(session, society.id, parsed.data.email, parsed.data.role);
     await sendEmail({
       to: parsed.data.email,
       kind: "invite",
       subject: `Join ${society.name} on SocOS`,
       text: [
-        `${session.user.email} invited you to ${society.name} on SocOS as ${parsed.data.role}.`,
+        `${session.user.email} invited you to ${society.name} on SocOS as ${parsed.data.role === "owner" ? "Admin" : parsed.data.role}.`,
         "",
         `Accept the invite: ${siteUrl()}/invite/${token}`,
         "",

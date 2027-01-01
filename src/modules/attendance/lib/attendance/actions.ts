@@ -1,0 +1,311 @@
+"use server";
+
+// Every exported function below calls requireAdmin() first — see
+// lib/auth/require-admin.ts and
+// docs/superpowers/specs/2026-09-19-admin-auth-design.md. This replaces the
+// SECURITY — TRACKED GAP note that was here before admin auth was built.
+
+import { z } from "zod";
+import { createAdminClient } from "@/modules/attendance/lib/supabase/admin";
+import { createClubScopedClient } from "@/modules/attendance/lib/supabase/club-scoped";
+import { EactivitiesProvider } from "@/modules/attendance/lib/eactivities/provider";
+import { getEactivitiesCredentials } from "@/modules/attendance/lib/eactivities/credentials";
+import { EactivitiesNotConfiguredError } from "@/modules/attendance/lib/eactivities/types";
+import { syncSessionAttendance } from "@/modules/attendance/lib/attendance/sync";
+import { getSessionWithAttendance, assertSessionBelongsToClub } from "@/modules/attendance/lib/attendance/queries";
+import { requireAdmin } from "@/modules/attendance/lib/auth/require-admin";
+import { getRosterDebts } from "@/modules/attendance/lib/attendance/debt";
+import { reapplyWaiversForPerson } from "@/modules/attendance/lib/purchase/interface";
+import { createWalkInForClub, type WalkInResult } from "@/modules/attendance/lib/attendance/walk-in";
+import type { walkInSchema } from "@/modules/attendance/lib/identity/walk-in-schema";
+import {
+  optionalEndsAtSchema,
+  endsAfterStart,
+  endsAfterStartRefinement,
+  normalizeEventEnd,
+} from "@/modules/attendance/lib/attendance/end-time";
+
+// ---------------------------------------------------------------------------
+// 3.0 — session creation / signup binding (AC-8)
+// ---------------------------------------------------------------------------
+
+export async function getEventSignups(clubSlug: string, eventId: string) {
+  const { clubId } = await requireAdmin(clubSlug);
+  let provider: EactivitiesProvider;
+  try {
+    provider = new EactivitiesProvider(await getEactivitiesCredentials(clubId));
+  } catch (error) {
+    if (error instanceof EactivitiesNotConfiguredError) {
+      throw new Error("eActivities isn't available for this club yet — use CSV import instead.");
+    }
+    throw error;
+  }
+  const event = await provider.getEvent(eventId);
+  return {
+    id: event.ID,
+    title: event.Title,
+    startsAt: event.EventStart,
+    endsAt: normalizeEventEnd(event.EventStart, event.EventEnd),
+    signups: event.Signups.map((s) => ({
+      id: s.ID,
+      title: s.Title,
+      attendeesCount: s.AttendeesCount,
+      maximumAttendees: s.MaximumAttendees,
+    })),
+  };
+}
+
+const createSessionSchema = z
+  .object({
+    eventId: z.string().min(1),
+    signupId: z.string().min(1),
+    title: z.string().min(1).max(200),
+    startsAt: z.string().datetime({ offset: true }).or(z.string().min(1)),
+    endsAt: optionalEndsAtSchema,
+  })
+  .refine(endsAfterStart, endsAfterStartRefinement);
+
+export async function createSessionFromSignup(
+  clubSlug: string,
+  input: z.infer<typeof createSessionSchema>
+): Promise<{ sessionId: string } | { error: string }> {
+  const { clubId } = await requireAdmin(clubSlug);
+  try {
+    await getEactivitiesCredentials(clubId);
+  } catch (error) {
+    if (error instanceof EactivitiesNotConfiguredError) {
+      throw new Error("eActivities isn't available for this club yet — use CSV import instead.");
+    }
+    throw error;
+  }
+  const result = createSessionSchema.safeParse(input);
+  if (!result.success) {
+    const endIssue = result.error.issues.find((i) => i.path[0] === "endsAt");
+    return { error: endIssue ? endIssue.message : "Enter a title and start time." };
+  }
+  const parsed = result.data;
+  const scoped = createClubScopedClient(clubId);
+
+  const { data: session, error } = await scoped
+    .from("session")
+    .insert({
+      eactivities_event_id: parsed.eventId,
+      eactivities_signup_id: parsed.signupId,
+      title: parsed.title,
+      starts_at: new Date(parsed.startsAt).toISOString(),
+      ends_at: parsed.endsAt ? new Date(parsed.endsAt).toISOString() : null,
+    })
+    .select("id")
+    .single();
+  if (error) throw error;
+
+  // Best-effort initial sync so the attendance screen isn't empty on first
+  // load — AC-1. If this fails (e.g. eActivities down), session creation
+  // still succeeds; the screen falls back to the manual "Sync now" button.
+  try {
+    await syncSessionAttendance(session.id, clubId);
+  } catch {
+    // swallow — non-fatal, see comment above
+  }
+
+  return { sessionId: session.id };
+}
+
+// ---------------------------------------------------------------------------
+// 3.2 — attendance toggle (AC-2)
+// ---------------------------------------------------------------------------
+
+const toggleSchema = z.object({
+  sessionId: z.string().uuid(),
+  personId: z.string().uuid(),
+  attended: z.boolean(),
+});
+
+export async function toggleAttendance(clubSlug: string, input: z.infer<typeof toggleSchema>) {
+  const { clubId } = await requireAdmin(clubSlug);
+  const { sessionId, personId, attended } = toggleSchema.parse(input);
+  await assertSessionBelongsToClub(sessionId, clubId);
+  const scoped = createClubScopedClient(clubId);
+
+  // Unlike the sync's ON CONFLICT DO NOTHING (never overwrite an existing
+  // tick), this IS the admin's explicit action — a DO UPDATE is correct
+  // here. Idempotent per AC-2: toggling to the same value twice is a no-op
+  // change.
+  //
+  // One atomic RPC, not a SELECT-then-branch: supabase-js's .upsert()
+  // can't express "don't touch this column on conflict" -- it always
+  // writes every column it's given, which would unconditionally overwrite
+  // a csv_import/signup_sync row's source to manual_tick, erasing the
+  // provenance that's the whole point of recording a non-manual source.
+  // A SELECT-then-branch in application code can express that asymmetry
+  // but opens a check-then-act race: two admins ticking the same
+  // not-yet-existing row (e.g. a walk-in) at the same instant can both
+  // see "no row" and both attempt an INSERT, and the unique(person_id,
+  // session_id) constraint makes the loser throw a duplicate-key error
+  // instead of just applying their tick. toggle_attendance (Postgres)
+  // does the insert-or-update in one INSERT ... ON CONFLICT DO UPDATE SET
+  // statement -- source is only ever set by the INSERT's literal value,
+  // never touched by the DO UPDATE, with no window for a second caller to
+  // interleave.
+  const { error } = await scoped.rpc("toggle_attendance", {
+    target_person_id: personId,
+    target_session_id: sessionId,
+    target_attended: attended,
+  });
+  if (error) throw error;
+
+  // Ticking someone attended can turn a row into fresh outstanding debt
+  // (a CSV-imported roster row starts attended: false, so it's only debt
+  // from this moment on) -- re-check whether any purchase already
+  // matched to this person, bought before this tick, has leftover
+  // capacity to cover it. See reapplyWaiversForPerson's doc comment.
+  if (attended) {
+    await reapplyWaiversForPerson(personId);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Session cancellation (soft delete) — cancelling an event (e.g. the club
+// calls off Wednesday's session) sets a flag rather than deleting the row,
+// so any roster/attendance already attached to it is never lost. Toggled
+// rather than one-way so an accidental cancel is reversible.
+// ---------------------------------------------------------------------------
+
+const setSessionCancelledSchema = z.object({
+  sessionId: z.string().uuid(),
+  cancelled: z.boolean(),
+});
+
+export async function setSessionCancelled(
+  clubSlug: string,
+  input: z.infer<typeof setSessionCancelledSchema>
+) {
+  const { clubId } = await requireAdmin(clubSlug);
+  const { sessionId, cancelled } = setSessionCancelledSchema.parse(input);
+  await assertSessionBelongsToClub(sessionId, clubId);
+  const scoped = createClubScopedClient(clubId);
+
+  const { error } = await scoped
+    .from("session")
+    .update({ cancelled_at: cancelled ? new Date().toISOString() : null })
+    .eq("id", sessionId);
+  if (error) throw error;
+}
+
+// ---------------------------------------------------------------------------
+// 3.4 — fuzzy name search (AC-4)
+// ---------------------------------------------------------------------------
+
+const searchSchema = z.string().min(1).max(200);
+
+export interface PersonSearchResult {
+  id: string;
+  fullName: string;
+  email: string;
+  cid: string | null;
+  similarity: number;
+}
+
+export async function searchPeople(clubSlug: string, query: string): Promise<PersonSearchResult[]> {
+  const { clubId } = await requireAdmin(clubSlug);
+  const parsed = searchSchema.parse(query);
+  const admin = createAdminClient();
+
+  const { data, error } = await admin.rpc("search_person_by_name", {
+    target_club_id: clubId,
+    search_query: parsed,
+    match_limit: 8,
+  });
+  if (error) throw error;
+
+  interface SearchRow {
+    id: string;
+    full_name: string;
+    email: string;
+    cid: string | null;
+    similarity: number;
+  }
+
+  return ((data as SearchRow[]) ?? []).map((row) => ({
+    id: row.id,
+    fullName: row.full_name,
+    email: row.email,
+    cid: row.cid,
+    similarity: row.similarity,
+  }));
+}
+
+export async function addExistingPersonToSession(clubSlug: string, sessionId: string, personId: string) {
+  const { clubId } = await requireAdmin(clubSlug);
+  await assertSessionBelongsToClub(sessionId, clubId);
+  // attendance_record's real unique constraint is (person_id, session_id)
+  // only -- no club_id in it, and it never needs one: person_id and
+  // session_id both already belong to a single club transitively (Plan
+  // 2b-1's composite same-club FKs), so this conflict target can never
+  // cross a club boundary. createClubScopedClient's upsert() wrapper
+  // throws unless onConflict includes "club_id" or ignoreDuplicates is
+  // set (see lib/supabase/club-scoped.ts) -- neither fits here, since this
+  // DO-UPDATE semantics (flip attended to true even if the row already
+  // exists) is exactly what's wanted. Going through the raw admin client
+  // with an explicit club_id is safe: sessionId was just verified via
+  // assertSessionBelongsToClub above, and personId comes from searchPeople
+  // (already club_id-scoped via the RPC's target_club_id param).
+  const admin = createAdminClient();
+  const { error } = await admin.from("attendance_record").upsert(
+    { club_id: clubId, person_id: personId, session_id: sessionId, attended: true, source: "manual_tick" },
+    { onConflict: "person_id,session_id" }
+  );
+  if (error) throw error;
+
+  await reapplyWaiversForPerson(personId);
+}
+
+// ---------------------------------------------------------------------------
+// 3.5 — walk-in creation (AC-5)
+// ---------------------------------------------------------------------------
+
+// Validation (lib/identity/walk-in-schema.ts, shared with the form) and the
+// CID trust rule live in createWalkInForClub; see lib/attendance/walk-in.ts.
+// A validation failure comes back as { error } rather than a throw, so the
+// form can show the message (Next.js strips thrown messages in production).
+export async function createWalkIn(
+  clubSlug: string,
+  input: z.input<typeof walkInSchema>
+): Promise<WalkInResult> {
+  const { clubId } = await requireAdmin(clubSlug);
+  return createWalkInForClub(clubId, input);
+}
+
+// ---------------------------------------------------------------------------
+// manual sync trigger (AC-6) — calls syncSessionAttendance directly rather
+// than the HTTP route: a Server Action is already server-only and
+// CSRF-protected by Next.js, so it doesn't need SYNC_TRIGGER_SECRET. That
+// route stays available for any non-UI caller; the UI just doesn't use it.
+// ---------------------------------------------------------------------------
+
+export async function triggerManualSync(clubSlug: string, sessionId: string) {
+  const { clubId } = await requireAdmin(clubSlug);
+  await assertSessionBelongsToClub(sessionId, clubId);
+  return syncSessionAttendance(sessionId, clubId);
+}
+
+// Client-callable wrapper around getSessionWithAttendance — used to refetch
+// after a Realtime INSERT, since the raw postgres_changes payload only has
+// attendance_record's own columns (person_id), not the joined person name/
+// email needed to render a new row. See attendance-screen.tsx.
+export async function getAttendanceList(clubSlug: string, sessionId: string) {
+  const { clubId } = await requireAdmin(clubSlug);
+  await assertSessionBelongsToClub(sessionId, clubId);
+  const session = await getSessionWithAttendance(sessionId, clubId);
+  return session?.attendance ?? [];
+}
+
+// Unpaid-session counts for everyone on a session's roster (personId -> count;
+// absent means 0). Computed live, so it already reflects any waiver applied by
+// a toggle that has returned.
+export async function getSessionDebts(clubSlug: string, sessionId: string): Promise<Record<string, number>> {
+  const { clubId } = await requireAdmin(clubSlug);
+  await assertSessionBelongsToClub(sessionId, clubId);
+  const session = await getSessionWithAttendance(sessionId, clubId);
+  return getRosterDebts(clubId, (session?.attendance ?? []).map((r) => r.personId));
+}

@@ -19,9 +19,12 @@ export default async function MembersPage({ params }: { params: Promise<{ societ
       <nav aria-label="Breadcrumb" className="text-sm">
         <Link href={`/app/s/${society.id}`} className="text-accent underline underline-offset-4">{society.name}</Link>
       </nav>
-      <h1 className="mt-3 page-title">Members</h1>
+      <h1 className="mt-3 page-title">Admins &amp; members</h1>
       <p className="mt-3 max-w-prose leading-relaxed text-mute">
-        Owners manage members. Committee can plan and edit events. Viewers can read them.
+        A society can have multiple Admins (Owners). Admins manage members, board settings and attendance access. Committee can plan events and edit the board. Viewers can read.
+      </p>
+      <p className="mt-2 text-sm text-mute">
+        Current admins: <span className="num font-semibold text-ink">{members.filter((m) => m.role === "owner").length}</span>
       </p>
 
       <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_24rem]">
@@ -60,9 +63,11 @@ export default async function MembersPage({ params }: { params: Promise<{ societ
         </section>
 
         {owner ? (
-          <section aria-labelledby="invite-h" className="card self-start p-4 sm:p-6">
-            <h2 id="invite-h" className="section-title">Invite someone</h2>
-            <p className="mt-1 text-sm text-mute">They get an emailed link that works once, for that address only.</p>
+          <section aria-labelledby="invite-h" className="sheet self-start p-4 sm:p-6">
+            <h2 id="invite-h" className="section-title">Add an admin or member</h2>
+            <p className="mt-1 text-sm text-mute">
+              Existing SocOS accounts are added immediately. New addresses receive a one-time sign-in invite link.
+            </p>
             <div className="mt-4"><InviteForm action={inviteAction.bind(null, society.id)} /></div>
           </section>
         ) : null}
