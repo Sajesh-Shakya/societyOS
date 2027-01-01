@@ -5,7 +5,10 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { env } from "../env";
 
-export const authConfigured = (): boolean => Boolean(env("SUPABASE_URL") && env("SUPABASE_PUBLISHABLE_KEY"));
+const supabaseUrl = () => env("SUPABASE_URL") || env("NEXT_PUBLIC_SUPABASE_URL");
+const supabasePublishableKey = () => env("SUPABASE_PUBLISHABLE_KEY") || env("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
+
+export const authConfigured = (): boolean => Boolean(supabaseUrl() && supabasePublishableKey());
 
 /**
  * Client bound to the visitor's session cookies. It carries their JWT, so every query runs under
@@ -14,7 +17,7 @@ export const authConfigured = (): boolean => Boolean(env("SUPABASE_URL") && env(
 export async function sessionClient(): Promise<SupabaseClient | null> {
   if (!authConfigured()) return null;
   const store = await cookies();
-  return createServerClient(env("SUPABASE_URL"), env("SUPABASE_PUBLISHABLE_KEY"), {
+  return createServerClient(supabaseUrl(), supabasePublishableKey(), {
     cookies: {
       getAll: () => store.getAll(),
       setAll: (list) => {

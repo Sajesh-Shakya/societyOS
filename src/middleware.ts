@@ -4,8 +4,8 @@ import { env } from "@/server/env";
 
 /** Refreshes the Supabase session cookie for signed-in areas. Authorisation is enforced by RLS. */
 export async function middleware(request: NextRequest) {
-  const url = env("SUPABASE_URL");
-  const key = env("SUPABASE_PUBLISHABLE_KEY");
+  const url = env("SUPABASE_URL") || env("NEXT_PUBLIC_SUPABASE_URL");
+  const key = env("SUPABASE_PUBLISHABLE_KEY") || env("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
   let response = NextResponse.next({ request });
   if (!url || !key) return response;
   const supabase = createServerClient(url, key, {

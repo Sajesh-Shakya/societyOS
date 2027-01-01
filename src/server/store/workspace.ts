@@ -27,6 +27,7 @@ export interface Society {
   universityId: string;
   bodyId: string;
   role: MemberRole;
+  attendanceClubId: string | null;
 }
 
 export interface SavedEvent {
@@ -60,18 +61,30 @@ interface SocietyRow {
   name: string;
   university_id: string;
   body_id: string;
+  attendance_club_id: string | null;
 }
 
 export async function listSocieties({ db, user }: Session): Promise<Society[]> {
   const { data, error } = await db
     .from("society_members")
-    .select("role, societies (id, name, university_id, body_id)")
+    .select("role, societies (id, name, university_id, body_id, attendance_club_id)")
     .eq("user_id", user.id);
   if (error) fail("Could not list societies", error.code);
   return (data ?? [])
     .flatMap((row) => {
       const s = (Array.isArray(row.societies) ? row.societies[0] : row.societies) as SocietyRow | null;
-      return s ? [{ id: s.id, name: s.name, universityId: s.university_id, bodyId: s.body_id, role: row.role as MemberRole }] : [];
+      return s
+        ? [
+            {
+              id: s.id,
+              name: s.name,
+              universityId: s.university_id,
+              bodyId: s.body_id,
+              role: row.role as MemberRole,
+              attendanceClubId: s.attendance_club_id ?? null,
+            },
+          ]
+        : [];
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -254,4 +267,35 @@ export async function revokeInvite({ db }: Session, societyId: string, inviteId:
 export async function acceptInvite({ db }: Session, token: string): Promise<string | null> {
   const { data, error } = await db.rpc("accept_invite", { p_token: token });
   return error || typeof data !== "string" ? null : data;
+}
+
+/**
+ * Adds an existing user account directly to a society as owner (admin), committee, or viewer.
+ * Returns their userId if found, or null if no account with that email exists yet.
+ */
+export async function addMemberByEmail(
+  { db }: Session,
+  societyId: string,
+  email: string,
+  role: MemberRole,
+): Promise<string | null> {
+  const { data, error } = await db.rpc("add_society_member_by_email", {
+    p_society_id: societyId,
+    p_email: email.toLowerCase(),
+    p_role: role,
+  });
+  if (error) fail("Could not add member", error.code);
+  return typeof data === "string" ? data : null;
+}
+
+export async function setSocietyAttendanceClub(
+  { db }: Session,
+  societyId: string,
+  clubId: string | null,
+): Promise<void> {
+  const { error } = await db
+    .from("societies")
+    .update({ attendance_club_id: clubId })
+    .eq("id", societyId);
+  if (error) fail("Could not link attendance club", error.code);
 }

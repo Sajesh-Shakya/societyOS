@@ -565,3 +565,97 @@ describe("merch tables", () => {
     await expect(as(ALICE, insert)).rejects.toThrow(/permission denied/);
   });
 });
+
+describe("society board & multi-admin RPC", () => {
+  it("scopes board columns and cards by society membership and role", async () => {
+    const colRes = await write<{ id: string }>(
+      ALICE,
+      "insert into public.board_columns (society_id, title, position) values ($1, 'To do', 0) returning id",
+      [societyA],
+    );
+    const colA = colRes.rows[0].id;
+
+    const colBRes = await write<{ id: string }>(
+      BOB,
+      "insert into public.board_columns (society_id, title, position) values ($1, 'Backlog', 0) returning id",
+      [societyB],
+    );
+    const colB = colBRes.rows[0].id;
+
+    // Committee (CARA) can create a card in society A; viewer (VIC) and outsider (BOB) cannot.
+    const cardRes = await write<{ id: string }>(
+      CARA,
+      `insert into public.board_cards (society_id, column_id, title, priority, assignee_id, event_id, created_by)
+       values ($1, $2, 'Book coach', 'high', $3, $4, $5) returning id`,
+      [societyA, colA, ALICE, eventA, CARA],
+    );
+    const cardA = cardRes.rows[0].id;
+
+    await expect(
+      as(VIC, "insert into public.board_columns (society_id, title, position) values ($1, 'Nope', 1)", [societyA]),
+    ).rejects.toThrow(/row-level security/);
+    await expect(
+      as(VIC, "insert into public.board_cards (society_id, column_id, title, created_by) values ($1, $2, 'Nope', $3)", [societyA, colA, VIC]),
+    ).rejects.toThrow(/row-level security/);
+    await expect(
+      as(BOB, "insert into public.board_cards (society_id, column_id, title, created_by) values ($1, $2, 'Sneak', $3)", [societyA, colA, BOB]),
+    ).rejects.toThrow(/row-level security/);
+
+    // Same-society trigger blocks cross-society column, event, or assignee references.
+    await expect(
+      as(ALICE, "insert into public.board_cards (society_id, column_id, title, created_by) values ($1, $2, 'Cross col', $3)", [societyA, colB, ALICE]),
+    ).rejects.toThrow(/same society/);
+    await expect(
+      as(ALICE, "insert into public.board_cards (society_id, column_id, title, event_id, created_by) values ($1, $2, 'Cross ev', $3, $4)", [societyA, colA, eventB, ALICE]),
+    ).rejects.toThrow(/same society/);
+    await expect(
+      as(ALICE, "insert into public.board_cards (society_id, column_id, title, assignee_id, created_by) values ($1, $2, 'Cross user', $3, $4)", [societyA, colA, BOB, ALICE]),
+    ).rejects.toThrow(/same society/);
+
+    // Reads are isolated: VIC and ALICE see society A's card, BOB sees 0 cards, anon is denied.
+    expect(await count(ALICE, "board_cards")).toBe(1);
+    expect(await count(VIC, "board_cards")).toBe(1);
+    expect(await count(BOB, "board_cards")).toBe(0);
+    await expect(count("anon", "board_cards")).rejects.toThrow(/permission denied/);
+
+    // Cleanup
+    await write(ALICE, "delete from public.board_cards where id = $1", [cardA]);
+    await write(ALICE, "delete from public.board_columns where id = $1", [colA]);
+    await write(BOB, "delete from public.board_columns where id = $1", [colB]);
+  });
+
+  it("lets only society admins add another existing user directly as admin", async () => {
+    await expect(
+      as(CARA, "select public.add_society_member_by_email($1, 'dan@example.test', 'owner')", [societyA]),
+    ).rejects.toThrow(/Only society admins/);
+
+    const added = await write<{ id: string | null }>(
+      ALICE,
+      "select public.add_society_member_by_email($1, 'DAN@example.test', 'owner') as id",
+      [societyA],
+    );
+    expect(added.rows[0].id).toBe(DAN);
+
+    // Both ALICE and DAN are now admins (owners) of society A.
+    const owners = await as<{ user_id: string }>(
+      "service",
+      "select user_id from public.society_members where society_id = $1 and role = 'owner' order by user_id",
+      [societyA],
+    );
+    expect(owners.rows.map((r) => r.user_id)).toEqual([ALICE, DAN]);
+
+    // Unknown email returns null rather than erroring.
+    const missing = await as<{ id: string | null }>(
+      ALICE,
+      "select public.add_society_member_by_email($1, 'nobody@example.test', 'owner') as id",
+      [societyA],
+    );
+    expect(missing.rows[0].id).toBeNull();
+
+    // Only owners can update attendance_club_id.
+    const clubUuid = "11111111-1111-4111-8111-111111111111";
+    await write(DAN, "update public.societies set attendance_club_id = $1 where id = $2", [clubUuid, societyA]);
+    await write(ALICE, "update public.societies set attendance_club_id = null where id = $1", [societyA]);
+    await write(ALICE, "delete from public.society_members where society_id = $1 and user_id = $2", [societyA, DAN]);
+  });
+});

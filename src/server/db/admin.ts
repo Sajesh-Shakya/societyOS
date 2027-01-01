@@ -14,7 +14,7 @@ let admin: SupabaseClient | null = null;
  * In production a missing configuration is an error: we fail closed rather than lose data silently.
  */
 export function adminClient(): SupabaseClient | null {
-  const url = env("SUPABASE_URL");
+  const url = env("SUPABASE_URL") || env("NEXT_PUBLIC_SUPABASE_URL");
   const key = env("SUPABASE_SECRET_KEY");
   if (!url || !key) {
     if (isProduction()) throw new ConfigError("Supabase is not configured.");

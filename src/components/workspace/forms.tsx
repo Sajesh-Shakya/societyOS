@@ -77,7 +77,7 @@ export function CreateSocietyForm({ action }: { action: Action }) {
   );
 }
 
-const ROLE_LABEL = { owner: "Owner", committee: "Committee", viewer: "Viewer" } as const;
+const ROLE_LABEL = { owner: "Admin (Owner)", committee: "Committee", viewer: "Viewer" } as const;
 export type Role = keyof typeof ROLE_LABEL;
 
 function RoleSelect({ id, defaultValue }: { id: string; defaultValue: Role }) {
@@ -105,7 +105,7 @@ export function InviteForm({ action }: { action: Action }) {
         </div>
       </div>
       <FormMessage state={state} id="invite-error" />
-      <button type="submit" className="btn-primary" disabled={pending}>{pending ? "Sending…" : "Send invite"}</button>
+      <button type="submit" className="btn-primary" disabled={pending}>{pending ? "Adding…" : "Add or invite member"}</button>
     </form>
   );
 }
