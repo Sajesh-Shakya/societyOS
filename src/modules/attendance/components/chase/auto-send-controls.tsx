@@ -61,7 +61,7 @@ export function AutoSendControls({
   return (
     <div className="mt-6 rounded-lg border p-4">
       {!globalEnabled && (
-        <p className="mb-3 text-sm text-amber-600">
+        <p className="mb-3 text-sm text-warn">
           Global auto-send is off; approved people will still need manual sends.
         </p>
       )}

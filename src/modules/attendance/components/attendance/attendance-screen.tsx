@@ -320,7 +320,7 @@ function AttendanceGroup({
           <TableHead className={scrollable ? "sticky top-0 z-10 bg-card" : undefined}>
             Name
           </TableHead>
-          <TableHead className={scrollable ? "sticky top-0 z-10 bg-card text-right text-red-600" : "text-right text-red-600"}>
+          <TableHead className={scrollable ? "sticky top-0 z-10 bg-card text-right text-stop" : "text-right text-stop"}>
             Unpaid
           </TableHead>
         </TableRow>
@@ -340,7 +340,7 @@ function AttendanceGroup({
               <div>{row.fullName}</div>
               {showEmails && <div className="text-xs text-mute">{row.email}</div>}
             </TableCell>
-            <TableCell className="text-right font-semibold text-red-600" title="Attended sessions not yet paid for">
+            <TableCell className="text-right font-semibold text-stop" title="Attended sessions not yet paid for">
               {(debts[row.personId] ?? 0) > 0 ? debts[row.personId] : ""}
             </TableCell>
           </TableRow>
