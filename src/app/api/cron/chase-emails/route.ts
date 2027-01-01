@@ -1,13 +1,23 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/modules/attendance/lib/supabase/admin";
 import { generateChaseEmails } from "@/modules/attendance/lib/chase/generator";
 import { processAutoSends } from "@/modules/attendance/lib/chase/send";
 import { reapplyWaiversForEveryoneWithDebt } from "@/modules/attendance/lib/purchase/interface";
+import { createAdminClient } from "@/modules/attendance/lib/supabase/admin";
+import { env } from "@/server/env";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const digest = (value: string) => createHash("sha256").update(value).digest();
 
 export async function GET(request: Request) {
-  const authHeader = request.headers.get("authorization");
-  const expected = `Bearer ${process.env.CRON_SECRET}`;
-  if (!process.env.CRON_SECRET || authHeader !== expected) {
+  const secret = env("CRON_SECRET");
+  if (!secret) {
+    return NextResponse.json({ error: "not configured" }, { status: 503 });
+  }
+  const given = request.headers.get("authorization") ?? "";
+  if (!timingSafeEqual(digest(given), digest(`Bearer ${secret}`))) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
@@ -37,5 +47,5 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.json({ results });
+  return NextResponse.json({ results }, { headers: { "Cache-Control": "no-store" } });
 }
