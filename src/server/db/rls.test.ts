@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
+import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
+import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { beforeAll, describe, expect, it } from "vitest";
 
 /**
@@ -17,10 +19,14 @@ const SUPABASE_STUB = `
   create table storage.buckets (id text primary key, name text not null, public boolean default false);
   create function auth.uid() returns uuid language sql stable
     as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  create function auth.jwt() returns jsonb language sql stable
+    as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
+  create publication supabase_realtime;
   grant usage on schema public, auth to anon, authenticated, service_role;
   -- Supabase grants table privileges on everything in public by default; RLS is the gate.
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
   grant execute on function auth.uid() to anon, authenticated, service_role;
+  grant execute on function auth.jwt() to anon, authenticated, service_role;
 `;
 
 const ALICE = "00000000-0000-4000-8000-00000000000a"; // owner of society A
@@ -70,7 +76,7 @@ const insertEvent = (societyId: string, userId: string) =>
    values ('${societyId}', 'imperial', 'icu', 'Trip', '2026/27', '${CONTENT}', '${userId}') returning id`;
 
 beforeAll(async () => {
-  db = new PGlite();
+  db = new PGlite({ extensions: { pgcrypto, pg_trgm } });
   await db.exec(SUPABASE_STUB);
   const dir = join(process.cwd(), "supabase", "migrations");
   for (const file of readdirSync(dir).sort()) await db.exec(readFileSync(join(dir, file), "utf8"));
@@ -117,7 +123,9 @@ describe("schema hygiene", () => {
 
   it("has no policy that grants anon anything", async () => {
     const { rows } = await db.query<{ tablename: string; cmd: string; qual: string }>(
-      "select tablename, cmd, qual from pg_policies where schemaname = 'public' and 'anon' = any (roles)",
+      `select tablename, cmd, qual from pg_policies
+       where schemaname = 'public' and 'anon' = any (roles)
+         and not (qual = 'false' and coalesce(with_check, 'false') = 'false')`,
     );
     expect(rows).toEqual([]);
   });
@@ -126,6 +134,7 @@ describe("schema hygiene", () => {
     const { rows } = await db.query<{ proname: string }>(
       `select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
        where n.nspname in ('public', 'private')
+         and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
          and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')`,
     );
     expect(rows).toEqual([]);
