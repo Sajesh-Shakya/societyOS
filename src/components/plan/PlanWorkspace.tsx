@@ -50,7 +50,7 @@ function ProgressRing({ done, total }: { done: number; total: number }) {
   const r = 15;
   const c = 2 * Math.PI * r;
   return (
-    <span aria-hidden className="fx-ring relative hidden h-10 w-10 shrink-0 items-center justify-center">
+    <span aria-hidden className="fx-ring relative inline-flex h-10 w-10 shrink-0 items-center justify-center">
       <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90">
         <circle cx="18" cy="18" r={r} fill="none" strokeWidth="3" className="stroke-line" />
         <circle

@@ -1,7 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, IBM_Plex_Mono } from "next/font/google";
-import { env } from "@/server/env";
-import { DesignLab } from "@/components/site/DesignLab";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { siteUrl } from "@/site";
@@ -36,7 +34,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           {children}
         </main>
         <SiteFooter />
-        {env("NEXT_PUBLIC_DESIGN_LAB") === "1" ? <DesignLab /> : null}
       </body>
     </html>
   );

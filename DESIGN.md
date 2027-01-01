@@ -51,4 +51,5 @@ Set `data-union={universityId}` on the root of any view that belongs to one unio
 - **Fold what is rarely needed.** Notices and extra union requests use `Disclosure`: a title line that expands. Folded content still prints.
 - **Toggle chips** replace the long checkbox list for what an event involves. They are real checkboxes.
 - **Motion** is short (200 to 460ms, ease-out) and marks a layer arriving or leaving: the tab underline slides, panels and rows rise in (rows staggered by 45ms), rows lift on hover, the drawer cascades in and fades out. It is off under `prefers-reduced-motion`.
+- **Also in motion:** folds animate their height; from 768px the site header stays pinned with a blurred background and the plan tabs pin beneath it; the plan summary shows submissions done as a ring (hidden in print); a row's icon pops to a tick when marked submitted; landing sections fade up on scroll where the browser supports scroll-driven animation.
 - **Budget lines** are rows (item, how it is charged, line total); the three fields open in the drawer. **Member FAQ** answers and "Try a member question" fold behind their titles.

@@ -275,36 +275,34 @@ dialog.drawer[open]::backdrop { opacity: 1; }
   .fx-ring { display: none !important; }
 }
 
-/* ---------- Design lab, round 2: each block is switched by a token in <html data-fx>. ---------- */
-html[data-fx~="fold"] .fold {
+/* ---------- Animated folds, frosted header, progress ring, tick and scroll reveal ---------- */
+html .fold {
   display: grid; grid-template-rows: 1fr; animation: none;
   transition: grid-template-rows 320ms cubic-bezier(0.16, 1, 0.3, 1), visibility 320ms, opacity 240ms ease-out;
 }
-html[data-fx~="fold"] .fold > .fold-inner { min-height: 0; overflow: clip; overflow-clip-margin: 4px; }
-html[data-fx~="fold"] .fold.hidden { display: grid; grid-template-rows: 0fr; visibility: hidden; opacity: 0; }
+html .fold > .fold-inner { min-height: 0; overflow: clip; overflow-clip-margin: 4px; }
+html .fold.hidden { display: grid; grid-template-rows: 0fr; visibility: hidden; opacity: 0; }
 
 @media (min-width: 768px) {
-  html[data-fx~="glass"] body > header {
+  html body > header {
     position: sticky; top: 0; z-index: 30; background: rgb(255 255 255 / 0.7);
     -webkit-backdrop-filter: saturate(1.6) blur(14px); backdrop-filter: saturate(1.6) blur(14px);
   }
-  html[data-fx~="glass"] .tabs.sticky { top: 4rem; }
-  html[data-fx~="glass"] { scroll-padding-top: 8rem; }
-  html[data-fx~="glass"] [id] { scroll-margin-top: 8rem; }
+  html .tabs.sticky { top: 4rem; }
+  html { scroll-padding-top: 8rem; }
+  html [id] { scroll-margin-top: 8rem; }
 }
 
-html[data-fx~="ring"] .fx-ring { display: inline-flex; }
-
 @keyframes tick { from { opacity: 0.4; transform: scale(0.5) rotate(-20deg); } }
-html[data-fx~="tick"] .fx-tick { animation: tick 460ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+html .fx-tick { animation: tick 460ms cubic-bezier(0.34, 1.56, 0.64, 1); }
 
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    html[data-fx~="scroll"] :is(.fx-reveal, .fx-band > *) {
+    html :is(.fx-reveal, .fx-band > *) {
       animation: row-in linear both; animation-timeline: view(); animation-range: entry 0 entry 140px;
     }
   }
 }
 @media print {
-  html[data-fx~="fold"] .fold.hidden { grid-template-rows: 1fr; visibility: visible; opacity: 1; }
+  html .fold.hidden { grid-template-rows: 1fr; visibility: visible; opacity: 1; }
 }
