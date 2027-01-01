@@ -45,11 +45,21 @@ export interface ClubOption {
   slug: string;
 }
 
-/** Lists attendance clubs in the shared Supabase project that the user administers or that exist for linking. */
-export async function listAttendanceClubs(): Promise<ClubOption[]> {
+/** Lists attendance clubs in the shared Supabase project that the given email administers. */
+export async function listAttendanceClubs(adminEmail: string): Promise<ClubOption[]> {
   try {
     const admin = createAdminClient();
-    const { data, error } = await admin.from("club").select("id, name, slug").order("name");
+    const { data: memberships, error: memErr } = await admin
+      .from("admin")
+      .select("club_id")
+      .eq("email", adminEmail.toLowerCase());
+    if (memErr || !memberships || memberships.length === 0) return [];
+    const clubIds = memberships.map((m) => m.club_id as string);
+    const { data, error } = await admin
+      .from("club")
+      .select("id, name, slug")
+      .in("id", clubIds)
+      .order("name");
     if (error) return [];
     return (data ?? []).map((c) => ({
       id: c.id as string,
@@ -58,6 +68,22 @@ export async function listAttendanceClubs(): Promise<ClubOption[]> {
     }));
   } catch {
     return [];
+  }
+}
+
+/** Returns true iff `email` is recorded in the attendance `admin` table for `clubId`. */
+export async function isClubAdminEmail(clubId: string, email: string): Promise<boolean> {
+  try {
+    const admin = createAdminClient();
+    const { data, error } = await admin
+      .from("admin")
+      .select("club_id")
+      .eq("club_id", clubId)
+      .eq("email", email.toLowerCase())
+      .maybeSingle();
+    return !error && Boolean(data);
+  } catch {
+    return false;
   }
 }
 
@@ -71,6 +97,16 @@ export async function syncClubAdminEmail(clubId: string, email: string): Promise
   } catch {
     // Non-fatal if the attendance tables are not provisioned in a local dev DB.
   }
+}
+
+/** Links (or unlinks) a society to an attendance club after verifying society ownership + club admin authority. */
+export async function linkSocietyAttendanceClub(societyId: string, clubId: string | null): Promise<void> {
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from("societies")
+    .update({ attendance_club_id: clubId })
+    .eq("id", societyId);
+  if (error) throw new Error(error.message);
 }
 
 /** Creates a new `club` row in the shared Supabase project and registers the creator's email as admin. */

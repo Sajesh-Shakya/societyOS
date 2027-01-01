@@ -287,15 +287,3 @@ export async function addMemberByEmail(
   if (error) fail("Could not add member", error.code);
   return typeof data === "string" ? data : null;
 }
-
-export async function setSocietyAttendanceClub(
-  { db }: Session,
-  societyId: string,
-  clubId: string | null,
-): Promise<void> {
-  const { error } = await db
-    .from("societies")
-    .update({ attendance_club_id: clubId })
-    .eq("id", societyId);
-  if (error) fail("Could not link attendance club", error.code);
-}

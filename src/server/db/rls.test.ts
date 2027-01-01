@@ -652,10 +652,13 @@ describe("society board & multi-admin RPC", () => {
     );
     expect(missing.rows[0].id).toBeNull();
 
-    // Only owners can update attendance_club_id.
+    // Authenticated users cannot update attendance_club_id directly via client JWT; only verified server paths may.
     const clubUuid = "11111111-1111-4111-8111-111111111111";
-    await write(DAN, "update public.societies set attendance_club_id = $1 where id = $2", [clubUuid, societyA]);
-    await write(ALICE, "update public.societies set attendance_club_id = null where id = $1", [societyA]);
+    await expect(
+      as(DAN, "update public.societies set attendance_club_id = $1 where id = $2", [clubUuid, societyA]),
+    ).rejects.toThrow(/permission denied/);
+    await write("service", "update public.societies set attendance_club_id = $1 where id = $2", [clubUuid, societyA]);
+    await write("service", "update public.societies set attendance_club_id = null where id = $1", [societyA]);
     await write(ALICE, "delete from public.society_members where society_id = $1 and user_id = $2", [societyA, DAN]);
   });
 });

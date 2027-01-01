@@ -21,7 +21,7 @@ export default async function AttendanceIndexPage({
     redirect(clubPath(society.id, "/sessions"));
   }
 
-  const existingClubs = society.role === "owner" ? await listAttendanceClubs() : [];
+  const existingClubs = society.role === "owner" ? await listAttendanceClubs(session.user.email) : [];
   return (
     <AttendanceSetup
       societyId={society.id}

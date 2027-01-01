@@ -8,7 +8,9 @@ create unique index if not exists societies_attendance_club_id_idx
   on public.societies (attendance_club_id)
   where attendance_club_id is not null;
 
-grant update (attendance_club_id) on public.societies to authenticated;
+-- Authenticated users cannot update attendance_club_id directly; linking goes through
+-- verified server actions that confirm both society ownership and attendance club admin authority.
+revoke update (attendance_club_id) on public.societies from authenticated;
 
 -- Adds an existing user (matching email in public.profiles) directly to a society.
 -- Returns the added user_id, or null if no account with that email exists yet.

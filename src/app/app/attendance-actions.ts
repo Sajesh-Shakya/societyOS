@@ -5,14 +5,12 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import {
   createAttendanceClub,
+  isClubAdminEmail,
+  linkSocietyAttendanceClub,
   syncClubAdminEmail,
 } from "@/modules/attendance/lib/auth/require-admin";
 import { requireSession } from "@/server/db/session";
-import {
-  getSociety,
-  listMembers,
-  setSocietyAttendanceClub,
-} from "@/server/store/workspace";
+import { getSociety, listMembers } from "@/server/store/workspace";
 
 export interface AttendanceLinkState {
   error?: string;
@@ -34,8 +32,12 @@ export async function linkExistingClubAction(
   if (typeof clubId !== "string" || !uuid.safeParse(clubId).success) {
     return { error: "Choose an existing club from the list." };
   }
+  const canLink = await isClubAdminEmail(clubId, session.user.email);
+  if (!canLink) {
+    return { error: "You must be an admin of that attendance club to link it." };
+  }
   try {
-    await setSocietyAttendanceClub(session, society.id, clubId);
+    await linkSocietyAttendanceClub(society.id, clubId);
     const members = await listMembers(session, society.id);
     await Promise.all(
       members
@@ -63,7 +65,7 @@ export async function createClubForSocietyAction(
   const slug = rawSlug || society.name;
   try {
     const club = await createAttendanceClub(society.name, slug, session.user.email);
-    await setSocietyAttendanceClub(session, society.id, club.id);
+    await linkSocietyAttendanceClub(society.id, club.id);
     const members = await listMembers(session, society.id);
     await Promise.all(
       members
