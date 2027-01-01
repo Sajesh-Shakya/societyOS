@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const shot = (page: Page, name: string) => page.screenshot({ path: `e2e/.screenshots/merch-${test.info().project.name}-${name}.png`, fullPage: true });
+// caret: "initial" stops Playwright styling inputs, which React reports as a hydration mismatch on a page still hydrating.
+const shot = (page: Page, name: string) => page.screenshot({ path: `e2e/.screenshots/merch-${test.info().project.name}-${name}.png`, fullPage: true, caret: "initial" });
 
 /** Fails the test on any console.error or uncaught page error. */
 function watchConsole(page: Page): string[] {
